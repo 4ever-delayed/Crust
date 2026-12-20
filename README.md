@@ -192,29 +192,29 @@ This is fixed lowering, not general PDA/CPI syntax or a network deployment.
 ### Native finance workloads: all 14, measured against Rootbit
 
 All 14 financial workloads in [Rootbit's](https://github.com/SrMessiSOL/rootbit)
-benchmark now compile from Crust to **one native sBPF ELF of 10,200 B**, with
+benchmark now compile from Crust to **one native sBPF ELF of 10,232 B**, with
 no Rootbit code linked. Rootbit's own 14-op build is 10,248 B. Rootbit's own
 unmodified Rust harness (LiteSVM 0.18.1) replayed the full official corpus,
 140,000 accepted cases, and asserted the full output account on each.
 **Crust used fewer compute units on all 140,000 paired cases** (0 ties, 0
-losses): 162.54 mean CU vs 237.24, or 31.5% lower.
+losses): 157.15 mean CU vs 237.24, or 33.8% lower.
 
 | Workload (opcode) | Crust mean CU | Rootbit v2.5.0 mean CU | Lower by |
 | --- | ---: | ---: | ---: |
-| Wallet (1) | 58.14 | 112.27 | 48% |
-| Claim (2) | 150.32 | 233.63 | 36% |
-| Swap, input fee (3) | 260.18 | 416.42 | 38% |
-| Swap, output fee (4) | 259.15 | 418.77 | 38% |
+| Wallet (1) | 57.14 | 112.27 | 49% |
+| Claim (2) | 138.32 | 233.63 | 41% |
+| Swap, input fee (3) | 230.18 | 416.42 | 45% |
+| Swap, output fee (4) | 226.15 | 418.77 | 46% |
 | Add Liquidity (5) | 400.67 | 471.80 | 15% |
-| Remove Liquidity (6) | 209.03 | 251.88 | 17% |
-| Pump Curve (7) | 403.00 | 465.69 | 13% |
-| Fee Schedule (8) | 177.06 | 468.68 | 62% |
-| Vesting (9) | 48.57 | 68.01 | 29% |
+| Remove Liquidity (6) | 200.16 | 251.88 | 21% |
+| Pump Curve (7) | 397 | 465.69 | 15% |
+| Fee Schedule (8) | 182.55 | 468.68 | 61% |
+| Vesting (9) | 50.57 | 68.01 | 26% |
 | Vault Coverage (10) | 50 | 53 | 6% |
-| Rent Transition (11) | 56.63 | 73.72 | 23% |
-| Compute Budget (12) | 62.38 | 95.21 | 34% |
-| Priority Cost (13) | 90 | 120.5 | 25% |
-| Block Fit (14) | 50.40 | 71.85 | 30% |
+| Rent Transition (11) | 58.63 | 73.72 | 20% |
+| Compute Budget (12) | 64.38 | 95.21 | 32% |
+| Priority Cost (13) | 92 | 120.50 | 24% |
+| Block Fit (14) | 52.40 | 71.85 | 27% |
 
 The wide operations use Crust's exact 128-bit `muldiv` and ceiling, with
 cheaper exact forms where the bounds allow (10^9 and 10^18 splits, a shared
@@ -225,7 +225,10 @@ smaller than Rootbit's.
 Read these numbers with their scope. This is a development measurement on
 the pinned harness, not a leaderboard result. The evidence is differential:
 the full corpus, plus a 28,000-case fresh lane with rejections, boundary
-values and unknown opcodes (0 mismatches). It is not a formal proof, and
+values and unknown opcodes (0 mismatches). Run head to head against Rootbit's
+own ELF on those fresh inputs, both agree on every output, and Crust is cheaper
+on 96.2% of cases, not all: some fresh shapes still tie or lose
+([details](native/FINANCE-FULL.md#head-to-head-on-fresh-inputs)). It is not a formal proof, and
 the source profiles are fixed lowerings, not general compilation.
 
 Details, receipts and exact replay commands:
@@ -244,7 +247,7 @@ Everything here runs locally with fixture keys. Nothing is deployed.
 | PDA-signed payout vault | Caller signs a CPI into the unchanged transfer program | [Replay with atomic rollback](native/CTC1-VAULT.md) |
 | Parameterized vault candidate | Explicit controller, token program and counter addresses; one-time initializer | [12 LiteSVM cases and 5 Lean model theorems](native/CTC1-VAULT.md#parameterized-candidate-still-offline); the emitted caller is not proved |
 | TypeScript client | Generated for the CTC1 transfer | [sdk/ctc1](sdk/ctc1/README.md) |
-| Finance workloads | All 14 native in one 10,200 B ELF; every case below Rootbit's CU | Table above |
+| Finance workloads | All 14 native in one 10,232 B ELF; every corpus case below Rootbit's CU | Table above |
 
 **Devnet is still blocked.** The 880-byte transfer program cannot create or
 initialize token cells, so the replays supply them locally. The next steps

@@ -6,6 +6,9 @@ score: pair an unmodified ``decisions --full rootbit`` CSV for the Crust ELF
 fresh: replay fresh seeded cases for all 14 opcodes, including rejections and
        boundary values, on Solders LiteSVM against ``native.finance_reference``
        (Python big integers).  A rejection must fail with the account unchanged.
+       With ``--rootbit ELF`` (the pinned Rootbit reference binary, not
+       distributed here) every case also runs on Rootbit: outputs and
+       accept/reject must agree, and compute units are paired case by case.
 """
 import argparse
 import csv
@@ -21,6 +24,7 @@ ROOTBIT = "e582f7d8cfd868076718add547b241a0d04b6fce"
 BASELINE = "a3f6d6fb04983ab88253ec1c2a7359cb64a1fc14ae21d6c890c40980aa96f832"
 CORPUS = "9efd6a62061d39bcda875181901b6516611bc8c7f90e9a1c9c04f7196245d0db"
 ROOTBIT_ELF_BYTES = 10248
+ROOTBIT_ELF_SHA256 = "f30f6284959c2b461a8ddfed26ab3fc23017a3353d6d3ceda5aad2ae65c7f0fc"
 U = (1 << 64) - 1
 NAMES = {1: "Wallet", 2: "Claim", 3: "Swap (input fee)", 4: "Swap (output fee)", 5: "Add Liquidity",
          6: "Remove Liquidity", 7: "Pump Curve", 8: "Fee Schedule", 9: "Vesting", 10: "Vault Coverage",
@@ -143,6 +147,27 @@ def fresh(a):
     pid, key = Pubkey.from_bytes(bytes([42]) * 32), Pubkey.from_bytes(bytes([43]) * 32)
     vm.add_program(pid, a.elf.read_bytes())
     origin = Account(10_000_000, b"\xff" * 48, pid)
+    rb_pid = Pubkey.from_bytes(bytes([44]) * 32)
+    if a.rootbit:
+        if digest(a.rootbit) != ROOTBIT_ELF_SHA256:
+            raise SystemExit("--rootbit is not the pinned Rootbit v2.5.0 reference ELF")
+        vm.add_program(rb_pid, a.rootbit.read_bytes())
+    rb_origin = Account(10_000_000, b"\xff" * 48, rb_pid)
+    head = {NAMES[op]: dict(accepted=0, wins=0, ties=0, losses=0, rejected=0, reject_wins=0,
+                            reject_ties=0, reject_losses=0) for op in NAMES}
+    disagreements = 0
+
+    def units(meta):
+        u = meta.compute_units_consumed
+        return u() if callable(u) else u
+
+    def run(program, account, v):
+        vm.expire_blockhash()
+        vm.set_account(key, account)
+        ix = Instruction(program, struct.pack("<10Q", *v), [AccountMeta(key, False, True)])
+        r = vm.send_transaction(Transaction.new_signed_with_payer([ix], payer.pubkey(), [payer], vm.latest_blockhash()))
+        ok = isinstance(r, TransactionMetadata)
+        return ok, struct.unpack("<6Q", bytes(vm.get_account(key).data)), units(r if ok else (r.meta() if callable(r.meta) else r.meta))
     rng = random.Random(a.seed)
     h, mismatches = hashlib.sha256(), 0
     tally = {NAMES[op]: dict(accepted=0, rejected=0) for op in NAMES}
@@ -152,13 +177,15 @@ def fresh(a):
         op = 1 + n % 14 if n % 50 else rng.choice(extra)
         w = _realistic(rng, op) if rng.random() < 0.7 else [_word(rng) for _ in range(9)]
         v = [op, *w]
-        vm.expire_blockhash()
-        vm.set_account(key, origin)
-        ix = Instruction(pid, struct.pack("<10Q", *v), [AccountMeta(key, False, True)])
-        result = vm.send_transaction(Transaction.new_signed_with_payer([ix], payer.pubkey(), [payer], vm.latest_blockhash()))
-        ok = isinstance(result, TransactionMetadata)
-        out = struct.unpack("<6Q", bytes(vm.get_account(key).data))
+        ok, out, spent = run(pid, origin, v)
         expected = reference(v)
+        if a.rootbit:
+            rb_ok, rb_out, rb_spent = run(rb_pid, rb_origin, v)
+            disagreements += (rb_ok, rb_out) != (ok, out)
+            if name := NAMES.get(op):
+                row, tag = head[name], "" if ok else "reject_"
+                row["accepted" if ok else "rejected"] += 1
+                row[tag + ("wins" if spent < rb_spent else "ties" if spent == rb_spent else "losses")] += 1
         name = NAMES.get(op)
         if expected is None:
             if name:
@@ -168,8 +195,7 @@ def fresh(a):
             tally[name]["accepted"] += 1
             mismatches += not ok or out != expected
             if ok:
-                units = result.compute_units_consumed
-                cu[name].append(units() if callable(units) else units)
+                cu[name].append(spent)
         h.update(struct.pack("<10Q?6Q", *v, ok, *out))
     print(json.dumps(dict(
         schema="crust/native-finance-full-fresh/v1",
@@ -178,8 +204,12 @@ def fresh(a):
         mismatches=mismatches, rejection_account_unchanged=mismatches == 0,
         elf_bytes=a.elf.stat().st_size, elf_sha256=digest(a.elf), results_sha256=h.hexdigest(),
         success_cu={k: stats(v) for k, v in cu.items() if v},
+        **(dict(rootbit_head_to_head=dict(
+            rootbit_elf_sha256=ROOTBIT_ELF_SHA256, disagreements=disagreements,
+            note="same inputs on both binaries in one LiteSVM; outputs, accept/reject and CU compared case by case",
+            by_operation=head)) if a.rootbit else {}),
     ), indent=2))
-    if mismatches:
+    if mismatches or disagreements:
         raise SystemExit(1)
 
 
@@ -194,6 +224,7 @@ def main():
     f.add_argument("elf", type=Path)
     f.add_argument("--seed", type=int, required=True)
     f.add_argument("--count", type=int, default=28_000)
+    f.add_argument("--rootbit", type=Path, help="pinned Rootbit reference ELF for a head-to-head lane")
     f.set_defaults(fn=fresh)
     a = parser.parse_args()
     a.fn(a)
