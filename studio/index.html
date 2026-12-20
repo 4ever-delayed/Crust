@@ -3,55 +3,87 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="Crust Studio — write a Crust policy, replay a synthetic fixture, and inspect what the checker would need to prove.">
 <title>Crust Studio</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/studio.css">
 <script src="/studio.js" defer></script>
 </head>
 <body>
+<a class="skip" href="#source">Skip to editor</a>
 <header class="top">
-  <a class="brand" href="/" aria-label="Crust Studio"><span class="mark" aria-hidden="true">🦞</span><span>CRUST <small>STUDIO</small></span></a>
-  <span class="tag">Developer preview · local</span>
-  <button id="edge-connect" class="outline">Connect to EdgeNet</button>
+  <a class="brand" href="/" aria-label="Crust Studio home">
+    <svg class="mark" viewBox="0 0 64 64" width="28" height="28" aria-hidden="true" focusable="false">
+      <path d="M10 8h7v8h4v-6l4 4v10l-7 4-8-6z"/><path d="M54 8h-7v8h-4v-6l-4 4v10l7 4 8-6z"/>
+      <path d="M32 14l9 8-2 16-7 4-7-4-2-16z"/><path d="M26 42h12l-2 7h-8z"/><path d="M22 51l10-2 10 2 3 7-13-3-13 3z"/>
+    </svg>
+    <span class="wordmark">CRUST</span><span class="sep" aria-hidden="true">/</span><span class="product">Crust Studio</span>
+  </a>
+  <span class="pill mode"><span class="dot" aria-hidden="true"></span>Local fixture mode</span>
+  <span class="pill state" id="studio-status" aria-hidden="true">Ready</span>
+  <nav class="links" aria-label="Project">
+    <a href="https://github.com/Solizardking/Crust/blob/main/docs/PUBLIC-QUICKSTART.md" rel="noopener noreferrer">Docs</a>
+    <a href="https://github.com/Solizardking/Crust" rel="noopener noreferrer">GitHub</a>
+  </nav>
 </header>
 <main>
   <section class="intro">
-    <div><p class="eyebrow">SOLANA-FIRST · PROOF-ORIENTED</p><h1>Build with Crust.</h1><p>Write native .crust, inspect typed IR, and simulate a payment policy before touching a chain.</p></div>
-    <div class="edge-status" aria-live="polite"><span>EDGENET</span><strong id="edge-state">Not connected</strong><small id="edge-detail">Read-only · no wallet</small></div>
+    <div>
+      <p class="eyebrow">DEVELOPER PREVIEW · PROOF-ORIENTED</p>
+      <h1>Code without blind <span>trust.</span></h1>
+      <p>Write a Crust policy, replay a synthetic transaction, and inspect what the checker would need to prove.</p>
+      <ol class="flow" aria-label="Workflow"><li>Write</li><li>Type check</li><li>Replay fixture</li><li>Inspect evidence</li></ol>
+    </div>
+    <div class="edge-status" aria-live="polite">
+      <span class="label">EDGENET IDENTITY</span>
+      <strong id="edge-state">Not checked</strong>
+      <small id="edge-detail">Opt-in · read-only · not a wallet or consensus proof</small>
+      <button id="edge-connect" class="outline" type="button">Check EdgeNet identity</button>
+    </div>
   </section>
-  <nav class="targets" aria-label="Preview target">
-    <button class="target sol active" data-target="solana.edgenet" aria-pressed="true"><span class="symbol">≋</span><span><strong>Solana</strong><small>EdgeNet · offline execution</small></span></button>
-    <button class="target btc" data-target="bitcoin.fixture" aria-pressed="false"><span class="symbol">₿</span><span><strong>Bitcoin</strong><small>UTXO interface fixture</small></span></button>
-    <button class="target eth" data-target="ethereum.fixture" aria-pressed="false"><span class="symbol">◇</span><span><strong>Ethereum</strong><small>Finality interface fixture</small></span></button>
-    <button class="target zec" data-target="zcash.fixture" aria-pressed="false"><span class="symbol">Z</span><span><strong>Zcash</strong><small>Transparent interface fixture</small></span></button>
+
+  <nav class="targets" aria-label="Fixture target">
+    <button type="button" class="target sol active" data-target="solana.edgenet" aria-pressed="true"><span class="symbol" aria-hidden="true">≋</span><span><strong>Solana EdgeNet</strong><small>Default synthetic payment</small></span></button>
+    <button type="button" class="target btc" data-target="bitcoin.fixture" aria-pressed="false"><span class="symbol" aria-hidden="true">₿</span><span><strong>Bitcoin</strong><small>UTXO interface fixture</small></span></button>
+    <button type="button" class="target eth" data-target="ethereum.fixture" aria-pressed="false"><span class="symbol" aria-hidden="true">◇</span><span><strong>Ethereum</strong><small>Finality interface fixture</small></span></button>
+    <button type="button" class="target zec" data-target="zcash.fixture" aria-pressed="false"><span class="symbol" aria-hidden="true">Z</span><span><strong>Zcash</strong><small>Transparent interface fixture</small></span></button>
   </nav>
-  <div class="workspace">
-    <section class="panel editor-panel">
-      <div class="panel-top"><h2>Source editor</h2><span class="muted">playground.crust</span></div>
-      <div class="controls"><label for="example">Starter</label><select id="example"><option value="policy">Payment policy</option><option value="function">Typed function</option></select><button id="reset" class="outline">Load example</button></div>
-      <textarea id="source" aria-label="Crust source" spellcheck="false" maxlength="4096" wrap="off"></textarea>
-      <div class="editor-footer"><span id="source-count" class="muted">0 / 4096</span><button id="download-source" class="outline">Download .crust</button><button id="check" class="outline">Type check</button></div>
-      <div class="controls scenario"><label for="scenario">Fixture scenario</label><select id="scenario"><option value="exact">Pay exactly the quote</option><option value="wrong_amount">Wrong amount</option><option value="wrong_recipient">Wrong recipient</option><option value="wrong_finality">Wrong finality</option><option value="replay">Replay a used receipt</option></select><button id="run" class="primary">Run fixture</button></div>
-      <p class="hint" id="target-hint">The Solana policy executes only against synthetic EdgeNet evidence. Other target cards test their interface shape; they do not compile or settle a native transaction.</p>
-      <p id="operation" role="status" class="message">Ready.</p>
+
+  <div class="viewswitch" role="group" aria-label="Workspace view">
+    <button type="button" class="vbtn active" data-view="editor" aria-pressed="true">Editor</button><button type="button" class="vbtn" data-view="results" aria-pressed="false">Results</button>
+  </div>
+
+  <div class="workspace" data-view="editor">
+    <section class="panel editor-panel" aria-labelledby="editor-title">
+      <div class="panel-top"><h2 id="editor-title">Source editor</h2><span class="muted mono">playground.crust</span></div>
+      <div class="controls"><label for="example">Starter</label><select id="example"><option value="policy">Payment policy</option><option value="function">Typed function</option></select><button id="reset" class="outline" type="button">Load example</button></div>
+      <textarea id="source" aria-label="Crust source" aria-describedby="source-count" spellcheck="false" maxlength="4096" wrap="off"></textarea>
+      <div class="editor-footer"><span id="source-count" class="muted mono">0 / 4096</span><button id="download-source" class="outline" type="button">Download .crust</button><button id="check" class="outline" type="button">Type check</button></div>
+      <div class="controls scenario"><label for="scenario">Fixture scenario</label><select id="scenario"><option value="exact">Exact payment</option><option value="wrong_amount">Wrong amount</option><option value="wrong_recipient">Wrong recipient</option><option value="wrong_finality">Wrong finality</option><option value="replay">Replay a used receipt</option></select><button id="run" class="primary" type="button">Run fixture</button></div>
+      <p class="hint" id="target-hint">The Solana policy executes only against synthetic EdgeNet evidence. Other targets test their interface shape; they do not compile or settle a native transaction.</p>
+      <p id="operation" role="status" class="message">Ready</p>
     </section>
-    <section class="panel result-panel">
-      <div class="panel-top"><h2>Developer console</h2><span id="verdict" class="status">No result</span></div>
+
+    <section class="panel result-panel" aria-labelledby="console-title">
+      <div class="panel-top"><h2 id="console-title">Developer console</h2><span id="verdict" class="status">No receipt yet</span></div>
       <div class="tabs" role="group" aria-label="Console view">
-        <button class="tab active" data-tab="trace" aria-pressed="true">Trace</button><button class="tab" data-tab="ir" aria-pressed="false">Typed IR</button><button class="tab" data-tab="receipt" aria-pressed="false">Receipt</button><button class="tab" data-tab="prover" aria-pressed="false">Prover</button>
+        <button type="button" class="tab active" data-tab="trace" aria-pressed="true">Trace</button><button type="button" class="tab" data-tab="ir" aria-pressed="false">Typed IR</button><button type="button" class="tab" data-tab="receipt" aria-pressed="false">Receipt</button><button type="button" class="tab" data-tab="prover" aria-pressed="false">Prover</button>
       </div>
       <div class="result-body">
-        <div id="view-trace" class="view"><div id="trace-empty" class="empty">Run a fixture to inspect its decision and state transition.</div><div id="steps"></div></div>
-        <div id="view-ir" class="view" hidden><pre id="ir-output">Type check the source to inspect generated IR.</pre><button id="download-ir" class="outline" disabled>Download IR</button></div>
-        <div id="view-receipt" class="view" hidden><pre id="receipt-output">Run a fixture first.</pre><button id="download-receipt" class="outline" disabled>Download fixture result</button><p class="hint">A reconstructed receipt is not a proof or chain anchor.</p></div>
-        <div id="view-prover" class="view" hidden><p>Generate Lean declarations for a single P0 policy. The Studio does not invoke a kernel.</p><button id="prove" class="outline">Generate obligations</button><pre id="proof-output">Kernel proof not attached.</pre><button id="download-proof" class="outline" disabled>Download Lean source</button><p id="proof-meta" class="hint"></p></div>
+        <div id="view-trace" class="view"><div id="trace-empty" class="empty">No receipt yet. Run a fixture to inspect its ordered decisions and state transition.</div><div id="steps"></div></div>
+        <div id="view-ir" class="view" hidden><pre id="ir-output">Type check the source to inspect generated IR.</pre><button id="download-ir" class="outline" type="button" disabled>Download .ir.json</button></div>
+        <div id="view-receipt" class="view" hidden><pre id="receipt-output">No receipt yet. Run a fixture first.</pre><button id="download-receipt" class="outline" type="button" disabled>Download fixture result</button><p class="hint">Synthetic result. A reconstructed receipt is not a proof, transaction or chain anchor.</p></div>
+        <div id="view-prover" class="view" hidden><p>Generate Lean obligations for a single policy. Lean is an independent checker; Studio does not run the kernel.</p><button id="prove" class="outline" type="button">Generate obligations</button><pre id="proof-output">Kernel proof not attached.</pre><button id="download-proof" class="outline" type="button" disabled>Download Lean source</button><p id="proof-meta" class="hint"></p></div>
       </div>
     </section>
   </div>
-  <section class="panel shield">
-    <div><p class="eyebrow">CRUST SHIELD</p><h2>Post-quantum lab</h2><p>Generate an ephemeral ML-DSA-44 demo signature and test a changed synthetic intent. Separate from payment authorization and encryption.</p></div>
-    <div><button class="outline" id="shield">Run detached demo</button><pre id="shield-state">Not run · optional dependency</pre></div>
+
+  <section class="panel shield" aria-labelledby="shield-title">
+    <div><p class="eyebrow">CRUST SHIELD · RESEARCH</p><h2 id="shield-title">Post-quantum lab</h2><p>Generate an ephemeral ML-DSA-44 demo signature over synthetic evidence and test a changed intent. No wallet keys, no live transfers, no encryption.</p></div>
+    <div><button class="outline" id="shield" type="button">Run detached demo</button><pre id="shield-state">Not run · optional dependency</pre></div>
   </section>
-  <footer>Fixture mode · no live execution · no wallet · no settlement · no attached kernel proof</footer>
+  <footer><span>Local fixture mode · no live execution · no wallet · no settlement · no attached kernel proof</span><span>Publicly viewable, not open source · <a href="https://github.com/Solizardking/Crust/blob/main/SECURITY.md" rel="noopener noreferrer">Security</a> · Crustaceans everywhere. 🦞</span></footer>
 </main>
 </body>
 </html>
