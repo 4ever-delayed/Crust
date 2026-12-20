@@ -1,0 +1,81 @@
+# Native CTC1 token lifecycle
+
+One sBPF v3 ELF creates and operates a capped CTC1 asset. This is a
+custom token, not an SPL Token or Token-2022 mint. System Program
+transactions allocate the accounts; the token program initializes its
+own zero-filled data. Every mint is identified by its account address.
+The mint and balance-cell keypairs are their respective authorities.
+This slice does not add metadata, a registry, mint authority rotation,
+PDA cell provisioning, or a deployed payout vault.
+
+## Wire format
+
+All amounts, caps, epochs, and nonces are little-endian u64. Mint and
+balance accounts are 96 bytes, nonexecutable and owned by the lifecycle
+program. Allocate rent-exempt space with System Program create-account,
+and initialize atomically in the same transaction. The program never
+accepts a nonzero existing record as blank.
+
+| Operation | Ordered accounts | Data |
+| --- | --- | --- |
+| Init mint | New mint, writable signer | cap, nonzero |
+| Init cell | New cell, writable signer; initialized mint, readonly | empty |
+| Mint | Mint, writable signer; destination, writable | amount, mint nonce, 1 |
+| Transfer | Source cell, writable signer; destination, writable | amount, source nonce, epoch (1 here) |
+| Burn | Source cell, writable signer; mint, writable | amount, source nonce, 2 |
+
+The first two instructions write no supply or balance. Mint increases
+supply and balance together under the cap. Transfer preserves mint
+supply; burn decreases supply and balance together. This compiler
+validates the Crust transfer and supply source profiles and embeds their
+existing instruction bodies in a new dispatcher. The 880-byte standalone
+transfer artifact is unchanged, but its certificate does not extend to the
+combined binary.
+
+## Reproduce before devnet
+
+From the repository root with the pinned dependencies in
+`native/requirements-replay.txt` installed:
+
+```sh
+work="$(mktemp -d)"
+python -m native.token_lifecycle --out "$work/ctc1-lifecycle.so"
+python -O -m native.token_lifecycle > "$work/replay.json"
+cmp native/receipts/ctc1-lifecycle-litesvm.json "$work/replay.json"
+lean -DwarningAsError=true native/TokenLifecycle.lean
+```
+
+15 cases are replayed in LiteSVM with actual account allocation and
+initialization instructions and no injected token account state. The
+accepted sequence mints 75, transfers 30, burns 10, and ends with supply
+65 and balances 45/20. Failed instructions preserve the tracked accounts;
+the zero-cap create+init rejection also rolls back account creation.
+Lean separately checks an abstract two-cell supply invariant across
+initialization, mint, transfer, and burn. It does not prove emitted
+bytecode, authorization, or SVM serialization and execution.
+
+**Do not fund the deterministic replay keys or confuse them with the
+devnet signers.** The replay command has no network path.
+
+## Devnet gate
+
+1. Merge/review the candidate and pass native CI on Linux and macOS.
+   Independently run the exact ELF under a stock local validator; record
+   runtime version, SHA-256, and the successful and rejected transaction
+   results. Review the combined dispatch and initialization paths.
+2. Create fresh, disposable devnet keys locally: deployer, program,
+   mint, Alice, and Bob. Keep private material out of the repo and chat.
+   Use a devnet-only payer and explicitly select
+   `https://api.devnet.solana.com` for each CLI/RPC call. This is not a
+   request to upgrade the old arithmetic canary.
+3. Rehearse from empty state using the table above. Use test denomination
+   and a cap of 100; allocate and initialize atomically; mint 75, transfer
+   30, reject stale replay, burn 10. No user deposits or custody.
+4. Require finalized account readback: mint identity, program owner, cap
+   100, supply 65, mint nonce 1, and balances 45/20 with nonce 1 each.
+   Keep transaction signatures, program ID, mint address, slot, and
+   upgrade authority. Dump the executable and compare its local bytes,
+   accounting explicitly for any loader padding. Do not call a local
+   assertion or a program-deploy signature an initialized-token receipt.
+
+No stock-validator or public devnet execution is claimed by this PR.
