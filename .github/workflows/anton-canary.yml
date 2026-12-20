@@ -17,7 +17,8 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install pinned local runtime
-        run: python -m pip install --only-binary=:all: -r native/requirements-replay.txt
+        run: |
+          python -m pip install --only-binary=:all: -r native/requirements-replay.txt
       - name: Test, compile, replay offline
         run: |
           set -eu
