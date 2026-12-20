@@ -137,14 +137,29 @@ interpreter and the Lean models is claimed.
     python3 core.py unlock.dio
     ~/.elan/bin/lean Transition.lean
 
-The conformance suite (21 tests) covers determinism (same case built
+The conformance suite (34 tests) covers determinism (same case built
 twice yields identical bytes and digests; committed fixtures match
 regeneration), accept-then-reject-replay on EdgeNet, per-target positive
 and negative verdicts, tampered quote/evidence/state/receipt failing
 `recheck` and CLI verification, the same receipt failing on another
 target, unsupported/live mode failing closed, unknown receipt fields
-being rejected, ambiguous inputs being rejected, and the proof-request
-contract (validation, derived outcomes, record-type separation).
+being rejected, ambiguous inputs being rejected, the proof-request
+contract (validation, derived outcomes, record-type separation), and
+the aristotle-agent adapter (bundle staging and content hash, the
+verdict-law matrix, gated CLI backend).
+
+## Prover intake backend: aristotle-agent
+
+The proof-request contract above has a real backend:
+`conformance/aristotle.py` adapts Dionysus proof requests to
+aristotle-agent bundles (SPEC.md / PROMPT.txt / model source /
+manifest.json) and converts aristotle-agent run results back into
+kernel-check evidence, under the same derived-never-asserted outcome
+rule and aristotle-agent's verdict law (only PROVED on a COMPLETE task
+counts; OUT_OF_BUDGET mints nothing). Live submission is env-gated and
+never happens in tests. Data flow, record mapping, trust boundary, and
+the parts that do not fit this lane's additive boundary are documented
+in `docs/aristotle-integration.md`.
 
 ## Proposed contracts (not implemented; shared interfaces unchanged)
 
