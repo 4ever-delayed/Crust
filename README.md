@@ -22,7 +22,7 @@ Solana-first · Cryptographic boundaries · Deterministic semantics · Independe
 
 - **Run a native Solana token transfer.** [CTC1 quickstart](benchmarks/README.md#native-solana-compute)
   builds sBPF, moves 30 fixture units, then shows a stale nonce rejected in LiteSVM.
-  No wallet or RPC. See [all benchmark recipes](benchmarks/README.md).
+  No wallet or RPC. Try the [TypeScript client](sdk/ctc1/README.md). See [all benchmark recipes](benchmarks/README.md).
 - **Follow the Solana-first roadmap.** [EdgeNet and PQ](docs/EDGENET-PQ-ROADMAP.md)
   separates what's tested today from what still needs network rehearsal.
 
