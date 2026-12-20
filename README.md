@@ -10,13 +10,19 @@ Dionysus combines three design philosophies:
 
 Dionysus will have its own grammar, type system, semantics, compiler and standard library. Users write Dionysus, not Lean or Rattle. Dionysus Prover checks obligations generated from the language; an accepted policy proof is not by itself a proof about deployed bytecode.
 
+## Start here
+
+- [Developer preview and four target demos](DEVELOPER-PREVIEW.md)
+- [Dionysus Shield: ML-DSA-44 and read-only EdgeNet](DEVELOPER-PREVIEW.md#shield-ml-dsa-44-and-edgenet)
+- [Portable policy core](P1.md)
+
 ## Where P0 stands
 
 The first slice is an original `.dio` payment-policy grammar, a compiler that emits a small Lean model, and a deterministic proof that a receipt accepted for one request cannot unlock a different request in that model. The policy runs against abstract Solana EdgeNet fixtures only. The full type system, standard library, live settlement adapters and deployed-code correspondence remain future work.
 
-The four-chain capability interface rejects unsupported requests. Dionysus Shield is an interface plan for separately negotiated post-quantum authorization and encrypted application payloads. It does not implement encryption, ship a cipher or make public-ledger activity private.
+The four-chain capability interface rejects unsupported requests. Dionysus Shield has a separate experimental detached ML-DSA-44 demo. It does not enforce PQ policy requirements, verify Solana transactions, implement encryption, or make public-ledger activity private.
 
 - [First policy](unlock.dio)
 - [Run the P0 checks](P0.md)
 - [Interoperability and Shield boundaries](INTEROP.md)
-- [Apache-2.0 license](LICENSE)
+- [Repository license (proprietary)](LICENSE)
