@@ -39,6 +39,7 @@ outside an audited shape instead of guessing.
 |---|---|
 | CTC1 transfer | 880 B ELF, 95 CU on success, 18/18 fixtures |
 | CTC1 mint/burn | 1,064 B ELF, 97 / 95 CU, 151/151 fixtures |
+| Pinocchio 0.10.2, same 147 cases ([#47](https://github.com/Solizardking/Crust/pull/47)) | 1,688 B / 127 CU at `opt-level=3`; 2,056 B / 259 CU at `opt-level=z` |
 | Lean | 8 transfer theorems, supply conservation, guard equivalence |
 
 ```sh
@@ -47,7 +48,9 @@ python3 -m crustcli compile stdlib/token.crust --target sbpf-token --out /tmp/to
 pip install solders==0.29.0 && python3 -m native.token_replay /tmp/token.so
 ```
 
-**Not yet:** general sBPF codegen (each native target is one fixed workload),
+Both native images are `fixed-lowering`: the compiler checks your source matches an audited shape, then emits a fixed image. The comparison covers one transfer workload, and a 96-byte CTC1 cell is not feature-equivalent to a 165-byte SPL account.
+
+**Not yet:** general sBPF codegen,
 CPI, SPL ABI compatibility, mint-cell init and devnet or mainnet deployment.
 See [crust-token-native.md](crust-token-native.md).
 

@@ -90,5 +90,10 @@ burn 95 CU, and rejections 4–91 CU. ELF sha256
 equivalent to the `TokenSupply` model's preconditions and that minted values
 cannot exceed u64.
 
+**Evidence level:** `fixed-lowering`; E1 (fixture replay on this exact image) and E2
+(model theorems). Not E3: no checked link from these bytes to the model.
+The roadmap sequences mint/burn after the CTC1 transfer refinement (G2); treat
+this slice as a preview until that gate passes.
+
 Not yet covered: mint-cell initialization, authority rotation or revocation,
 SPL interop, CPI, PQ verification and executable refinement. Do not deploy.
