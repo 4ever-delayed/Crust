@@ -14,8 +14,8 @@ def _cmd_check(args) -> int:
     from compiler.__main__ import _load, _load_spec
     from compiler.spec import is_spec_source
     try:
-        source = args.source.read_text()
-    except OSError as exc:
+        source = args.source.read_text(encoding="utf-8")
+    except (OSError, UnicodeError) as exc:
         print(f"crust: cannot read {args.source}: {exc}", file=sys.stderr)
         return 3
     try:
@@ -170,8 +170,8 @@ def _cmd_prove(args) -> int:
 def _cmd_verify(args) -> int:
     from prover.engine import verify_receipt
     try:
-        receipt = json.loads(args.receipt.read_text())
-    except (OSError, json.JSONDecodeError) as exc:
+        receipt = json.loads(args.receipt.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
         print(f"crust: cannot read receipt: {exc}", file=sys.stderr)
         return 3
     code, messages = verify_receipt(receipt)
