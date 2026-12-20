@@ -74,7 +74,11 @@ def _tatum_devnet_configured() -> bool:
 def _resolve_endpoint(cluster: str, rpc_url_override: str | None = None) -> tuple[str, str, dict[str, str], str]:
     if cluster not in CLUSTERS:
         raise ValueError(f"Unsupported Solana cluster '{cluster}'. Choose from: {', '.join(CLUSTERS)}")
-    headers = {"Content-Type": "application/json", "Accept": "application/json"}
+    headers = {
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+        "User-Agent": "crust-solana-rpc/1.0",
+    }
     tracker_rpc = os.environ.get("SOLANA_TRACKER_RPC_URL", "").strip()
     tracker_wss = os.environ.get("SOLANA_TRACKER_WSS_URL", "").strip()
     tracker_key = os.environ.get("SOLANA_TRACKER_ACCESS_KEY", "").strip()
