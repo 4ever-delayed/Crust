@@ -164,8 +164,10 @@ theorem execute_accepts_iff (mem : Mem)
   · simp [execute, run, instructionAt, setReg, subWord, Crust.AntonTrade.accepts, *]
   have nge : 1 ≤ n' := by omega
   by_cases nd : n' - 1 ≠ n
-  · simp [execute, run, instructionAt, setReg, subWord, Crust.AntonTrade.accepts, *]
+  · have nde' : n' - 1 ≠ e := by omega
+    simp [execute, run, instructionAt, setReg, subWord, Crust.AntonTrade.accepts, *]
   have nde : n' - 1 = n := by omega
+  have nde' : n' - 1 = e := by omega
   simp [execute, run, instructionAt, setReg, subWord, Crust.AntonTrade.accepts, *]
 
 theorem wrong_account_count (mem : Mem) (h : mem 0 ≠ 0) :
