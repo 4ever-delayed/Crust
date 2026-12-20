@@ -1,4 +1,4 @@
-"""Pair the four-op candidate with the unmodified Rootbit full baseline."""
+"""Pair the six-op candidate with the unmodified Rootbit full baseline."""
 import argparse
 import csv
 import hashlib
@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 import statistics
 
-OPS = {9:"Vesting", 10:"Vault Coverage", 11:"Rent Transition", 14:"Block Fit"}
+OPS = {9:"Vesting", 10:"Vault Coverage", 11:"Rent Transition", 12:"Compute Budget", 13:"Priority Cost", 14:"Block Fit"}
 BASELINE = "a3f6d6fb04983ab88253ec1c2a7359cb64a1fc14ae21d6c890c40980aa96f832"
 
 
@@ -45,9 +45,9 @@ def main():
     base,native=rows(a.baseline),rows(a.candidate,subset=True)
     with a.corpus.open() as f:
         keys=[(int(r[1]),int(r[0])) for r in csv.reader(f)]
-    if len(keys)!=40000 or len(set(keys))!=40000 or set(keys)!=base.keys() or base.keys()!=native.keys():
+    if len(keys)!=60000 or len(set(keys))!=60000 or set(keys)!=base.keys() or base.keys()!=native.keys():
         raise SystemExit("paired keys or counts differ")
-    info=dict(schema="crust/native-finance-subset/v1",scope="four-op native Crust vs full 14-op Rootbit; not a leaderboard result",
+    info=dict(schema="crust/native-finance-subset/v1",scope="six-op native Crust vs full 14-op Rootbit; not a leaderboard result",
         harness="unmodified decisions --full rootbit; LiteSVM 0.18.1",
         rootbit_commit="e582f7d8cfd868076718add547b241a0d04b6fce",
         case_count=len(keys),elf_bytes=a.elf.stat().st_size,elf_sha256=digest(a.elf),
