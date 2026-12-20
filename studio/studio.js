@@ -13,11 +13,23 @@ async function api(path, body) {
   };
   const response = await fetch(path, options);
   const data = await response.json();
-  if (!response.ok) throw Error(data.error || "Operation unavailable.");
+  if (!response.ok) {
+    const error = Error(data.error || "Operation unavailable.");
+    error.status = response.status; throw error;
+  }
   return data;
 }
-function message(text, error = false) {
-  status.textContent = text; status.classList.toggle("error", error);
+let edited = false;
+// Status vocabulary: one label shared by the console line and the top-bar pill.
+function message(text, error = false, kind = "") {
+  status.textContent = text; status.className = "message" + (error ? " error" : kind ? " " + kind : "");
+  const pill = $("studio-status"); pill.textContent = text.replace(/[.:].*$/, "");
+  pill.className = "pill state" + (error ? " reject" : kind === "good" ? " good" : kind === "busy" ? " caution" : "");
+}
+function failure(error, fallback) {
+  // fetch() rejects with TypeError when the local backend is not reachable.
+  if (error instanceof TypeError) return "Backend unavailable. Start it with python3 -m studio.";
+  return (fallback ? fallback + ": " : "") + error.message;
 }
 function tab(name) {
   document.querySelectorAll(".tab").forEach((button) => {
@@ -38,7 +50,7 @@ function resetResults() {
   $("proof-meta").textContent = "";
   $("steps").replaceChildren(); $("trace-empty").hidden = false;
   ["download-ir","download-receipt","download-proof"].forEach(id => $(id).disabled = true);
-  verdict("No result");
+  verdict("No receipt yet");
 }
 function count() {$("source-count").textContent = source.value.length + " / 4096";}
 function download(text, filename, type) {
@@ -52,7 +64,7 @@ async function action(fn) {
   busy = true; operations.forEach(id => $(id).disabled = true);
   source.disabled = true; $("example").disabled = true; $("scenario").disabled = true;
   document.querySelectorAll(".target").forEach(b => b.disabled = true);
-  try {await fn();} catch (error) {message(error.message, true);}
+  try {await fn();} catch (error) {message(error.handled || failure(error), true);}
   finally {
     busy=false; operations.forEach(id => $(id).disabled = false);
     source.disabled=false; $("example").disabled=false; $("scenario").disabled=false;
@@ -60,63 +72,79 @@ async function action(fn) {
   }
 }
 $("reset").addEventListener("click", () => {
-  source.value = snippets[$("example").value] || ""; count(); resetResults(); message("Example loaded.");
+  if (edited && !window.confirm("Replace your edited source with the example? Your edits will be lost.")) return;
+  source.value = snippets[$("example").value] || ""; edited = false; count(); resetResults(); message("Ready. Example loaded.");
 });
-source.addEventListener("input", () => {count();resetResults();message("Source changed; run a new check.");});
-$("scenario").addEventListener("change", () => {resetResults();message("Scenario changed; run again.");});
+source.addEventListener("input", () => {edited=true;count();resetResults();message("Ready. Source changed; run a new check.");});
+document.querySelectorAll(".vbtn").forEach(b => b.addEventListener("click", () => view(b.dataset.view)));
+function view(name) {
+  document.querySelector(".workspace").dataset.view = name;
+  document.querySelectorAll(".vbtn").forEach(v => {const on=v.dataset.view===name;v.classList.toggle("active",on);v.setAttribute("aria-pressed",String(on));});
+}
+$("scenario").addEventListener("change", () => {resetResults();message("Ready. Scenario changed; run again.");});
 document.querySelectorAll(".tab").forEach(b => b.addEventListener("click", () => tab(b.dataset.tab)));
 document.querySelectorAll(".target").forEach(b => b.addEventListener("click", () => {
   target=b.dataset.target; document.querySelectorAll(".target").forEach(t => {
     const active=t===b; t.classList.toggle("active", active);t.setAttribute("aria-pressed",String(active));
-  });resetResults();message("Target selected; run a fixture.");
+  });resetResults();message("Ready. Target selected; run a fixture.");
 }));
 $("check").addEventListener("click", () => action(async () => {
-  resetResults(); message("Checking source…"); tab("ir");
-  const data=await api("/api/check",{source:source.value});
+  resetResults(); message("Checking source…", false, "busy"); tab("ir"); view("results");
+  let data;
+  try {data=await api("/api/check",{source:source.value});}
+  catch (error) {if (error.status===422) {$("ir-output").textContent=error.message;verdict("Invalid source","reject");error.handled="Invalid source. See the diagnostic in Typed IR.";} throw error;}
   artifacts.ir=data.ir_text; $("ir-output").textContent=data.ir_text;
   $("download-ir").disabled=false; verdict("Type checked","good");
-  message("Type checked. Kernel proof not attached.");
+  message("Type checked. Kernel proof not attached.", false, "good");
 }));
 $("run").addEventListener("click", () => action(async () => {
-  resetResults();tab("trace");message("Running synthetic fixture…");
-  const data=await api("/api/run",{source:source.value,target,scenario:$("scenario").value});
-  verdict(data.verdict, data.verdict === "accepted" ? "good" : data.verdict === "interface_only" ? "" : "reject");
+  resetResults();tab("trace");view("results");message("Running fixture…", false, "busy");
+  let data;
+  try {data=await api("/api/run",{source:source.value,target,scenario:$("scenario").value});}
+  catch (error) {if (error.status===422) {verdict("Invalid source","reject");error.handled="Invalid source: "+error.message;} throw error;}
+  const accepted = data.verdict === "accepted", shapeOnly = data.verdict === "interface_only";
+  verdict(accepted ? "Fixture accepted" : shapeOnly ? "Interface only" : "Fixture rejected · " + data.verdict,
+          accepted ? "good" : shapeOnly ? "caution" : "reject");
   $("trace-empty").hidden=true;
   const summary=document.createElement("p");summary.textContent=data.target+" · "+data.amount_atoms+" "+data.asset.toUpperCase()+" base units · "+data.evidence_kind;
   $("steps").appendChild(summary);
   for (const step of data.steps) {
-    const el=document.createElement("div");el.className="step";
+    const el=document.createElement("div");el.className="step "+(step.verdict==="accepted"?"good":step.verdict==="interface_only"?"":"reject");
     const heading=document.createElement("strong");heading.textContent="Step "+step.step+" · "+step.verdict;
     const detail=document.createElement("small");detail.textContent=(step.state_changed?"State changed":"State unchanged")+" · Receipt reconstructed";
     el.append(heading,detail);$("steps").appendChild(el);
   }
   artifacts.receipt=data.receipt_text; $("receipt-output").textContent=data.receipt_text;
-  $("download-receipt").disabled=false; message("Fixture finished. No transaction or kernel proof.");
+  $("download-receipt").disabled=false; message(accepted ? "Fixture accepted. Simulated; no transaction or kernel proof." : shapeOnly ? "Interface fixture only. No native execution." : "Fixture rejected. Simulated; no transaction.", false, accepted ? "good" : "");
 }));
 $("prove").addEventListener("click", () => action(async () => {
-  artifacts.proof="";$("proof-output").textContent="Generating…";$("proof-meta").textContent="";$("download-proof").disabled=true;
+  message("Generating obligations…", false, "busy");
+  artifacts.proof="";$("proof-output").textContent="Generating obligations…";$("proof-meta").textContent="";$("download-proof").disabled=true;
   const data=await api("/api/prover",{source:source.value});
   artifacts.proof=data.lean_source; $("proof-output").textContent=data.lean_source;
   $("proof-meta").textContent="Generated, not checked · "+data.checker+" · SHA-256 "+data.artifact_sha256;
-  $("download-proof").disabled=false; message("Lean obligations generated. Run the pinned checker separately.");
+  $("download-proof").disabled=false; message("Generated, not checked. Run the pinned Lean checker separately.", false, "busy");
 }));
 $("shield").addEventListener("click", () => action(async () => {
   $("shield-state").textContent="Running local demo…";
   try {const data=await api("/api/shield",{});
     $("shield-state").textContent=JSON.stringify(data,null,2);
-  } catch(error) {$("shield-state").textContent=error.message;throw error;}
+  } catch(error) {
+    if (error.status===503) {error.handled="Dependency missing. Crust Shield is optional; see DEVELOPER-PREVIEW.md.";}
+    $("shield-state").textContent=error.handled||failure(error);throw error;}
 }));
 $("edge-connect").addEventListener("click", () => action(async () => {
   $("edge-state").textContent="Checking…";$("edge-detail").textContent="Read-only genesis request";
   try {const data=await api("/api/edgenet",{});
     $("edge-state").textContent=data.genesis_matches?"Genesis matched":"Not verified";
     $("edge-detail").textContent="Read-only · no transaction";
-    message("EdgeNet identity response matched the pinned genesis.");
-  } catch(error){$("edge-state").textContent="Probe unavailable";$("edge-detail").textContent="No verified connection";throw error;}
+    message(data.genesis_matches?"Ready. EdgeNet identity matched the pinned genesis (read-only).":"Read-only check failed: genesis did not match.", !data.genesis_matches);
+  } catch(error){$("edge-state").textContent="Read-only check failed";$("edge-detail").textContent="No verified identity";
+    error.handled="Read-only check failed. "+failure(error);throw error;}
 }));
 $("download-source").addEventListener("click", () => download(source.value,"playground.crust","text/plain"));
 $("download-ir").addEventListener("click", () => download(artifacts.ir,"playground.ir.json","application/json"));
 $("download-receipt").addEventListener("click", () => download(artifacts.receipt,"crust-fixture.json","application/json"));
 $("download-proof").addEventListener("click", () => download(artifacts.proof,"Generated.lean","text/plain"));
 (async () => {try {snippets=await api("/api/examples"); source.value=snippets.policy; count();message("Ready.");}
-catch(error){message("Could not load local examples: "+error.message,true);}})();
+catch(error){message(failure(error,"Backend unavailable"),true);}})();
