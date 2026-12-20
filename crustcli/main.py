@@ -205,6 +205,23 @@ def _cmd_gate(args) -> int:
     return 0 if run_gate() == 0 else 3
 
 
+def _cmd_pq(args) -> int:
+    from .pq import payload_for, verify
+    try:
+        statement, payload = payload_for(args.artifact, args.network)
+        if args.pq_command == "payload":
+            with args.out.open("xb") as f:
+                f.write(payload)
+            print(json.dumps(statement, sort_keys=True))
+            return 0
+        result = verify(statement, payload, args.trusted_key, args.signature)
+        print(json.dumps(result, sort_keys=True))
+        return 0 if result["signature_verified"] else 2
+    except (ImportError, OSError, ValueError) as exc:
+        print(f"crust pq: {exc}", file=sys.stderr)
+        return 3
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(
         prog="crust",
@@ -242,6 +259,19 @@ def main(argv=None) -> int:
     p.set_defaults(func=_cmd_verify)
     p = sub.add_parser("gate", help="run the frozen corpus gate")
     p.set_defaults(func=_cmd_gate)
+    from .pq import NETWORKS
+    p = sub.add_parser("pq", help="offline ML-DSA-44 publisher-attestation tools")
+    pq = p.add_subparsers(dest="pq_command", required=True)
+    for name in ("payload", "verify"):
+        a = pq.add_parser(name)
+        a.add_argument("artifact", type=Path)
+        a.add_argument("--network", choices=tuple(NETWORKS), required=True)
+        if name == "payload":
+            a.add_argument("--out", type=Path, required=True)
+        else:
+            a.add_argument("--trusted-key", type=Path, required=True)
+            a.add_argument("--signature", type=Path, required=True)
+        a.set_defaults(func=_cmd_pq)
     args = parser.parse_args(argv)
     if args.command == "compile" and not args.chain and not args.target:
         parser.error("compile requires --target or --chain")
