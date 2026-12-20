@@ -176,6 +176,7 @@ footer a{color:var(--muted)}
     <a class="opt" href="#studio">Studio</a>
     <a class="opt" href="https://github.com/Solizardking/Crust/blob/main/docs/language.md">Language</a>
     <a class="opt" href="#native">Native</a>
+    <a class="opt" href="#finance">Finance</a>
     <a href="#vault">Vault</a>
     <a class="opt" href="#research">Research</a>
     <a href="https://github.com/Solizardking/Crust">GitHub</a>
@@ -271,6 +272,102 @@ footer a{color:var(--muted)}
   </div>
 </div></section>
 
+<section id="finance"><div class="wrap">
+  <p class="eyebrow">Institutional finance</p>
+  <h2>Verifiable by <span>design.</span></h2>
+  <p class="sub">Write financial policies once and check each against a model of the chain it targets: Solana, Ethereum, Bitcoin and Zcash. Native execution exists for Solana only. Each capability below says what exists today and what does not.</p>
+  <div class="grid2" style="grid-template-columns:repeat(3,1fr)" id="fxcards"><article class="card"><span class="chip ok"><span class="dot" aria-hidden="true"></span>Offline policy demo</span><h3>Tokenized real-world assets and stablecoins</h3><p>Allowlist and pause-switch asset policy and a USDC checkout policy, each with replayable Lean receipts. They issue nothing and use no RPC. Allowlisting alone is not regulatory compliance.</p></article><article class="card"><span class="chip "><span class="dot" aria-hidden="true"></span>Local replay</span><h3>Institutional payment networks</h3><p>The CTC1 payout vault replays a PDA-authorized payout locally. No network, wallet or deployment. <a href="#vault">See the walkthrough</a>.</p></article><article class="card"><span class="chip "><span class="dot" aria-hidden="true"></span>Roadmap</span><h3>Cross-chain treasury settlement</h3><p>Not built. There is no bridge or live settlement. Today the four chains are checked as separate models.</p></article><article class="card"><span class="chip "><span class="dot" aria-hidden="true"></span>Research</span><h3>Privacy and selective disclosure</h3><p>Only a Zcash pool-accounting model exists. No shielded pool, no disclosure scheme and no wallet-side privacy.</p></article><article class="card"><span class="chip "><span class="dot" aria-hidden="true"></span>Lean available · ZK not built</span><h3>Lean verification and zero-knowledge architecture</h3><p>Lean checks 18 of 18 bundled model goals. Zero-knowledge proofs are not part of Crust today.</p></article><article class="card"><span class="chip ok"><span class="dot" aria-hidden="true"></span>Available · offline fixtures</span><h3>Configurable compliance and execution policies</h3><p>Policy fields such as recipient, amount, finality and request binding, replayed against synthetic fixtures in Studio.</p></article></div>
+  <h3 style="margin:40px 0 8px;font-size:22px;letter-spacing:-.02em">Four network-specific Crust examples</h3>
+  <p class="sub" style="margin-bottom:16px">Each spec states obligations about a Lean model of its chain. Lean re-verified every receipt: Solana 5, Ethereum 4, Bitcoin 4, Zcash 5.</p>
+  <div class="vw" id="fx">
+    <div class="tabs" id="fxtabs" role="tablist" aria-label="Network examples" style="margin:0"><button type="button" role="tab" id="fxt-solana" aria-controls="fxp-solana">Solana</button><button type="button" role="tab" id="fxt-ethereum" aria-controls="fxp-ethereum">Ethereum</button><button type="button" role="tab" id="fxt-bitcoin" aria-controls="fxp-bitcoin">Bitcoin</button><button type="button" role="tab" id="fxt-zcash" aria-controls="fxp-zcash">Zcash</button></div>
+    <div id="fxpanels"><div class="tabpanel" role="tabpanel" id="fxp-solana" aria-labelledby="fxt-solana" hidden>
+        <div class="digest"><span class="chip ok"><span class="dot" aria-hidden="true"></span>5/5 obligations proved · model-level</span><span class="chip"><span class="dot" aria-hidden="true"></span>Not a deployed contract</span></div>
+        <p>Program-owned transfer: moves lamports, conserves the total, rejects unsigned, unowned and overdrawn sources.</p>
+        <figure class="code" style="margin:0"><div class="top"><span>chains/examples/solana_transfer.crust</span><span>excerpt</span></div><pre>spec solana_transfer {
+  chain solana;
+
+  obligation transfer_moves_lamports {
+    statement: &quot;step [⟨100, 7⟩, ⟨50, 7⟩] ⟨0, 1, 30, true⟩ = some [⟨70, 7⟩, ⟨80, 7⟩]&quot;;
+    proof: &quot;by decide&quot;;
+  }
+
+  obligation transfer_conserves_total {
+    statement: &quot;(step [⟨100, 7⟩, ⟨50, 7⟩] ⟨0, 1, 30, true⟩).map total = some 150&quot;;
+    proof: &quot;by decide&quot;;
+  }
+
+  // … more obligations in the file
+}</pre></figure>
+        <a class="more" style="color:var(--green);font:600 13px var(--mono)" href="https://github.com/Solizardking/Crust/blob/main/chains/examples/solana_transfer.crust">Full file →</a>
+      </div><div class="tabpanel" role="tabpanel" id="fxp-ethereum" aria-labelledby="fxt-ethereum" hidden>
+        <div class="digest"><span class="chip ok"><span class="dot" aria-hidden="true"></span>4/4 obligations proved · model-level</span><span class="chip"><span class="dot" aria-hidden="true"></span>Not a deployed contract</span></div>
+        <p>Message call: moves value, writes the destination slot, rejects insufficient balance.</p>
+        <figure class="code" style="margin:0"><div class="top"><span>chains/examples/ethereum_call.crust</span><span>excerpt</span></div><pre>spec ethereum_call {
+  chain ethereum;
+
+  obligation call_moves_value_and_writes_slot {
+    statement: &quot;step [⟨100, 0⟩, ⟨10, 0⟩] ⟨0, 1, 40, 99⟩ = some [⟨60, 0⟩, ⟨50, 99⟩]&quot;;
+    proof: &quot;by decide&quot;;
+  }
+
+  obligation call_conserves_total {
+    statement: &quot;(step [⟨100, 0⟩, ⟨10, 0⟩] ⟨0, 1, 40, 99⟩).map total = some 110&quot;;
+    proof: &quot;by decide&quot;;
+  }
+
+  // … more obligations in the file
+}</pre></figure>
+        <a class="more" style="color:var(--green);font:600 13px var(--mono)" href="https://github.com/Solizardking/Crust/blob/main/chains/examples/ethereum_call.crust">Full file →</a>
+      </div><div class="tabpanel" role="tabpanel" id="fxp-bitcoin" aria-labelledby="fxt-bitcoin" hidden>
+        <div class="digest"><span class="chip ok"><span class="dot" aria-hidden="true"></span>4/4 obligations proved · model-level</span><span class="chip"><span class="dot" aria-hidden="true"></span>Not a deployed contract</span></div>
+        <p>UTXO spend: exact value conservation (inputs = outputs + fee), script failure and missing inputs rejected.</p>
+        <figure class="code" style="margin:0"><div class="top"><span>chains/examples/bitcoin_spend.crust</span><span>excerpt</span></div><pre>spec bitcoin_spend {
+  chain bitcoin;
+
+  obligation spend_moves_value {
+    statement: &quot;spend [⟨1, 50000⟩, ⟨2, 30000⟩] [1] [⟨3, 45000⟩] 5000 true = some [⟨2, 30000⟩, ⟨3, 45000⟩]&quot;;
+    proof: &quot;by decide&quot;;
+  }
+
+  obligation overspend_rejected {
+    statement: &quot;spend [⟨1, 50000⟩] [1] [⟨3, 46000⟩] 5000 true = none&quot;;
+    proof: &quot;by decide&quot;;
+  }
+
+  // … more obligations in the file
+}</pre></figure>
+        <a class="more" style="color:var(--green);font:600 13px var(--mono)" href="https://github.com/Solizardking/Crust/blob/main/chains/examples/bitcoin_spend.crust">Full file →</a>
+      </div><div class="tabpanel" role="tabpanel" id="fxp-zcash" aria-labelledby="fxt-zcash" hidden>
+        <div class="digest"><span class="chip ok"><span class="dot" aria-hidden="true"></span>5/5 obligations proved · model-level</span><span class="chip"><span class="dot" aria-hidden="true"></span>Not a deployed contract</span></div>
+        <p>Pool-accounting model: conservation, nullifier recording and double-spend rejection. No cryptography and no real shielded pool.</p>
+        <figure class="code" style="margin:0"><div class="top"><span>chains/examples/zcash_spend.crust</span><span>excerpt</span></div><pre>spec zcash_spend {
+  chain zcash;
+
+  obligation spend_conserves_pool {
+    statement: &quot;spend [⟨1, 100⟩, ⟨2, 50⟩] [] [1] [⟨3, 60⟩, ⟨4, 40⟩] = some ([⟨2, 50⟩, ⟨3, 60⟩, ⟨4, 40⟩], [1])&quot;;
+    proof: &quot;by decide&quot;;
+  }
+
+  obligation nullifiers_recorded {
+    statement: &quot;(spend [⟨1, 100⟩, ⟨2, 50⟩] [] [1, 2] [⟨3, 150⟩]).map Prod.snd = some [1, 2]&quot;;
+    proof: &quot;by decide&quot;;
+  }
+
+  // … more obligations in the file
+}</pre></figure>
+        <a class="more" style="color:var(--green);font:600 13px var(--mono)" href="https://github.com/Solizardking/Crust/blob/main/chains/examples/zcash_spend.crust">Full file →</a>
+      </div></div>
+  </div>
+</div></section>
+<style>@media(max-width:960px){#fxcards{grid-template-columns:1fr!important}}#fxpanels pre{font-size:12.5px;white-space:pre}</style>
+<script>
+(function(){var tabs=document.getElementById("fxtabs"),ks=["solana","ethereum","bitcoin","zcash"];
+function pick(k,f){Array.prototype.forEach.call(tabs.children,function(b){var on=b.id==="fxt-"+k;b.setAttribute("aria-selected",String(on));b.tabIndex=on?0:-1;if(on&&f)b.focus()});ks.forEach(function(x){document.getElementById("fxp-"+x).hidden=x!==k})}
+tabs.addEventListener("click",function(e){var b=e.target.closest("button");if(b)pick(b.id.slice(4))});
+tabs.addEventListener("keydown",function(e){var i=ks.indexOf(document.activeElement.id.slice(4));if(i<0)return;var n=e.key==="ArrowRight"?(i+1)%4:e.key==="ArrowLeft"?(i+3)%4:e.key==="Home"?0:e.key==="End"?3:-1;if(n>=0){e.preventDefault();pick(ks[n],true)}});
+pick("solana")})();
+</script>
 <section id="native"><div class="wrap">
   <p class="eyebrow">Native Solana</p>
   <h2>From Crust source to <span>sBPF.</span></h2>
