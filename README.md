@@ -175,6 +175,8 @@ demo. [P0](P0.md) and [P1](P1.md) document separate Lean replay steps. Passing
 tests establish their stated fixture and conformance checks, not compiler
 correctness, deployed-bytecode equivalence, or production security.
 
+[Run the compiler, prover, and client workflow](docs/verification-workflow.md).
+
 ## Crustaceans everywhere
 
 **The shell is stronger together. 🦞** Builders, researchers, designers,
