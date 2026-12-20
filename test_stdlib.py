@@ -1,4 +1,4 @@
-"""Tests for the Dionysus standard library (stdlib/*.dio).
+"""Tests for the Crust standard library (stdlib/*.dio).
 
 Every case runs through BOTH backends — the reference interpreter
 (compiler.interp) and the compiled Python — and the two must agree.

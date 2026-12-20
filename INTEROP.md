@@ -1,6 +1,6 @@
-# Interoperability and Dionysus Shield
+# Interoperability and Crust Shield
 
-Dionysus targets multiple independent chain execution and settlement models.
+Crust targets multiple independent chain execution and settlement models.
 Shared types do not imply shared consensus, runtime, asset identity, privacy
 guarantees, or a bridge. The present library is selection vocabulary only.
 
@@ -50,7 +50,7 @@ clinical procedures map directly to software.
 
 No cryptographic secret or private witness enters the P0 adapter interface.
 
-## Dionysus Shield
+## Crust Shield
 
 Shield owns the capability and application interface, not a new cipher, key
 exchange, proof system, or novel unreviewed wire composition. PQ intent
@@ -76,6 +76,6 @@ exact protection requirements, evidence, and versioned transport-neutral
 messages. HTTP and x402-style payment negotiation can be transport bindings;
 chain settlement is a separate adapter responsibility. Neither raw secrets nor
 implicit currency, finality, or privacy conversions belong in a common message.
-Bitcoin, Solana, Ethereum, and Zcash do not execute Dionysus source directly:
+Bitcoin, Solana, Ethereum, and Zcash do not execute Crust source directly:
 future independently validated backends and adapters will translate explicitly
 supported operations. No cross-chain bridge or universal compiler is claimed.

@@ -116,7 +116,7 @@ $("edge-connect").addEventListener("click", () => action(async () => {
 }));
 $("download-source").addEventListener("click", () => download(source.value,"playground.dio","text/plain"));
 $("download-ir").addEventListener("click", () => download(artifacts.ir,"playground.ir.json","application/json"));
-$("download-receipt").addEventListener("click", () => download(artifacts.receipt,"dionysus-fixture.json","application/json"));
+$("download-receipt").addEventListener("click", () => download(artifacts.receipt,"crust-fixture.json","application/json"));
 $("download-proof").addEventListener("click", () => download(artifacts.proof,"Generated.lean","text/plain"));
 (async () => {try {snippets=await api("/api/examples"); source.value=snippets.policy; count();message("Ready.");}
 catch(error){message("Could not load local examples: "+error.message,true);}})();

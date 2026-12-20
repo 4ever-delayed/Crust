@@ -4,13 +4,13 @@
 [Solizardking/aristotle-agent](https://github.com/Solizardking/aristotle-agent)
 (the "Son of Anton" operator agent for Harmonic's Aristotle platform,
 pinned here at commit `17a9db35aed7b212ccf55c51a8b5f1bb0914bf31`) the real
-backend behind the Dionysus prover intake contract defined in
+backend behind the Crust prover intake contract defined in
 `docs/receipt-conformance.md`. It is an adapter between the two repos'
 native record shapes; it changes no shared interface in either repo.
 
 ## Data flow
 
-    Dionysus proof request (dionysus/proof-request/v1)
+    Crust proof request (dionysus/proof-request/v1)
       + the Lean model source it names (exact bytes, sha256-bound)
         |  conformance.aristotle.write_bundle
         v
@@ -30,7 +30,7 @@ native record shapes; it changes no shared interface in either repo.
        aristotle_solana.agent.properties / RunResult
         |  conformance.aristotle.evidence_from_result
         v
-    Dionysus kernel-check evidence (dionysus/kernel-check-evidence/v1)
+    Crust kernel-check evidence (dionysus/kernel-check-evidence/v1)
       wrapped in dionysus/aristotle-intake-result/v1, which carries the
       backend attribution (repo, commit, project id, task status), the
       matched property row verbatim, and the claim caveats below.
@@ -41,7 +41,7 @@ mirrors aristotle-agent's upload gate: a hit refuses staging.
 
 ## Record mapping
 
-| Dionysus | aristotle-agent |
+| Crust | aristotle-agent |
 | --- | --- |
 | proof request `theorem` (e.g. `Dionysus.P1.consume_once`) | SPEC property name = last dotted segment (`consume_once`); the full name stays in the statement text and the manifest |
 | proof request `source_sha256` / `artifact_sha256` | quoted in SPEC.md and `manifest.json`; the staged model file is the exact source bytes |
@@ -99,7 +99,7 @@ Every intake result carries these caveats verbatim:
   `docs/receipt-conformance.md`.
 - **No Solana/SBF target.** Aristotle says nothing about deployed
   bytecode, sBPF equivalence, or on-chain execution.
-- **Model only.** Correspondence between the Dionysus Python interpreter
+- **Model only.** Correspondence between the Crust Python interpreter
   and the Lean model is not proved; a verdict is about the Lean model.
 - **No axiom audit from the backend.** The evidence `axioms` list is
   empty for Aristotle results; the axiom list comes from the local
@@ -111,18 +111,18 @@ Every intake result carries these caveats verbatim:
   Its `POST /api/runs/submit/prepare` → `POST /api/runs/submit` pair
   gates a billed submission behind a one-time token bound to the exact
   payload hash, behind Dynamic-JWT user auth. Reproducing that flow
-  inside Dionysus would duplicate a security boundary in a second repo;
+  inside Crust would duplicate a security boundary in a second repo;
   instead, live submission goes through aristotle-agent's own operator
   surface (the `clawd-aristotle` CLI, gated as above), where its rails
   — per-project disclosure approval, credit caps, human-answered
   questions — remain the single enforcement point.
 - **No Ergo supervisor / cap-watcher wiring.** aristotle-agent's Ergo
   CreditGate/ProjectGate and its balance cap watcher operate on live
-  runs from inside that repo's deployment. The Dionysus lane is offline
+  runs from inside that repo's deployment. The Crust lane is offline
   and run-free; integrating the supervisor would require deploying
   aristotle-agent services, which is outside this lane's boundaries.
-- **No automatic submission of Dionysus theorems.** The adapter stages
-  bundles and converts results; whether any Dionysus project is ever
+- **No automatic submission of Crust theorems.** The adapter stages
+  bundles and converts results; whether any Crust project is ever
   submitted to Harmonic is a separate per-project decision under
   aristotle-agent's disclosure gate (and, at the time of writing, a
   zero available-credit balance).

@@ -1,4 +1,4 @@
-"""Tree-walking interpreter for Dionysus function modules.
+"""Tree-walking interpreter for Crust function modules.
 
 This is the reference evaluator for the fn layer; the Python backend must
 agree with it on every input (differential tests enforce that). u64
@@ -11,7 +11,7 @@ from .typecheck import U64_MAX, check_module
 
 
 class DionysusTrap(Exception):
-    """A Dionysus runtime trap (checked arithmetic, trap(), assert())."""
+    """A Crust runtime trap (checked arithmetic, trap(), assert())."""
 
 
 class _Return(Exception):

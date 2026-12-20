@@ -1,6 +1,6 @@
 # Security reporting and supported scope
 
-Dionysus is an experimental preview, not a production wallet, settlement service,
+Crust is an experimental preview, not a production wallet, settlement service,
 or cryptographic enforcement engine. Report concerns involving compiler trust
 boundaries, receipt semantics, unsafe defaults, local Studio, dependency
 provenance, or accidental exposure privately to the repository owner through an

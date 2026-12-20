@@ -1,6 +1,6 @@
-# Dionysus language and compiler
+# Crust language and compiler
 
-Dionysus is its own language: authors write `.dio` source, the compiler
+Crust is its own language: authors write `.dio` source, the compiler
 (`compiler/`, pure Python stdlib) checks it and emits typed IR, Python,
 or — via the original P0 path in `dionysus.py` — Lean declarations for
 the independent checker. Lean is not the language runtime, and a
@@ -99,12 +99,12 @@ protection request) and functions as typed expression trees.
 the Python backend must agree with it on every input, and
 `test_compiler.py` / `test_stdlib.py` run both on every case.
 
-## Standard library (`stdlib/`, written in Dionysus)
+## Standard library (`stdlib/`, written in Crust)
 
 | Module | Contents |
 | --- | --- |
 | `amounts.dio` | `checked_add/sub/mul`, `add_within`, `in_range` (chained comparison), `saturating_add/sub`, `min_u64`, `max_u64` |
-| `policy.dio` | `selectable` (the `adapters.negotiate` decision as Dionysus code — tested against the full 96-combination matrix), `finality_for`, `permits`, `live_permitted`, `fixture_mode` |
+| `policy.dio` | `selectable` (the `adapters.negotiate` decision as Crust code — tested against the full 96-combination matrix), `finality_for`, `permits`, `live_permitted`, `fixture_mode` |
 | `receipt.dio` | Receipt-v1 constants (`receipt_schema`, `receipt_claim`, `receipt_mode`), `kernel_proof_attached`, `chain_anchor_attached`, `verdict_accepted`, `verdict_class` |
 | `chains.dio` | `profile_asset`, `profile_evidence`, `profile_executes`, `validate_fixture` (tested against `core.validate_fixture`), `require_fixture` |
 

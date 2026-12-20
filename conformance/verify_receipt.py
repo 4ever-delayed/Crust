@@ -1,4 +1,4 @@
-"""Offline verification of a Dionysus v1 fixture receipt.
+"""Offline verification of a Crust v1 fixture receipt.
 
 Takes the original typed inputs (conformance inputs v1 JSON) plus a
 candidate receipt, reconstructs the expected receipt with the existing
@@ -102,7 +102,7 @@ def _load_json(path, what):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
-        description="Verify a Dionysus v1 fixture receipt offline.")
+        description="Verify a Crust v1 fixture receipt offline.")
     parser.add_argument("--inputs", help="conformance inputs v1 JSON file")
     parser.add_argument("--receipt", help="candidate receipt JSON file")
     parser.add_argument("--case", help="conformance case file (supplies the "

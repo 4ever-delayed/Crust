@@ -1,4 +1,4 @@
-// Dionysus standard library: verification-receipt v1 helpers.
+// Crust standard library: verification-receipt v1 helpers.
 //
 // Construction helpers for the constant fields of the receipt schema
 // (core.py: dionysus/verification-receipt/v1) plus verdict predicates.

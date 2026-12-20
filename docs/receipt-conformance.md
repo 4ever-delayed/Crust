@@ -1,4 +1,4 @@
-# Dionysus: offline receipt conformance and prover intake
+# Crust: offline receipt conformance and prover intake
 
 This lane is additive. It adds `conformance/` (fixtures, an offline
 receipt verifier, and a prover intake contract) and this document. It
@@ -151,7 +151,7 @@ verdict-law matrix, gated CLI backend).
 ## Prover intake backend: aristotle-agent
 
 The proof-request contract above has a real backend:
-`conformance/aristotle.py` adapts Dionysus proof requests to
+`conformance/aristotle.py` adapts Crust proof requests to
 aristotle-agent bundles (SPEC.md / PROMPT.txt / model source /
 manifest.json) and converts aristotle-agent run results back into
 kernel-check evidence, under the same derived-never-asserted outcome

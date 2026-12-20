@@ -1,4 +1,4 @@
-"""Lexer for Dionysus source. Produces tokens with 1-based line/col."""
+"""Lexer for Crust source. Produces tokens with 1-based line/col."""
 from dataclasses import dataclass
 
 from .errors import CompileError

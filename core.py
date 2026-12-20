@@ -1,4 +1,4 @@
-"""Dionysus P1: typed portable IR and pure fixture semantics."""
+"""Crust P1: typed portable IR and pure fixture semantics."""
 from dataclasses import asdict, dataclass
 from enum import Enum
 import hashlib
@@ -123,7 +123,7 @@ def recheck(receipt, policy, target, quote, evidence, state=State()):
 if __name__ == "__main__":
     from pathlib import Path
     import argparse
-    parser=argparse.ArgumentParser(description="Execute the Dionysus EdgeNet fixture twice.")
+    parser=argparse.ArgumentParser(description="Execute the Crust EdgeNet fixture twice.")
     parser.add_argument("policy",type=Path)
     args=parser.parse_args()
     p,t=lower(args.policy.read_text())

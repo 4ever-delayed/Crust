@@ -3,19 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Dionysus Studio</title>
+<title>Crust Studio</title>
 <link rel="stylesheet" href="/studio.css">
 <script src="/studio.js" defer></script>
 </head>
 <body>
 <header class="top">
-  <a class="brand" href="/" aria-label="Dionysus Studio"><span class="mark">D</span><span>DIONYSUS <small>STUDIO</small></span></a>
+  <a class="brand" href="/" aria-label="Crust Studio"><span class="mark" aria-hidden="true">🦞</span><span>CRUST <small>STUDIO</small></span></a>
   <span class="tag">Developer preview · local</span>
   <button id="edge-connect" class="outline">Connect to EdgeNet</button>
 </header>
 <main>
   <section class="intro">
-    <div><p class="eyebrow">SOLANA-FIRST · PROOF-ORIENTED</p><h1>Build with Dionysus.</h1><p>Write native .dio, inspect typed IR, and simulate a payment policy before touching a chain.</p></div>
+    <div><p class="eyebrow">SOLANA-FIRST · PROOF-ORIENTED</p><h1>Build with Crust.</h1><p>Write native .dio, inspect typed IR, and simulate a payment policy before touching a chain.</p></div>
     <div class="edge-status" aria-live="polite"><span>EDGENET</span><strong id="edge-state">Not connected</strong><small id="edge-detail">Read-only · no wallet</small></div>
   </section>
   <nav class="targets" aria-label="Preview target">
@@ -28,7 +28,7 @@
     <section class="panel editor-panel">
       <div class="panel-top"><h2>Source editor</h2><span class="muted">playground.dio</span></div>
       <div class="controls"><label for="example">Starter</label><select id="example"><option value="policy">Payment policy</option><option value="function">Typed function</option></select><button id="reset" class="outline">Load example</button></div>
-      <textarea id="source" aria-label="Dionysus source" spellcheck="false" maxlength="4096" wrap="off"></textarea>
+      <textarea id="source" aria-label="Crust source" spellcheck="false" maxlength="4096" wrap="off"></textarea>
       <div class="editor-footer"><span id="source-count" class="muted">0 / 4096</span><button id="download-source" class="outline">Download .dio</button><button id="check" class="outline">Type check</button></div>
       <div class="controls scenario"><label for="scenario">Fixture scenario</label><select id="scenario"><option value="exact">Pay exactly the quote</option><option value="wrong_amount">Wrong amount</option><option value="wrong_recipient">Wrong recipient</option><option value="wrong_finality">Wrong finality</option><option value="replay">Replay a used receipt</option></select><button id="run" class="primary">Run fixture</button></div>
       <p class="hint" id="target-hint">The Solana policy executes only against synthetic EdgeNet evidence. Other target cards test their interface shape; they do not compile or settle a native transaction.</p>
@@ -48,7 +48,7 @@
     </section>
   </div>
   <section class="panel shield">
-    <div><p class="eyebrow">DIONYSUS SHIELD</p><h2>Post-quantum lab</h2><p>Generate an ephemeral ML-DSA-44 demo signature and test a changed synthetic intent. Separate from payment authorization and encryption.</p></div>
+    <div><p class="eyebrow">CRUST SHIELD</p><h2>Post-quantum lab</h2><p>Generate an ephemeral ML-DSA-44 demo signature and test a changed synthetic intent. Separate from payment authorization and encryption.</p></div>
     <div><button class="outline" id="shield">Run detached demo</button><pre id="shield-state">Not run · optional dependency</pre></div>
   </section>
   <footer>Fixture mode · no live execution · no wallet · no settlement · no attached kernel proof</footer>

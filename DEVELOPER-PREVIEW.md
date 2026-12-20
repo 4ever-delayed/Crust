@@ -1,6 +1,6 @@
-# Dionysus developer preview
+# Crust developer preview
 
-Dionysus is a proof-oriented, Solana-first policy language. The preview is an
+Crust is a proof-oriented, Solana-first policy language. The preview is an
 offline learning environment, not a deployment target, bridge, or wallet.
 
 ## Local Studio

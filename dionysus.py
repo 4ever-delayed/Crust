@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Dionysus P0 compiler: native syntax -> typed policy -> Lean declarations."""
+"""Crust P0 compiler: native syntax -> typed policy -> Lean declarations."""
 import argparse
 from dataclasses import dataclass
 import re
@@ -80,7 +80,7 @@ def main():
     try:
         print(emit(args.source.read_text()), end="")
     except (ValueError, OSError, UnsupportedProtection) as e:
-        p.exit(1, f"dionysus: {e}\n")
+        p.exit(1, f"crust: {e}\n")
 
 
 if __name__ == "__main__":

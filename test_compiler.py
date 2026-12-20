@@ -1,4 +1,4 @@
-"""Tests for the Dionysus compiler (compiler/): parser, type checker,
+"""Tests for the Crust compiler (compiler/): parser, type checker,
 IR lowering, Python backend, CLI — with differential tests against the
 reference interpreter (core.py for policies, compiler.interp for fns).
 """
