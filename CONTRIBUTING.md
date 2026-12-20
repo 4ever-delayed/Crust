@@ -19,10 +19,14 @@ The repository is publicly viewable and proprietary. This community invitation
 does not grant rights to copy, modify, redistribute, or submit source code.
 For code contributions, request the owner's separate written authorization and
 agree on the applicable contribution terms before preparing or submitting a patch.
-Issues, ideas and other feedback are covered by the feedback and contributions
-term of the [LICENSE](LICENSE): the owner may use them freely, and anything
-incorporated into Crust belongs to the owner. Brand use is covered by
-[TRADEMARKS.md](TRADEMARKS.md).
+The existing LICENSE remains unchanged.
+
+Anything you submit is submitted on the terms in [LICENSE](LICENSE), including the
+contributions clause. Before a patch is considered, the owner needs a written
+agreement from you that says who owns the change. Do not submit code you did not
+write, code from your employer, or code copied from another project, and do not
+paste output from a tool that may reproduce third-party code without checking its
+license.
 
 Follow the [community conduct guide](CODE_OF_CONDUCT.md).
 

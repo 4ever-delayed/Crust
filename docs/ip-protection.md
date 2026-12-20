@@ -8,10 +8,12 @@ It is a checklist, not legal advice; have a lawyer review it.
 
 | File | What it does |
 | --- | --- |
-| [LICENSE](../LICENSE) | All rights reserved. No copying, use, modification, commercial exploitation, derived products or machine-learning use. Feedback and incorporated contributions belong to the owner. |
-| [TRADEMARKS.md](../TRADEMARKS.md) | Claims the Crust name, logo and artwork and says how others may refer to them. |
+| [LICENSE](../LICENSE) | All rights reserved. Public visibility grants no license; covers trademarks, AI and data mining, contributions and third-party material. |
+| [BRAND.md](../BRAND.md) | How the Crust name and logo may and may not be used, including tokens and services. |
 | [NOTICE](../NOTICE) | Names the copyright holder and separates third-party material. |
 | [CONTRIBUTING.md](../CONTRIBUTING.md) | No code contribution without written authorization and agreed terms. |
+| `REUSE.toml`, `LICENSES/` | Machine-readable license metadata for every file. |
+| `site/robots.txt` | Asks crawlers, including AI crawlers, not to collect the site. A request, not a barrier. |
 
 ## Only the owner can do these
 

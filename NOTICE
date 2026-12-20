@@ -1,26 +1,20 @@
 Crust
 Copyright (c) 2026 Solana Clawd. All rights reserved.
 
-This repository is publicly viewable and proprietary. It is not open source.
-See the LICENSE file for the governing terms. No license is granted to any
-person who obtains a copy of this repository except under a separate written
-agreement with the copyright holder.
+This repository is publicly viewable on GitHub and is not open source.
+Public visibility is not a general grant to use, modify, distribute or
+commercialize the current Crust software. See LICENSE and any separate
+written agreement applicable to your use. GitHub's Terms of Service
+govern the platform's viewing and forking permissions.
 
-Trademarks
-----------
-"Crust", the Crust logo and related names and designs are marks of the
-copyright holder. See TRADEMARKS.md. No trademark license is granted.
+Earlier material remains subject to licenses validly granted for it,
+and third-party material remains subject to its own applicable terms.
+This notice does not revoke prior permissions or claim ownership of
+third-party work. See BRAND.md for project-identity guidance.
 
-Third-party material
---------------------
-The following are referenced for interoperability and comparison. They remain
-the property of their owners under their own licenses. Their names are used
-only to identify them and do not imply endorsement or affiliation.
+Third-party material in this repository
+- benchmarks/rootbit-vault-coverage/ROOTBIT-LICENSE.txt: MIT License,
+  Copyright (c) 2026 Rootbit contributors, covering the Rootbit references
+  described in benchmarks/rootbit-vault-coverage/LICENSE-NOTICE.md.
+  Rootbit's source and ELF are not redistributed here.
 
-- Rootbit (SrMessiSOL/rootbit): benchmark corpora and reference binaries are
-  fetched or supplied at run time for comparison and are not redistributed
-  here.
-- Boros (RattleSolana/boros, Apache-2.0): published benchmark workload
-  definitions and published timing results are cited for comparison.
-- Lean 4 (Apache-2.0), Solana, LiteSVM, Candle, NumPy and PyTorch are used as
-  external tools and are not part of the Software.

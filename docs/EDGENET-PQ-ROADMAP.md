@@ -16,3 +16,47 @@ language.
 See [benchmarks and replay](../benchmarks/README.md). The existing PDA/CPI
 probe is a narrow fixture. Native CTC1 transfer and supply are not a
 deployed token program, and this roadmap makes no mainnet claim.
+
+## Release gate and path to adoption
+
+The offline gate packages evidence without promoting one kind into another:
+```sh
+python3 -m pip install --only-binary=:all: -r native/requirements-replay.txt -r requirements-pq.txt
+out=$(mktemp -d)
+CRUST_LEAN="$(ELAN_TOOLCHAIN=leanprover/lean4:v4.36.0 elan which lean)" \
+  python3 -m native.solana_readiness --out "$out/evidence"
+```
+The gate compiles ordinary Crust wide arithmetic twice, runs the native
+LiteSVM fixture tests, checks the exact Wallet cap block of the separate
+finance ELF in Lean, and exercises the existing detached PQ implementation.
+It writes source/ELF hashes and log hashes only when the checks pass. The
+source-driven wide binary is **not** the Wallet proof subject.
+
+1. **One program a developer can modify.** Replace fixed lowerings gradually.
+   Start with typed zero-copy accounts, PDA/CPI and an emitted ABI/client for
+   a counter or authorization-free test example. Verify generated ABI bytes
+   against Solana Kit. Match stock Agave on the exact emitted ELF, and
+   publish assumptions and rejection behavior separately.
+2. **An EdgeNet-only interoperability lane.** Verify the current pinned
+   genesis and advertised capabilities. Reproduce TxV2 bytes against
+   official SDK fixtures and read back one independently confirmed
+   disposable test transaction before describing native support.
+   Test wrong cluster, wrong context, stale epoch and downgrade failures.
+   Detached ML-DSA-44 is publisher evidence, not chain authorization.
+   See the [Solana signing roadmap](https://solana.com/upgrades/post-quantum-transaction-signing)
+   and [FIPS 204](https://csrc.nist.gov/pubs/fips/204/final); a roadmap date
+   or approved SIMD is not proof a feature is activated on a cluster.
+3. **PQAI without putting training on chain.** Replay Crust Alpha training
+   off-chain. Publish a synthetic model, pinned recipe, ordered checkpoint
+   receipts and separate publisher attestation on OnChainAI.fund.
+   Bind the model digest, training manifest and epoch; don't treat a
+   signature as a proof of training or a chain commitment as a PQ upgrade.
+4. **External adoption.** Ship versioned packages and a ten-minute guide,
+   define a contribution-friendly policy for the SDK, examples and ABI
+   while preserving rights to the compiler, and get two independent teams to
+   reproduce builds and runtime results. Request an ecosystem integration
+   only after making that packet usable. A SIMD is appropriate for a
+   protocol change, not for selecting a language targeting existing sBPF.
+
+There is no Solana endorsement, mainnet rollout, PQ transaction signing
+or broadcast in this gate.
