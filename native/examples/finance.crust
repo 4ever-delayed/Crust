@@ -5,3 +5,20 @@ fn available(gross: u64, reserved: u64, owed: u64, pending: u64) -> u64 {
 fn block_fit(block: u64, allocated: u64, hottest: u64, units: u64, space: u64) -> bool {
     block + units <= 50000000 && allocated + space <= 50000000 && hottest + units <= 20000000
 }
+
+fn vested(cliff: u64, freq: u64, initial: u64, per: u64, periods: u64, now: u64) -> u64 {
+    if now < cliff { 0 } else {
+        if freq == 0 { initial + periods * per } else {
+            let elapsed = (now - cliff) / freq;
+            if elapsed < periods { initial + elapsed * per } else { initial + periods * per }
+        }
+    }
+}
+
+fn rent_minimum(size: u64, rate: u64, threshold: u64) -> u64 {
+    (128 + size) * rate * threshold
+}
+
+fn rent_allowed(old_balance: u64, old_size: u64, new_balance: u64, new_size: u64, old_min: u64, new_min: u64) -> bool {
+    new_balance == 0 || new_balance >= new_min || (old_size == new_size && new_balance <= old_balance && old_balance < old_min)
+}
