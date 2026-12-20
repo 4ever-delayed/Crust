@@ -1,6 +1,6 @@
-// Dionysus standard library: checked u64 arithmetic.
+// Crust standard library: checked u64 arithmetic.
 //
-// Dionysus arithmetic is checked by definition: + - * / % trap on
+// Crust arithmetic is checked by definition: + - * / % trap on
 // overflow, underflow and division by zero rather than wrapping. The
 // helpers here make that explicit at call sites and add the range
 // predicates financial code reaches for.

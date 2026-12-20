@@ -1,10 +1,10 @@
-"""aristotle-agent integration: Dionysus prover intake over Aristotle.
+"""aristotle-agent integration: Crust prover intake over Aristotle.
 
 `Solizardking/aristotle-agent` (the "Son of Anton" operator agent for
-Harmonic's Aristotle platform) is Dionysus's prover-intake backend. This
+Harmonic's Aristotle platform) is Crust's prover-intake backend. This
 module is the adapter between the two repos' native record shapes:
 
-- OUT: a Dionysus proof request (``dionysus/proof-request/v1``) plus the
+- OUT: a Crust proof request (``crust/proof-request/v1``) plus the
   Lean model source becomes an aristotle-agent *bundle*: a directory with
   the model file, a ``SPEC.md`` whose properties use aristotle-agent's
   canonical parseable shape (``- **R-n `name`**: statement``), a
@@ -13,8 +13,8 @@ module is the adapter between the two repos' native record shapes:
   (sha256 over ``path NUL sha256(file bytes)`` per file, in sorted order).
 - IN: an aristotle-agent run result (task status + the properties table,
   in the shape ``aristotle_solana.agent.properties`` returns) becomes a
-  Dionysus kernel-check evidence record
-  (``dionysus/kernel-check-evidence/v1``) wrapped in an intake-result
+  Crust kernel-check evidence record
+  (``crust/kernel-check-evidence/v1``) wrapped in an intake-result
   record that carries the backend attribution, the verbatim backend
   result, and the claim caveats.
 
@@ -33,7 +33,7 @@ Backends: :class:`StubAristotleBackend` is deterministic and offline (the
 only backend used in tests; it never contacts Harmonic and spends no
 credits). :class:`CliAristotleBackend` shells out to aristotle-agent's
 ``clawd-aristotle`` CLI, but submission is hard-gated: it raises unless
-``DIONYSUS_ARISTOTLE_LIVE=1`` is set in the environment, which an operator
+``CRUST_ARISTOTLE_LIVE=1`` is set in the environment, which an operator
 sets only under aristotle-agent's own per-project disclosure approval.
 This module never answers Aristotle's clarifying questions, never buys
 credits, and never continues a run.
@@ -59,8 +59,8 @@ from conformance.proof_request import (
 
 ARISTOTLE_AGENT_REPO = "Solizardking/aristotle-agent"
 ARISTOTLE_AGENT_COMMIT = "17a9db35aed7b212ccf55c51a8b5f1bb0914bf31"
-INTAKE_RESULT_SCHEMA = "dionysus/aristotle-intake-result/v1"
-BUNDLE_MANIFEST_SCHEMA = "dionysus/aristotle-bundle/v1"
+INTAKE_RESULT_SCHEMA = "crust/aristotle-intake-result/v1"
+BUNDLE_MANIFEST_SCHEMA = "crust/aristotle-bundle/v1"
 CHECKER_NAME = "lean"
 CHECKER_VERSION = "4.36.0"  # pinned by lean-toolchain: leanprover/lean4:v4.36.0
 
@@ -80,10 +80,10 @@ HOST_ONLY_CAVEAT = ("Aristotle verdict - host-only - not independently "
                     "Harmonic's hosted Lean model")
 NO_SBF_CAVEAT = ("Aristotle has no Solana/SBF target: this verdict says "
                  "nothing about deployed bytecode or on-chain execution")
-CORRESPONDENCE_CAVEAT = ("Correspondence between the Dionysus Python "
+CORRESPONDENCE_CAVEAT = ("Correspondence between the Crust Python "
                          "interpreter and the Lean model is not proved; "
                          "the verdict is about the Lean model only")
-AXIOM_CAVEAT = ("The backend result carries no Dionysus-side axiom audit; "
+AXIOM_CAVEAT = ("The backend result carries no Crust-side axiom audit; "
                 "run the pinned local Lean check (docs/receipt-conformance.md) "
                 "for the axiom list")
 
@@ -101,7 +101,7 @@ def build_proof_request(request_id, theorem, model_module, source_bytes,
                         artifact_bytes):
     """Build (and validate) a proof-request record for a Lean model."""
     request = {
-        "schema": "dionysus/proof-request/v1",
+        "schema": "crust/proof-request/v1",
         "request_id": request_id,
         "theorem": theorem,
         "model_module": model_module,
@@ -114,7 +114,7 @@ def build_proof_request(request_id, theorem, model_module, source_bytes,
 
 
 def property_name(theorem):
-    """The aristotle-agent SPEC property name for a Dionysus theorem.
+    """The aristotle-agent SPEC property name for a Crust theorem.
 
     aristotle-agent's spec parser accepts names matching
     [A-Za-z][A-Za-z0-9_-]*, so the property name is the theorem's last
@@ -160,7 +160,7 @@ def write_bundle(request, source_text, dest):
     if not module_file.endswith(".lean"):
         raise ProofRequestError("model_module must name a .lean source file")
     spec = (
-        f"# Dionysus proof request {request['request_id']}\n\n"
+        f"# Crust proof request {request['request_id']}\n\n"
         f"- **R-1 `{prop}`**: Prove the theorem `{request['theorem']}` in "
         f"`{request['model_module']}` exactly as stated. Do not change any "
         f"statement. Source sha256 {request['source_sha256']}; artifact "
@@ -207,12 +207,12 @@ def _canonical_json(obj):
 
 
 def evidence_from_result(request, result):
-    """Convert an aristotle-agent run result into Dionysus evidence.
+    """Convert an aristotle-agent run result into Crust evidence.
 
     ``result`` is the verbatim backend result: {"project_id", "task_status",
     "properties": [{"name", "status", ...}, ...]}. Returns the intake-result
     wrapper whose ``kernel_check_evidence`` validates against
-    ``dionysus/kernel-check-evidence/v1``. Raises NoVerdictError when the
+    ``crust/kernel-check-evidence/v1``. Raises NoVerdictError when the
     run has no verdict (partial/running/failed task, or the property is
     not PROVED/REFUTED on a COMPLETE task).
     """
@@ -303,7 +303,7 @@ class CliAristotleBackend:
     """Backend that invokes aristotle-agent's ``clawd-aristotle`` CLI.
 
     Submission (``verify``) spends Harmonic credits through aristotlelib,
-    so it is hard-gated: without ``DIONYSUS_ARISTOTLE_LIVE=1`` in the
+    so it is hard-gated: without ``CRUST_ARISTOTLE_LIVE=1`` in the
     environment, :meth:`submit` raises and nothing is invoked. The
     operator sets that flag only under aristotle-agent's per-project
     disclosure approval. Property reads (``props``) spend nothing.
@@ -322,10 +322,10 @@ class CliAristotleBackend:
         return completed.returncode, completed.stdout, completed.stderr
 
     def submit(self, bundle_dir, prompt, name):
-        if self.environ.get("DIONYSUS_ARISTOTLE_LIVE") != "1":
+        if self.environ.get("CRUST_ARISTOTLE_LIVE") != "1":
             raise RuntimeError(
-                "live Aristotle submission is disabled in the Dionysus "
-                "conformance lane: set DIONYSUS_ARISTOTLE_LIVE=1 only "
+                "live Aristotle submission is disabled in the Crust "
+                "conformance lane: set CRUST_ARISTOTLE_LIVE=1 only "
                 "under aristotle-agent's per-project disclosure approval. "
                 "Nothing was submitted and no credits were spent.")
         rc, out, err = self.runner([self.executable, "verify", str(bundle_dir)])
@@ -384,6 +384,6 @@ def run_intake(request, source_text, backend, bundle_dir):
     manifest = write_bundle(request, source_text, bundle_dir)
     prompt = (Path(bundle_dir) / "PROMPT.txt").read_text()
     submission = backend.submit(bundle_dir, prompt,
-                                f"dionysus/{request['request_id']}")
+                                f"crust/{request['request_id']}")
     result = backend.result(submission["project_id"], manifest)
     return manifest, evidence_from_result(request, result)

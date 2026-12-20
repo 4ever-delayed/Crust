@@ -11,7 +11,7 @@ from compiler.typecheck import check_module
 from conformance.inputs import inputs_to_json
 from conformance.verify_receipt import verify
 from core import Amount, Evidence, PROFILES, Quote, State, Target, evaluate, lower
-from dionysus import emit
+from crust import emit
 from shield_edgenet import check_edgenet, run_demo
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -40,7 +40,7 @@ def exact_fields(body, fields):
 
 def examples():
     return {
-        "policy": (ROOT / "unlock.dio").read_text(encoding="utf-8"),
+        "policy": (ROOT / "unlock.crust").read_text(encoding="utf-8"),
         "function": FUNCTION_EXAMPLE,
         "targets": [
             {"id": target.value, "asset": profile.asset,
@@ -97,7 +97,7 @@ def policy_fixture(source, target_name, scenario):
                       "state_changed": next_state != state,
                       "receipt_reconstructed": True})
         state = next_state
-    bundle = {"schema": "dionysus/studio-fixture/v1", "scenario": scenario,
+    bundle = {"schema": "crust/studio-fixture/v1", "scenario": scenario,
               "target": target.value, "steps": steps,
               "source_sha256": hashlib.sha256(source.encode("utf-8")).hexdigest()}
     return {

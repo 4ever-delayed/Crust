@@ -1,12 +1,12 @@
-# Dionysus developer preview
+# Crust developer preview
 
-Dionysus is a proof-oriented, Solana-first policy language. The preview is an
+Crust is a proof-oriented, Solana-first policy language. The preview is an
 offline learning environment, not a deployment target, bridge, or wallet.
 
 ## Local Studio
 
 With authorized repository access, run `python3 -m studio` from the root and open
-`http://127.0.0.1:8040`. The interface contains a native .dio editor, typed IR
+`http://127.0.0.1:8040`. The interface contains a native .crust editor, typed IR
 inspection, deterministic scenarios, receipt download, generated Lean obligations,
 Shield detached demo, and an opt-in read-only EdgeNet genesis check.
 The local host is not a public hosting target. No source, keys, or user-supplied
@@ -20,7 +20,7 @@ From the root, with Python 3.10 or newer:
 
 ```sh
 python3 -m unittest -v
-python3 core.py unlock.dio
+python3 core.py unlock.crust
 python3 preview_targets.py solana.edgenet
 python3 preview_targets.py bitcoin.fixture
 python3 preview_targets.py ethereum.fixture
@@ -29,7 +29,7 @@ python3 preview_targets.py zcash.fixture
 
 On Solana, expect `accepted` followed by `already_consumed` for the example
 policy. The other targets expect `interface_only` and an unchanged state.
-Edit the lamport amount in a copy of `unlock.dio` to try another quote. Use
+Edit the lamport amount in a copy of `unlock.crust` to try another quote. Use
 [P0](P0.md) for the Lean toolchain and model-check steps. An abstract Lean
 theorem does not establish compiler correctness or deployed behavior.
 

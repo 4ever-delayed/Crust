@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from core import Amount, Evidence, Policy, Quote, State, Target
 
-INPUTS_SCHEMA = "dionysus/conformance-inputs/v1"
+INPUTS_SCHEMA = "crust/conformance-inputs/v1"
 FIXTURE_MODE = "fixture"
 
 _TOP_KEYS = {"schema", "mode", "policy", "target", "quote", "evidence", "state"}

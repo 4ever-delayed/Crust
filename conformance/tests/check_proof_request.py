@@ -21,9 +21,9 @@ SOURCE = (ROOT / "Transition.lean").read_bytes()
 ARTIFACT = b"synthetic-artifact-bytes-for-intake-tests"
 
 REQUEST = {
-    "schema": "dionysus/proof-request/v1",
+    "schema": "crust/proof-request/v1",
     "request_id": "synthetic:proof-request:1",
-    "theorem": "Dionysus.P1.consume_once",
+    "theorem": "Crust.P1.consume_once",
     "model_module": "Transition.lean",
     "source_sha256": hashlib.sha256(SOURCE).hexdigest(),
     "artifact_sha256": hashlib.sha256(ARTIFACT).hexdigest(),
@@ -48,7 +48,7 @@ class ProofRequestTests(unittest.TestCase):
         for field, value in (("source_sha256", "xyz"),
                              ("artifact_sha256", "A" * 64),
                              ("checker_version", ""),
-                             ("schema", "dionysus/proof-request/v2")):
+                             ("schema", "crust/proof-request/v2")):
             with self.subTest(field=field):
                 with self.assertRaises(ProofRequestError):
                     validate_proof_request(dict(REQUEST, **{field: value}))
@@ -78,12 +78,12 @@ class ProofRequestTests(unittest.TestCase):
         with self.assertRaises(ProofRequestError):
             validate_kernel_check_evidence(REQUEST)
         # A fixture receipt is neither kernel evidence nor a chain anchor.
-        receipt = {"schema": "dionysus/verification-receipt/v1", "mode": "fixture"}
+        receipt = {"schema": "crust/verification-receipt/v1", "mode": "fixture"}
         with self.assertRaises(ProofRequestError):
             validate_kernel_check_evidence(receipt)
         with self.assertRaises(ProofRequestError):
             validate_chain_anchor(receipt)
-        anchor = {"schema": "dionysus/chain-anchor/v1",
+        anchor = {"schema": "crust/chain-anchor/v1",
                   "subject_sha256": "0" * 64, "chain": "synthetic-chain",
                   "anchor_id": "synthetic:anchor:1"}
         self.assertEqual(validate_chain_anchor(anchor), anchor)

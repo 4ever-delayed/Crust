@@ -1,10 +1,10 @@
-"""Dionysus P1: typed portable IR and pure fixture semantics."""
+"""Crust P1: typed portable IR and pure fixture semantics."""
 from dataclasses import asdict, dataclass
 from enum import Enum
 import hashlib
 import json
 import re
-from dionysus import parse
+from crust import parse
 
 class Target(str, Enum):
     EDGE = "solana.edgenet"
@@ -104,9 +104,9 @@ def digest(value):
 
 def evaluate(policy,target,quote,evidence,state=State()):
     next_state,verdict=step(policy,target,quote,evidence,state)
-    receipt={"schema":"dionysus/verification-receipt/v1","mode":"fixture",
+    receipt={"schema":"crust/verification-receipt/v1","mode":"fixture",
              "target":target.value,"verdict":verdict,
-             "claim":"dionysus-fixture-transition/v1",
+             "claim":"crust-fixture-transition/v1",
              "policy_sha256":digest(asdict(policy)),
              "quote_sha256":digest(asdict(quote)),
              "evidence_sha256":digest(asdict(evidence)),
@@ -123,7 +123,7 @@ def recheck(receipt, policy, target, quote, evidence, state=State()):
 if __name__ == "__main__":
     from pathlib import Path
     import argparse
-    parser=argparse.ArgumentParser(description="Execute the Dionysus EdgeNet fixture twice.")
+    parser=argparse.ArgumentParser(description="Execute the Crust EdgeNet fixture twice.")
     parser.add_argument("policy",type=Path)
     args=parser.parse_args()
     p,t=lower(args.policy.read_text())

@@ -1,9 +1,9 @@
-"""Type checker for Dionysus.
+"""Type checker for Crust.
 
 Types: u64, bool, str, plus the internal 'never' type of trap().
 Policy declarations are validated against exactly the rules of the P0
-grammar (dionysus.py) plus the adapters.negotiate() selection gate that
-dionysus.parse()/core.lower() apply: an unrepresentable or unselectable
+grammar (crust.py) plus the adapters.negotiate() selection gate that
+crust.parse()/core.lower() apply: an unrepresentable or unselectable
 protection request is a compile error, never a downgrade.
 """
 from . import ast_nodes as A

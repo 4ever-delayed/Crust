@@ -1,11 +1,11 @@
-"""Lexer for Dionysus source. Produces tokens with 1-based line/col."""
+"""Lexer for Crust source. Produces tokens with 1-based line/col."""
 from dataclasses import dataclass
 
 from .errors import CompileError
 
 KEYWORDS = {"policy", "fn", "let", "return", "if", "else", "match", "true", "false"}
 
-# Reserved words from the P0 grammar (dionysus.KEYWORDS): a policy may not
+# Reserved words from the P0 grammar (crust.KEYWORDS): a policy may not
 # be named with any of these.
 P0_RESERVED = {"policy", "chain", "asset", "amount", "recipient", "finality", "bind",
                "solana", "edgenet", "sol", "lamports", "quote", "finalized", "request",

@@ -1,1 +1,1 @@
-"""Dionysus Studio, an owner-controlled local developer preview."""
+"""Crust Studio, an owner-controlled local developer preview."""

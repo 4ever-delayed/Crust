@@ -1,4 +1,4 @@
-namespace Dionysus.Interop
+namespace Crust.Interop
 
 inductive Target where
   | bitcoinUtxo | solanaEdgeNet | ethereumEvm | zcashSapling
@@ -86,4 +86,4 @@ theorem rejects_other_target (r : Request) (h : r.target ≠ .solanaEdgeNet) :
 #print axioms rejects_other_finality
 #print axioms rejects_other_target
 
-end Dionysus.Interop
+end Crust.Interop

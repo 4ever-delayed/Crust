@@ -8,9 +8,9 @@ from adapters import (
     FinalityRequirement, Mode, PqSignature, Target,
     UnsupportedProtection, negotiate,
 )
-from dionysus import parse, parse_policy, emit
+from crust import parse, parse_policy, emit
 
-SOURCE = Path(__file__).with_name("unlock.dio").read_text()
+SOURCE = Path(__file__).with_name("unlock.crust").read_text()
 FINALITIES = {
     Target.BITCOIN_UTXO: FinalityRequirement(Finality.BITCOIN_DEPTH, 6),
     Target.SOLANA_EDGENET: FinalityRequirement(Finality.SOLANA_FINALIZED),
@@ -28,9 +28,9 @@ class SyntaxTests(unittest.TestCase):
 
     def test_emit(self):
         output = emit(SOURCE)
-        self.assertIn("def policy_unlock : Dionysus.Policy := ⟨1000000⟩", output)
+        self.assertIn("def policy_unlock : Crust.Policy := ⟨1000000⟩", output)
         self.assertIn("import Protection", output)
-        self.assertIn("example : Dionysus.Interop.selectable protection_unlock := by decide", output)
+        self.assertIn("example : Crust.Interop.selectable protection_unlock := by decide", output)
 
     def test_reject(self):
         for bad in [SOURCE.replace("edgenet", "mainnet"), SOURCE.replace("finalized", "confirmed"),

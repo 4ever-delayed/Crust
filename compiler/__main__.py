@@ -1,7 +1,7 @@
-"""Dionysus compiler CLI.
+"""Crust compiler CLI.
 
-    python3 -m compiler check <file.dio>
-    python3 -m compiler compile <file.dio> --target python|ir-json --out <path>
+    python3 -m compiler check <file.crust>
+    python3 -m compiler compile <file.crust> --target python|ir-json --out <path>
 
 Exit status: 0 on success, 1 on any compile error (diagnostic on stderr),
 2 on usage errors. Works from the repository root; paths are used as given.
@@ -28,11 +28,11 @@ def _load(path: Path):
 
 
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(prog="dionysus-compiler")
+    parser = argparse.ArgumentParser(prog="crust-compiler")
     sub = parser.add_subparsers(dest="command", required=True)
-    p_check = sub.add_parser("check", help="parse and type-check a .dio file")
+    p_check = sub.add_parser("check", help="parse and type-check a .crust file")
     p_check.add_argument("source", type=Path)
-    p_compile = sub.add_parser("compile", help="compile a .dio file")
+    p_compile = sub.add_parser("compile", help="compile a .crust file")
     p_compile.add_argument("source", type=Path)
     p_compile.add_argument("--target", choices=["python", "ir-json"], required=True)
     p_compile.add_argument("--out", type=Path, required=True)

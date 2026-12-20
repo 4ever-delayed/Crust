@@ -1,4 +1,4 @@
-"""AST nodes for Dionysus. Every node carries the position of its first token."""
+"""AST nodes for Crust. Every node carries the position of its first token."""
 from dataclasses import dataclass, field
 
 

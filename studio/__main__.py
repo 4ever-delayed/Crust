@@ -69,7 +69,7 @@ class LocalHandler(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(length))
             result = dispatch(self.path, body)
         except CompileError as exc:
-            return self.json(422, {"error": exc.format("playground.dio")})
+            return self.json(422, {"error": exc.format("playground.crust")})
         except (ValueError, NotImplementedError, RecursionError) as exc:
             return self.json(422, {"error": str(exc)})
         except ImportError:
@@ -92,7 +92,7 @@ def main():
     if not 1024 <= args.port <= 65535:
         parser.error("port must be between 1024 and 65535")
     with HTTPServer(("127.0.0.1", args.port), LocalHandler) as server:
-        print(f"Dionysus Studio: http://127.0.0.1:{server.server_port}", flush=True)
+        print(f"Crust Studio: http://127.0.0.1:{server.server_port}", flush=True)
         try:
             server.serve_forever()
         except KeyboardInterrupt:
