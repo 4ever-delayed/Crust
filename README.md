@@ -10,13 +10,27 @@ Solana-first · Cryptographic boundaries · Deterministic semantics · Independe
 
 [![Preview checks](https://github.com/Solizardking/Crust/actions/workflows/preview-check.yml/badge.svg)](https://github.com/Solizardking/Crust/actions/workflows/preview-check.yml)
 
-[Start building](#quickstart) · [Language specification](docs/language.md) · [Crust Studio](#crust-studio) · [Become a Crustacean](#crustaceans-everywhere) · [Security](SECURITY.md)
+[Start here](#start-here) · [Language specification](docs/language.md) · [Crust Studio](#crust-studio) · [Become a Crustacean](#crustaceans-everywhere) · [Security](SECURITY.md)
 
 **Developer preview** — publicly viewable, proprietary software.
 
 </div>
 
 ---
+
+## Start here
+
+New to Crust? Read the [public notebook](notebook.md) for a guided tour of the
+language, the proof workflow, and the matched Crust vs. Pinocchio benchmark.
+
+- **Try the payment-policy fixture.** The [quickstart](#quickstart) uses synthetic
+  evidence. No wallet, real payment, or network transaction is required.
+- **Check the evidence.** The [Solana model walkthrough](notebook.md#2-take-a-claim-to-the-checker)
+  replays five Lean goals; the [benchmark](https://github.com/Solizardking/Crust/pull/47)
+  compares one token-transfer workload, not entire frameworks.
+
+The source is proprietary. Read the [license](LICENSE) before running or
+contributing code. Public visibility is not a grant of rights.
 
 ## The Crust manifesto
 
@@ -145,8 +159,8 @@ These are separate from chain-native authorization, encryption, and finality.
 
 **Crust Core / Crust Token:** [compact token balance-cell preview](docs/crust-token.md)
 with typed checked transfer arithmetic, explicit classical/hybrid detached
-fixture authorization, and a Pinocchio performance roadmap. No native token
-program, fee claims, live settlement or SPL compatibility yet.
+fixture authorization, and a Pinocchio performance roadmap. The [native transfer benchmark](https://github.com/Solizardking/Crust/pull/47)
+is local and classical-only. It does not establish live fees, settlement or SPL compatibility.
 
 ## Verify the preview
 
