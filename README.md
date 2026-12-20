@@ -47,7 +47,7 @@ receipt in about ten minutes. No wallet, RPC or keys needed.
 
 | You write today | Start with | Strongest result today |
 |---|---|---|
-| Anchor / Pinocchio | `chains/starter/spl_transfer.crust` | Native sBPF token: 880 B transfer at 95 CU; mint/burn at 97/95 CU |
+| Anchor / Pinocchio | `chains/starter/spl_transfer.crust` | Native sBPF token: 880 B transfer at 95 CU; mint/burn at 97/95 CU; 8 finance workloads below Rootbit's CU |
 | Bitcoin Script | `chains/starter/bitcoin_payment.crust` | Kernel-checked value conservation |
 | Solidity / Vyper | `chains/starter/eth_owned_counter.crust` | Kernel-checked owner gate and balance conservation |
 | Zcash | `chains/starter/sapling_policy.crust` | Fee/value arithmetic and spent-note gate |
@@ -188,6 +188,59 @@ is local and classical-only. It does not establish live fees, settlement or SPL 
 a 1,208-byte sBPF v3 caller that derives a canonical PDA and uses it to sign
 a local CPI. See the [LiteSVM receipt](native/receipts/pda-cpi-litesvm.json).
 This is fixed lowering, not general PDA/CPI syntax or a network deployment.
+
+### Native finance workloads: measured against Rootbit
+
+Eight of the 14 financial workloads in [Rootbit's](https://github.com/SrMessiSOL/rootbit)
+benchmark now compile from Crust source to native sBPF with no Rootbit code
+linked. Each was replayed on 10,000 accepted fixtures in Rootbit's own
+unmodified Rust harness (LiteSVM 0.18.1), which asserts the full output
+account. All 80,000 measured pairs used fewer compute units on Crust.
+
+| Workload (opcode) | Crust mean CU | Rootbit v2.5.0 mean CU | Lower by |
+| --- | ---: | ---: | ---: |
+| Wallet (1) | 54.14 | 112.27 | 52% |
+| Claim (2) | 134.82 | 233.63 | 42% |
+| Vesting (9) | 47.57 | 68.01 | 30% |
+| Vault Coverage (10) | 50 | 53 | 6% |
+| Rent Transition (11) | 55.63 | 73.72 | 25% |
+| Compute Budget (12) | 61.38 | 95.21 | 36% |
+| Priority Cost (13) | 89 | 120.5 | 26% |
+| Block Fit (14) | 49.40 | 71.85 | 31% |
+
+Claim and Wallet use Crust's exact wide `muldiv`: `floor(a * b / d)` over a
+full 128-bit product, with a three-division path for small divisors and a
+loop-free Knuth division otherwise.
+
+Read these numbers with their scope. The eight operations ship in two
+partial ELFs (six ops in 2,184 B; Wallet and Claim in 2,560 B), each measured
+against Rootbit's full 14-op, 10,248 B build, so this is **not a full-suite
+ranking** and the CU will shift once all operations share one dispatcher.
+The evidence is differential testing, including fresh seeded cases with
+rejections; it is not a formal proof. Six operations are not ported yet.
+
+Receipts and exact replay commands:
+[six-op port](native/FINANCE-PORT.md) ([receipt](native/receipts/finance-six-op.json)) ·
+[wide muldiv, Claim and Wallet](native/FINANCE-WIDE.md) ([receipt](native/receipts/finance-wide-two-op.json),
+[fresh lane](native/receipts/finance-wide-two-op-fresh.json)).
+
+### Native Solana: what works today
+
+Everything here runs locally with fixture keys. Nothing is deployed.
+
+| Piece | Status | Evidence |
+| --- | --- | --- |
+| CTC1 token transfer | 880 B sBPF, 95 CU | [Matched replay against Pinocchio](benchmarks/README.md#native-solana-compute); [exact-ELF refinement](docs/ctc1-refinement-plan.md), kernel-checked in Lean by `native/check_ctc1_certificate.sh` |
+| CTC1 mint and burn | 97 / 95 CU | [Replay fixtures and model theorems](docs/crust-token-native.md); no exact-ELF proof yet |
+| PDA-signed payout vault | Caller signs a CPI into the unchanged transfer program | [Replay with atomic rollback](native/CTC1-VAULT.md) |
+| Parameterized vault candidate | Explicit controller, token program and counter addresses; one-time initializer | [12 LiteSVM cases and 5 Lean model theorems](native/CTC1-VAULT.md#parameterized-candidate-still-offline); the emitted caller is not proved |
+| TypeScript client | Generated for the CTC1 transfer | [sdk/ctc1](sdk/ctc1/README.md) |
+| Finance workloads | 8 of 14 native | Table above |
+
+**Devnet is still blocked.** The 880-byte transfer program cannot create or
+initialize token cells, so the replays supply them locally. The next steps
+are an authorized initializer with supply accounting, then a recheck of the
+exact binaries before any rehearsal.
 
 ## Verify the preview
 
