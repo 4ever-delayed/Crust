@@ -46,3 +46,19 @@ source contains no wallet keys or RPC. This is an offline test, not a
 program offered for deployment. Publish the source and measurement context
 together with the result, and invite independent comparison with other
 reviewed compiler settings or implementations.
+
+## Evidence lock (workload-v1)
+
+`workload-v1.json` and `environment-v1.json` pin the inputs, the three exact
+ELF digests, the per-case outcome digests, and one CU-free verdict digest
+that all three builds must share. On Linux x86-64 with platform-tools v1.54
+(archive SHA-256 verified), two clean rebuilds produced byte-identical ELFs
+for all three builds, and every summary above matched.
+
+    SBF_PLATFORM_TOOLS=/path/to/platform-tools bash benchmarks/ctc1-pinocchio/ci-replay.sh
+
+`check_lock.py` writes a `report-v1` JSON (see `report-v1.schema.json`) and
+exits nonzero on any drift. `test_ctc1_lock.py` runs in ordinary CI without
+platform-tools: it fails if a pinned source changes (cut `workload-v2`; do not
+edit v1) or if the Crust image or its 147-case replay drifts. Evidence level
+remains E1; see `docs/ctc1-refinement-plan.md` for the path to E3.
