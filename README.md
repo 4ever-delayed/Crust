@@ -199,6 +199,8 @@ unmodified Rust harness (LiteSVM 0.18.1) replayed the full official corpus,
 **Crust used fewer compute units on all 140,000 paired cases** (0 ties, 0
 losses): 154.41 mean CU vs 237.24, or 34.9% lower.
 
+![140,000 cases, 140,000 wins](marketing/crust-vs-rootbit-140000.webp)
+
 | Workload (opcode) | Crust mean CU | Rootbit v2.5.0 mean CU | Lower by |
 | --- | ---: | ---: | ---: |
 | Wallet (1) | 57.14 | 112.27 | 49% |
@@ -237,6 +239,56 @@ Details, receipts and exact replay commands:
 [fresh lane](native/receipts/finance-full-14-op-fresh.json)) ·
 earlier partial ports: [six-op](native/FINANCE-PORT.md), [wide muldiv, Claim and Wallet](native/FINANCE-WIDE.md).
 
+### Crust ML: faster than PyTorch, NumPy, Candle and Boros, checked before it runs
+
+![Crust is fastest on all seven Boros CPU workloads on the same machine](marketing/boros/crust-ml-same-machine.webp)
+
+Crust now generates binary64 matrix-product and training kernels for fixed
+shapes. Before a kernel is compiled, [`verify/lanes.py`](verify/lanes.py)
+proves that every SIMD lane adds its products in the same order as the plain
+scalar loop; an edit such as `acc = acc + acc` is rejected with the first
+output it breaks. Exact kernels produce output bits identical to the
+references Boros recorded for its own run.
+
+On the seven CPU workloads the [Boros](https://github.com/Solizardking/boros)
+framework publishes, measured on one machine over 18 rounds
+([receipt](ml/receipts/boros-comparison.json)):
+
+| Workload | Crust (µs) | Candle | NumPy | PyTorch | Boros, published |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Matrix product 13 × 17 × 11 | **0.26** | 0.91 | 1.23 | 1.75 | 0.30 |
+| Matrix product 32 × 32 × 32 | **0.87** | 2.46 | 1.98 | 2.63 | 1.80 |
+| Matrix product 64 × 64 × 64 | **6.46** | 14.57 | 7.93 | 8.17 | 14.26 |
+| 20 SGD steps, 4 × 3 × 2 | **0.78** | 70.42 | 168.06 | 459.86 | 2.98 |
+| 20 SGD steps, 32 × 16 × 8 | **6.82** | 104.10 | 209.71 | 485.82 | 15.13 |
+| Reverse mode, 4 × 3 × 2 | **0.83** | 252.22 | n/a | 1557.34 | 11.17 |
+| Reverse mode, 32 × 16 × 8 | **12.20** | 338.28 | n/a | 1549.01 | 45.05 |
+
+Against all ten rows of Boros's benchmark table, Crust's bit-exact kernels
+are ahead on every one ([graphic](marketing/boros/crust-vs-boros-ten-rows.webp)).
+
+Read with the scope: Boros was not rebuilt here; its figures are its published
+medians on an Intel Core i5-14400, and Crust ran on a slower 2.1 GHz Xeon. The
+two larger products in the first table use a fused multiply-add lane checked
+by tolerance, as the other frameworks are; every other Crust result is
+bit-exact. Against Boros, five of the ten Crust results use AVX-512, which the
+Boros machine lacks. With AVX2 only, Crust is ahead on all ten rows relative to
+the same C and Candle controls, and ahead in raw time on six. Details:
+[ml/README.md](ml/README.md).
+
+### Crust Verify: proofs about the shipped bytes
+
+[`verify/sbpf.py`](verify/sbpf.py) executes the finance ELF symbolically, with
+all nine instruction words unconstrained, and asks Z3 for any input on which
+the program and its specification disagree. For **Block Capacity, Vault
+Coverage and every unknown opcode, there is none**: the bytes match the
+specification for all 2^576 instruction inputs, not a sample
+([receipt](verify/receipts/finance-proofs.json)). The other five six-op
+kernels are not yet decided within a ten-minute solver limit and are not
+claimed. Flip one comparison in the binary and the prover returns an input the
+edited program gets wrong, which the tests replay to confirm. The sBPF model is
+checked against LiteSVM; the compiler and compute units are outside the proof.
+
 ### Native Solana: what works today
 
 Everything here runs locally with fixture keys. Nothing is deployed.
@@ -249,6 +301,7 @@ Everything here runs locally with fixture keys. Nothing is deployed.
 | Parameterized vault candidate | Explicit controller, token program and counter addresses; one-time initializer | [12 LiteSVM cases and 5 Lean model theorems](native/CTC1-VAULT.md#parameterized-candidate-still-offline); the emitted caller is not proved |
 | TypeScript client | Generated for the CTC1 transfer | [sdk/ctc1](sdk/ctc1/README.md) |
 | Finance workloads | All 14 native in one 10,184 B ELF; every corpus and fresh head-to-head case below Rootbit's CU | Table above |
+| Finance proofs | Block Capacity, Vault Coverage and unknown opcodes proved for all inputs on the shipped bytes | [Crust Verify](verify/receipts/finance-proofs.json) |
 
 **Devnet is still blocked.** The 880-byte transfer program cannot create or
 initialize token cells, so the replays supply them locally. The next steps

@@ -75,6 +75,10 @@ h2 span{color:var(--green)}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:24px;display:flex;flex-direction:column;gap:12px}
 .card .chip{align-self:flex-start}
+.shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:18px;margin-top:22px}
+.shots figure{margin:0}
+.shots img{display:block;width:100%;height:auto;border-radius:14px;border:1px solid var(--line)}
+.shots figcaption{color:var(--muted);font-size:13px;margin-top:8px}
 .card.dash{border-style:dashed}
 .card h3{margin:0;font-size:20px;letter-spacing:-.02em}
 .stat{display:flex;gap:28px;flex-wrap:wrap;margin:4px 0}
@@ -179,6 +183,7 @@ footer a{color:var(--muted)}
     <a class="opt" href="https://github.com/Solizardking/Crust/blob/main/docs/language.md">Language</a>
     <a class="opt" href="#native">Native</a>
     <a class="opt" href="#finance">Finance</a>
+    <a class="opt" href="#ml">ML</a>
     <a href="compiler.html">Playground</a>
     <a href="#vault">Vault</a>
     <a class="opt" href="#research">Research</a>
@@ -448,9 +453,28 @@ pick("solana")})();
         </tbody>
       </table></div>
       <p class="scope">All 14 Rootbit finance operations compile into one 10,184 B sBPF ELF (Rootbit's 14-op build is 10,248 B). On Rootbit's unmodified Rust harness (<span class="mono">decisions --full rootbit</span>, LiteSVM 0.18.1) over the full 140,000-case official corpus: 140,000 wins, 0 ties, 0 losses; narrowest margin is opcode 10 (50 vs 53 CU); plus 28,000 fresh seeded cases matching an independent big-integer reference. Development measurement on a pinned harness, not a leaderboard result; differential testing, not a formal proof; fixed lowering of a fixed source profile, not a general compiler; local LiteSVM only.</p>
+      <div class="shots">
+        <figure><img loading="lazy" src="benchmarks/crust-vs-rootbit-140000.webp" width="2000" height="1125" alt="140,000 cases, 140,000 wins. Mean compute units 154 for Crust against 237 for Rootbit; program size 10,184 against 10,248 bytes; 0 ties and 0 losses on the official corpus."><figcaption>Rootbit's own corpus and harness.</figcaption></figure>
+        <figure><img loading="lazy" src="benchmarks/crust-vs-rootbit-per-operation.webp" width="2000" height="1667" alt="Mean compute units per operation for all 14 finance operations. Crust is lower on every one, from 6% lower on vault coverage to 61% lower on fee schedule."><figcaption>Per operation; the table above has the same numbers.</figcaption></figure>
+      </div>
       <a class="more" href="https://github.com/Solizardking/Crust/blob/main/native/FINANCE-FULL.md">Read FINANCE-FULL.md &amp; receipts →</a>
     </article>
   </div>
+</div></section>
+
+<section id="ml"><div class="wrap">
+  <p class="eyebrow">Crust ML · checked before it runs</p>
+  <h2>Fastest on all seven <span>workloads.</span></h2>
+  <p class="sub">Crust generates matrix-product and training kernels for fixed shapes and proves, before compiling, that every SIMD lane adds its products in the same order as the plain scalar loop. On the seven CPU workloads the Boros framework publishes, Crust was faster than PyTorch, NumPy and Candle on the same machine, and ahead of every Boros result.</p>
+  <div class="shots">
+    <figure><img loading="lazy" src="benchmarks/crust-ml-same-machine.webp" width="2000" height="1683" alt="Median microseconds on one machine. Matrix product 13 by 17 by 11: Crust 0.26, Candle 0.91, NumPy 1.23, PyTorch 1.75. 32 cubed: Crust 0.87, Candle 2.46, NumPy 1.98, PyTorch 2.63. 64 cubed: Crust 6.46, Candle 14.57, NumPy 7.93, PyTorch 8.17. Twenty training steps 4 by 3 by 2: Crust 0.78, Candle 70.42, NumPy 168.06, PyTorch 459.86. Twenty training steps 32 by 16 by 8: Crust 6.82, Candle 104.1, NumPy 209.71, PyTorch 485.82. Reverse mode 4 by 3 by 2: Crust 0.83, Candle 252.22, PyTorch 1557.34. Reverse mode 32 by 16 by 8: Crust 12.2, Candle 338.28, PyTorch 1549.01."><figcaption>Same machine, same inputs, one CPU thread.</figcaption></figure>
+    <figure><img loading="lazy" src="benchmarks/crust-vs-boros-ten-rows.webp" width="2000" height="1683" alt="Crust against all ten Boros benchmark rows, in microseconds, Crust first: 0.26 and 0.30; 0.33 and 0.35; 1.54 and 1.80; 1.76 and 2.06; 12.10 and 14.26; 13.51 and 15.20; 0.78 and 2.98; 6.82 and 15.13; 0.83 and 11.17; 12.20 and 45.05."><figcaption>Boros figures are its published medians, not re-run.</figcaption></figure>
+    <figure><img loading="lazy" src="benchmarks/crust-vs-boros-headline.webp" width="2000" height="1233" alt="Twenty Linear training steps: Crust 6.82 microseconds, Boros 15.13. One 64 by 64 checked matrix product: Crust 13.51 microseconds, Boros 15.20. Both Crust results are bit-exact."><figcaption>The two workloads on Boros's own poster.</figcaption></figure>
+    <figure><img loading="lazy" src="benchmarks/crust-vs-boros-fair-hardware.webp" width="2000" height="1125" alt="Time as a fraction of the same plain C loop on each machine, AVX2 only. 64 cubed checked product: Crust 0.17, Boros 0.32. 32 cubed checked product: Crust 0.19, Boros 0.34."><figcaption>Normalized by a control that ran on both machines.</figcaption></figure>
+    <figure><img loading="lazy" src="benchmarks/crust-checked-before-it-runs.webp" width="2000" height="1125" alt="One edit breaks the proof. Accepted: acc equals acc plus a times b. Rejected: acc equals acc plus acc, which doubles the old sum instead. 4,096 outputs of the 64 by 64 product checked lane by lane."><figcaption>The lane check runs before the kernel is compiled.</figcaption></figure>
+  </div>
+  <p class="scope">Median of 18 rounds, one CPU thread, microseconds. Boros was not rebuilt: its figures are the published medians at commit 8a1a3046 on an Intel Core i5-14400; Crust ran on an Intel Xeon at 2.1 GHz. Five of the ten Crust results against Boros use AVX-512, which the Boros machine lacks; with AVX2 only, Crust is ahead on all ten rows relative to the same C and Candle controls and ahead in raw time on six. The two larger same-machine products use a fused multiply-add lane checked by tolerance; every other Crust result is bit-identical to the ordered scalar calculation. The proof covers the kernel's operation schedule; GCC is trusted and covered by bit-exact tests. One machine, not a claim about every machine.</p>
+  <p><a class="more" href="https://github.com/Solizardking/Crust/blob/main/ml/README.md">Read ml/README.md &amp; the receipt →</a></p>
 </div></section>
 
 <section id="vault"><div class="wrap">
