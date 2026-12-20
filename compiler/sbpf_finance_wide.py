@@ -1,4 +1,4 @@
-"""Exact wide unsigned arithmetic for native Crust finance, and Claim (Rootbit opcode 2).
+"""Exact wide unsigned arithmetic for native Crust finance: Claim (Rootbit opcode 2) and Wallet (1).
 
 ``muldiv(a, b, d)`` is floor(a * b / d) over the full 128-bit product.  It
 rejects d == 0 and any quotient that does not fit u64; a wide product with a
@@ -37,7 +37,7 @@ LDX, LDXB, STX, ST = 0x79, 0x71, 0x7b, 0x7a
 ADD, ADDI, SUB, MUL, DIV, MOD = 0x0f, 0x07, 0x1f, 0x2f, 0x3f, 0x9f
 OR, AND, ANDI, LSH, LSHI, RSH, RSHI = 0x4f, 0x5f, 0x57, 0x6f, 0x67, 0x7f, 0x77
 MOV, MOVI = 0xbf, 0xb7
-JA, JEQI, JNEI, JNE, JGT, JGTI, JGE = 0x05, 0x15, 0x55, 0x5d, 0x2d, 0x25, 0x3d
+JA, JEQI, JNEI, JNE, JGT, JGTI, JGE, JLTI = 0x05, 0x15, 0x55, 0x5d, 0x2d, 0x25, 0x3d, 0xa5
 EXIT = 0x95
 
 
@@ -207,11 +207,35 @@ def _claim_wide_share(asm, base, off, out):
     asm.label(done)
 
 
-def claim_image():
+def emit_wallet(asm, reject):
+    """Wallet (opcode 1).  The cap is muldiv(max(floor, raised), bps, 10000)
+    with 1 <= bps <= 10000.  With soft = sq*10000 + sr the quotient is
+    sq*bps + floor(sr*bps/10000): sq*bps <= soft and sr*bps < 10^8, so both
+    terms and their sum (<= soft) fit u64 and no overflow guard is reachable."""
+    op, jmp = asm.op, asm.jmp
+    soft, left, fits = asm.fresh("w.soft"), asm.fresh("w.left"), asm.fresh("w.fits")
+    op(LDX, 3, 1, IX + 16); jmp(JLTI, 3, 0, reject, 10000000)
+    op(LDX, 4, 1, IX + 32); jmp(JEQI, 4, 0, reject, 0); jmp(JGTI, 4, 0, reject, 10000)
+    op(LDX, 5, 1, IX + 24); jmp(JGE, 3, 5, soft); op(MOV, 3, 5)
+    asm.label(soft)
+    op(MOVI, 6, i=10000)
+    op(MOV, 0, 3); op(DIV, 0, 6); op(MUL, 0, 4)
+    op(MOD, 3, 6); op(MUL, 3, 4); op(DIV, 3, 6); op(ADD, 0, 3)      # limit
+    op(LDX, 5, 1, IX + 40); op(MOVI, 7, i=0); jmp(JGE, 5, 0, left)
+    op(MOV, 7, 0); op(SUB, 7, 5)
+    asm.label(left)
+    op(LDX, 5, 1, IX + 48); op(MOVI, 8, i=0); jmp(JGT, 5, 7, fits); op(MOVI, 8, i=1)
+    asm.label(fits)
+    op(ST, 1, 0, OUT, 1); op(STX, 1, 0, OUT + 8); op(STX, 1, 7, OUT + 16); op(STX, 1, 8, OUT + 24)
+    op(ST, 1, 0, OUT + 32, 0); op(ST, 1, 0, OUT + 40, 0)
+    op(MOVI, 0, i=0); op(EXIT)
+
+
+def claim_image(wallet=False):
     asm = Asm()
     op, jmp = asm.op, asm.jmp
     prelude(asm, "reject")
-    op(LDX, 2, 1, IX + 8); jmp(JNEI, 2, 0, "reject", 2)
+    op(LDX, 2, 1, IX + 8); jmp(JNEI, 2, 0, "wallet" if wallet else "reject", 2)
     op(LDX, 2, 1, IX + 24); jmp(JEQI, 2, 0, "reject", 0)  # raised > 0
     op(LDX, 8, 1, IX + 16); jmp(JGT, 8, 2, "reject")       # paid <= raised
     op(LDX, 3, 1, IX + 32); jmp(JGT, 3, 2, "reject")       # used <= raised
@@ -238,6 +262,10 @@ def claim_image():
     _claim_wide_share(asm, 1, IX + 40, OUT + 8)
     _claim_wide_share(asm, 10, -40, OUT + 16)
     jmp(JA, 0, 0, "claim.finish")
+    if wallet:
+        asm.label("wallet")
+        jmp(JNEI, 2, 0, "reject", 1)
+        emit_wallet(asm, "reject")
     asm.label("reject")
     op(MOVI, 0, i=1); op(EXIT)
     return elf(asm.code())
@@ -270,6 +298,24 @@ fn claim_refund(paid: u64, raised: u64, used: u64) -> u64 {
 }
 """
 
+WALLET_PROFILE = """
+fn wallet_ok(floor: u64, bps: u64) -> bool {
+    floor >= 10000000 && bps >= 1 && bps <= 10000
+}
+
+fn wallet_limit(floor: u64, raised: u64, bps: u64) -> u64 {
+    if raised > floor { muldiv(raised, bps, 10000) } else { muldiv(floor, bps, 10000) }
+}
+
+fn wallet_left(limit: u64, paid: u64) -> u64 {
+    if paid < limit { limit - paid } else { 0 }
+}
+
+fn wallet_fits(request: u64, left: u64) -> bool {
+    request <= left
+}
+"""
+
 # Signature of the target intrinsic, for type checking only.  The body is
 # never lowered; the wide target supplies the exact semantics above.
 _INTRINSIC = "fn muldiv(a: u64, b: u64, d: u64) -> u64 { 0 }\n"
@@ -291,9 +337,11 @@ def compile_finance_wide(source):
     check_module(parse_source(_INTRINSIC + source))
     declared = {f.name: f for f in module.items if isinstance(f, A.FnDecl)}
     expected = {f.name: f for f in parse_source(CLAIM_PROFILE).items}
-    if len(declared) != len(module.items) or set(declared) != set(expected):
-        raise CompileError("sbpf-finance-wide requires exactly the Claim profile")
-    for name, fn in expected.items():
-        if _shape(declared[name]) != _shape(fn):
+    optional = {f.name: f for f in parse_source(WALLET_PROFILE).items}
+    extra = set(declared) - set(expected)
+    if len(declared) != len(module.items) or set(expected) - set(declared) or extra not in (set(), set(optional)):
+        raise CompileError("sbpf-finance-wide requires the Claim profile and supports the whole Wallet profile")
+    for name, fn in {**expected, **optional}.items():
+        if name in declared and _shape(declared[name]) != _shape(fn):
             raise CompileError(f"sbpf-finance-wide requires the exact {name} source profile")
-    return claim_image()
+    return claim_image(wallet=bool(extra))
