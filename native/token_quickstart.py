@@ -12,7 +12,7 @@ from crust_token import Cell, CLASSICAL
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def demo():
+def demo(*, external_instruction=None):
     from solders import __version__
     from solders.account import Account
     from solders.instruction import AccountMeta, Instruction
@@ -48,9 +48,17 @@ def demo():
 
     def send():
         vm.expire_blockhash()
-        ix = Instruction(pid, struct.pack("<QQQ", 30, 0, 1),
-                         [AccountMeta(src.pubkey(), True, True),
-                          AccountMeta(dst.pubkey(), False, True)])
+        if external_instruction is None:
+            raw = struct.pack("<QQQ", 30, 0, 1)
+            metas = [AccountMeta(src.pubkey(), True, True), AccountMeta(dst.pubkey(), False, True)]
+        else:
+            wire = external_instruction(str(pid), str(src.pubkey()), str(dst.pubkey()), before[0].data)
+            if wire["programId"] != str(pid):
+                raise RuntimeError("Client changed the program ID")
+            raw = bytes.fromhex(wire["data"])
+            metas = [AccountMeta(Pubkey.from_string(k["pubkey"]), k["isSigner"], k["isWritable"])
+                     for k in wire["keys"]]
+        ix = Instruction(pid, raw, metas)
         tx = Transaction.new_signed_with_payer(
             [ix], payer.pubkey(), [payer, src], vm.latest_blockhash())
         return vm.send_transaction(tx)
