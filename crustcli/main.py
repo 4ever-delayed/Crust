@@ -124,7 +124,7 @@ def _cmd_compile(args) -> int:
     sbpf_targets = (
         "sbpf-canary", "sbpf-hello", "sbpf-counter", "sbpf-anton",
         "sbpf-token", "sbpf-token-supply", "sbpf-lifecycle",
-        "sbpf-pda-cpi", "sbpf-finance", "sbpf-finance-full", "sbpf-payment",
+        "sbpf-pda-cpi", "sbpf-wide-expr", "sbpf-finance", "sbpf-finance-full", "sbpf-payment",
         "sbpf-ctc1-vault",
     )
     if args.target in sbpf_targets:
@@ -140,6 +140,7 @@ def _cmd_compile(args) -> int:
         from compiler.sbpf_finance_full import compile_finance_full
         from compiler.sbpf_vault import compile_vault
         from compiler.sbpf_payment import compile_payment
+        from compiler.sbpf_wide_expr import compile_wide_expr
 
         def _emit_lifecycle(src_text):
             supply_path = Path(__file__).resolve().parent.parent / "stdlib" / "token_supply.crust"
@@ -155,6 +156,7 @@ def _cmd_compile(args) -> int:
             "sbpf-lifecycle": _emit_lifecycle,
             "sbpf-pda-cpi": compile_pda_cpi,
             "sbpf-finance": compile_finance,
+            "sbpf-wide-expr": compile_wide_expr,
             "sbpf-finance-full": compile_finance_full,
             "sbpf-payment": compile_payment,
             "sbpf-ctc1-vault": compile_vault,
@@ -424,7 +426,7 @@ def main(argv=None) -> int:
     p.add_argument("--target", choices=[
         "python", "ir-json", "sbpf-canary", "sbpf-hello", "sbpf-counter",
         "sbpf-anton", "sbpf-token", "sbpf-token-supply", "sbpf-lifecycle",
-        "sbpf-pda-cpi", "sbpf-finance", "sbpf-finance-full", "sbpf-payment",
+        "sbpf-pda-cpi", "sbpf-wide-expr", "sbpf-finance", "sbpf-finance-full", "sbpf-payment",
         "sbpf-ctc1-vault",
     ])
     p.add_argument("--out", type=Path)

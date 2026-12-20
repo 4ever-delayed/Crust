@@ -189,17 +189,12 @@ fn schedule_variable(vol: u64, depth: u64) -> u64 {
 }
 """
 
-# Target intrinsics, for type checking only; the lowering supplies them.
-_INTRINSICS = ("fn muldiv(a: u64, b: u64, d: u64) -> u64 { 0 }\n"
-               "fn ceildiv(a: u64, b: u64, d: u64) -> u64 { 0 }\n")
-
-
 def compile_finance_full(source):
     """sbpf-finance-full: the exact opcodes 3-8 profile in, the 14-op ELF out."""
     module = parse_source(source)
     if any(isinstance(f, A.FnDecl) and f.name in ("muldiv", "ceildiv") for f in module.items):
         raise CompileError("muldiv and ceildiv are target intrinsics and cannot be redefined")
-    check_module(parse_source(_INTRINSICS + source))
+    check_module(module)
     expected = parse_source(AMM_PROFILE)
     if _shape(module.items) != _shape(expected.items):
         raise CompileError("sbpf-finance-full requires the exact opcodes 3-8 source profile")
