@@ -32,6 +32,19 @@ language, the proof workflow, and the matched Crust vs. Pinocchio benchmark.
 The source is proprietary. Read the [license](LICENSE) before running or
 contributing code. Public visibility is not a grant of rights.
 
+## Pick your chain
+
+Coming from **Solana, Bitcoin, Ethereum or Zcash**? [Coming to Crust](docs/COMING-FROM.md)
+maps what you already know onto Crust and gets you to a Lean-verified
+receipt in about ten minutes. No wallet, RPC or keys needed.
+
+| You write today | Start with | Strongest result today |
+|---|---|---|
+| Anchor / Pinocchio | `chains/starter/spl_transfer.crust` | Native sBPF token: 880 B transfer at 95 CU; mint/burn at 97/95 CU |
+| Bitcoin Script | `chains/starter/bitcoin_payment.crust` | Kernel-checked value conservation |
+| Solidity / Vyper | `chains/starter/eth_owned_counter.crust` | Kernel-checked owner gate and balance conservation |
+| Zcash | `chains/starter/sapling_policy.crust` | Fee/value arithmetic and spent-note gate |
+
 ## The Crust manifesto
 
 The future of financial software should be inspectable, not a leap of faith.
