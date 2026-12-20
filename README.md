@@ -255,6 +255,10 @@ initialize token cells, so the replays supply them locally. The next steps
 are an authorized initializer with supply accounting, then a recheck of the
 exact binaries before any rehearsal.
 
+### Solana developer practice lab
+
+Run the [offline practice lab](examples/solana-practice/README.md) to replay the native CTC1 lifecycle, check SDK PDA vectors, test detached ML-DSA-44 artifact verification, and try Crust policies for NFTs, agents, perps and Bunker Mode. Only the token lifecycle runs in LiteSVM; the remaining exercises have separately labeled scopes.
+
 ## Verify the preview
 
 ```bash
