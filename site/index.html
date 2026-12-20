@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Crust — Code without blind trust</title>
+<meta name="description" content="Crust is a proof-oriented, Rust-inspired programming language for blockchains and financial systems. Write the logic. Check the evidence.">
+<meta property="og:title" content="Crust — Code without blind trust">
+<meta property="og:description" content="A proof-oriented, Rust-inspired programming language for blockchains and financial systems.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230A0C10'/%3E%3Cg fill='%23FF6357'%3E%3Cpath d='M10 8h7v8h4v-6l4 4v10l-7 4-8-6z'/%3E%3Cpath d='M54 8h-7v8h-4v-6l-4 4v10l7 4 8-6z'/%3E%3Cpath d='M32 14l9 8-2 16-7 4-7-4-2-16z'/%3E%3Cpath d='M26 42h12l-2 7h-8z'/%3E%3Cpath d='M22 51l10-2 10 2 3 7-13-3-13 3z'/%3E%3C/g%3E%3C/svg%3E">
+<style>
+:root{color-scheme:dark;--ink:#0a0c10;--panel:#11151d;--raised:#171d28;--line:#30394a;--soft:#1f2633;--text:#f4f6fc;--muted:#aeb8ca;--green:#14f195;--purple:#9945ff;--lav:#c9b0ff;--coral:#ff6357;--gold:#ffd166;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--ink);color:var(--text);line-height:1.55;font-size:16px}
+a{color:var(--text)}
+:focus-visible{outline:2px solid var(--green);outline-offset:3px;border-radius:4px}
+.skip{position:absolute;left:-9999px}.skip:focus{left:12px;top:12px;background:var(--green);color:var(--ink);padding:8px 12px;border-radius:8px;z-index:9}
+.wrap{max-width:1200px;margin:auto;padding:0 clamp(16px,4vw,40px)}
+.mono{font-family:var(--mono)}
+.eyebrow{font:600 12px var(--mono);letter-spacing:.16em;color:var(--lav);text-transform:uppercase;margin:0 0 12px}
+header{position:sticky;top:0;z-index:5;background:rgba(10,12,16,.94);border-bottom:1px solid var(--line);backdrop-filter:blur(6px)}
+.bar{display:flex;align-items:center;gap:24px;min-height:64px}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;font-weight:800;letter-spacing:.16em}
+.mark{fill:var(--coral);flex:none}
+nav{display:flex;gap:20px;margin-left:auto;flex-wrap:wrap}
+nav a{text-decoration:none;color:var(--muted);font-size:14px}
+nav a:hover{color:var(--text);text-decoration:underline}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:10px 18px;border-radius:10px;border:1px solid var(--line);background:var(--raised);font-weight:700;text-decoration:none;font-size:15px}
+.btn:hover{border-color:var(--purple)}
+.btn.primary{background:var(--green);border-color:var(--green);color:var(--ink)}
+.btn.primary:hover{background:#6dffc0}
+.chip{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--soft);background:var(--panel);border-radius:8px;padding:4px 10px;font:600 12px var(--mono);letter-spacing:.06em;color:var(--muted)}
+.chip .dot{width:7px;height:7px;border-radius:50%;background:var(--gold)}
+.chip.ok{color:var(--green)}.chip.ok .dot{background:var(--green)}
+.hero{padding-top:72px;padding-bottom:56px;display:grid;grid-template-columns:1.05fr .95fr;gap:48px;align-items:center}
+h1{font-size:clamp(40px,6.4vw,76px);line-height:1;letter-spacing:-.045em;margin:16px 0;font-weight:800}
+h1 span{background:linear-gradient(90deg,var(--purple),var(--green));-webkit-background-clip:text;background-clip:text;color:transparent}
+.lede{font-size:clamp(17px,1.6vw,20px);color:var(--muted);max-width:34em;margin:0 0 28px}
+.cta{display:flex;gap:12px;flex-wrap:wrap}
+.note{font-size:13px;color:var(--muted);margin-top:14px}
+.code{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.code .top{display:flex;justify-content:space-between;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line);font:600 12px var(--mono);color:var(--muted)}
+pre{margin:0;padding:16px;font:14px/1.7 var(--mono);overflow-x:auto;color:#d6fbe9}
+.k{color:var(--lav)}.n{color:var(--gold)}
+.trace{border-top:1px solid var(--line);padding:14px;display:grid;gap:8px}
+.trace .label{font:600 11px var(--mono);letter-spacing:.12em;color:var(--muted)}
+.row{display:flex;justify-content:space-between;gap:12px;font:13px var(--mono);padding:8px 10px;border-radius:8px;background:var(--raised);border-left:3px solid var(--green)}
+.row.bad{border-left-color:var(--coral)}
+.row b{font-weight:700}.row .g{color:var(--green)}.row .r{color:var(--coral)}
+section{padding:56px 0;border-top:1px solid var(--soft)}
+h2{font-size:clamp(28px,3.4vw,40px);letter-spacing:-.035em;line-height:1.1;margin:0 0 12px}
+h2 span{color:var(--green)}
+.sub{color:var(--muted);max-width:44em;margin:0 0 32px}
+.flow{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;counter-reset:s;list-style:none;padding:0;margin:0}
+.flow li{counter-increment:s;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px}
+.flow li::before{content:"0" counter(s);display:block;font:700 12px var(--mono);color:var(--purple);margin-bottom:10px;letter-spacing:.1em}
+.flow b{display:block;font-size:18px;margin-bottom:6px}
+.flow p,.card p,.target p{color:var(--muted);font-size:14px;margin:0}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.target{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px;border-top:3px solid var(--a)}
+.target .sym{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;background:var(--raised);color:var(--a);font-size:20px;margin-bottom:14px}
+.target b{display:block;font-size:17px}.target small{display:block;font:600 11px var(--mono);letter-spacing:.08em;color:var(--a);margin:4px 0 10px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:24px;display:flex;flex-direction:column;gap:12px}
+.card .chip{align-self:flex-start}
+.card.dash{border-style:dashed}
+.card h3{margin:0;font-size:20px;letter-spacing:-.02em}
+.stat{display:flex;gap:28px;flex-wrap:wrap;margin:4px 0}
+.stat div{display:grid}
+.stat b{font:800 32px/1.1 var(--mono);letter-spacing:-.03em}
+.stat b em{font-style:normal;color:var(--muted);font-size:18px}
+.stat span{font:600 11px var(--mono);letter-spacing:.1em;color:var(--muted)}
+.scope{font-size:13px;color:var(--muted);border-left:2px solid var(--gold);padding-left:12px}
+.card a.more{font:600 13px var(--mono);color:var(--green);text-decoration:none;margin-top:auto}
+.card a.more:hover{text-decoration:underline}
+.bars{display:grid;gap:10px;margin:4px 0}
+.bar-row{display:grid;grid-template-columns:150px 1fr 52px;gap:12px;align-items:center;font-size:13px}
+.bar-row .track{display:flex;gap:4px}
+.bar-row i{height:14px;flex:1;border-radius:3px;background:var(--soft)}
+.bar-row i.on{background:var(--green)}
+.bar-row b{font-family:var(--mono);text-align:right}
+.lean-list{margin:0;padding:0;list-style:none;display:grid;gap:8px;font-size:14px;color:var(--muted)}
+.lean-list b{color:var(--text);font-family:var(--mono)}
+.community{text-align:center}
+.community h2{font-size:clamp(32px,4.4vw,52px)}
+.community .sub{margin:0 auto 24px}
+.community .cta{justify-content:center}
+footer{border-top:1px solid var(--line);padding:28px 0 48px;color:var(--muted);font-size:13px}
+footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+footer a{color:var(--muted)}
+@media(max-width:960px){.hero{grid-template-columns:1fr;padding-top:48px}.grid4,.flow{grid-template-columns:1fr 1fr}.grid2{grid-template-columns:1fr}nav a.opt{display:none}}
+@media(max-width:560px){.grid4,.flow{grid-template-columns:1fr}nav{gap:14px}.bar-row{grid-template-columns:1fr 44px}.bar-row .track{grid-column:1/-1;grid-row:2}.stat b{font-size:26px}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header><div class="wrap bar">
+  <a class="brand" href="#" aria-label="Crust home"><svg class="mark" viewBox="0 0 64 64" width="28" height="28" aria-hidden="true" focusable="false"><path d="M10 8h7v8h4v-6l4 4v10l-7 4-8-6z"/><path d="M54 8h-7v8h-4v-6l-4 4v10l7 4 8-6z"/><path d="M32 14l9 8-2 16-7 4-7-4-2-16z"/><path d="M26 42h12l-2 7h-8z"/><path d="M22 51l10-2 10 2 3 7-13-3-13 3z"/></svg>CRUST</a>
+  <nav aria-label="Primary">
+    <a href="https://github.com/Solizardking/Crust/blob/main/docs/PUBLIC-QUICKSTART.md">Start here</a>
+    <a href="#studio">Studio</a>
+    <a class="opt" href="https://github.com/Solizardking/Crust/blob/main/docs/language.md">Language</a>
+    <a class="opt" href="#research">Research</a>
+    <a href="https://github.com/Solizardking/Crust">GitHub</a>
+  </nav>
+</div></header>
+
+<main id="main">
+<div class="wrap hero">
+  <div>
+    <span class="chip"><span class="dot" aria-hidden="true"></span>Developer preview</span>
+    <h1>Code without blind <span>trust.</span></h1>
+    <p class="lede">A proof-oriented, Rust-inspired programming language for blockchains and financial systems. Write a Crust policy, replay a synthetic transaction, and inspect what the checker would need to prove.</p>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/Solizardking/Crust/blob/main/docs/PUBLIC-QUICKSTART.md">Run Studio locally →</a>
+      <a class="btn" href="https://github.com/Solizardking/Crust">View GitHub</a>
+    </div>
+    <p class="note mono">python3 -m studio · http://127.0.0.1:8040 · no wallet, no live funds</p>
+  </div>
+  <figure class="code" style="margin:0" aria-label="Crust policy and a synthetic fixture trace">
+    <div class="top"><span>unlock.crust</span><span>policy · Crust source</span></div>
+<pre><span class="k">policy</span> unlock {
+  <span class="k">chain</span> solana.edgenet;
+  <span class="k">asset</span> sol;
+  <span class="k">amount</span> <span class="n">1000000</span> lamports;
+  <span class="k">recipient</span> quote;
+  <span class="k">finality</span> finalized;
+  <span class="k">bind</span> request;
+}</pre>
+    <div class="trace">
+      <span class="label">SYNTHETIC FIXTURE TRACE · NOT A TRANSACTION</span>
+      <div class="row"><b>exact payment</b><span class="g">✓ fixture accepted</span></div>
+      <div class="row bad"><b>wrong amount</b><span class="r">✕ quote_mismatch</span></div>
+      <div class="row bad"><b>replay</b><span class="r">✕ already_consumed</span></div>
+    </div>
+  </figure>
+</div>
+
+<section id="studio"><div class="wrap">
+  <p class="eyebrow">Crust Studio</p>
+  <h2>Write the logic. Check the <span>evidence.</span></h2>
+  <p class="sub">Studio runs on your own machine. Each step says what was checked and what remains unverified. Lean is an independent checker; Studio generates obligations and never marks them proven.</p>
+  <ol class="flow">
+    <li><b>Write</b><p>Typed source with checked arithmetic and explicit diagnostics, up to 4,096 characters.</p></li>
+    <li><b>Type check</b><p>Inspect the typed IR the compiler produced, with line and column for every error.</p></li>
+    <li><b>Replay fixture</b><p>Exact payment, wrong amount, wrong recipient, wrong finality and replay, all synthetic.</p></li>
+    <li><b>Inspect evidence</b><p>Trace, receipt and Lean obligations, labeled <span class="mono">Generated, not checked</span>.</p></li>
+  </ol>
+</div></section>
+
+<section><div class="wrap">
+  <p class="eyebrow">Fixture targets</p>
+  <h2>One policy, four evidence <span>profiles.</span></h2>
+  <p class="sub">Offline fixtures that test the shape of each chain's evidence. No bridge, no live settlement, no shared consensus, and no shielded Zcash claim.</p>
+  <div class="grid4">
+    <div class="target" style="--a:#14f195"><div class="sym" aria-hidden="true">≋</div><b>Solana EdgeNet</b><small>DEFAULT</small><p>Synthetic payment the policy actually executes against.</p></div>
+    <div class="target" style="--a:#f7931a"><div class="sym" aria-hidden="true">₿</div><b>Bitcoin</b><small>UTXO FIXTURE</small><p>Interface-shape check of a UTXO spend.</p></div>
+    <div class="target" style="--a:#8fa2ff"><div class="sym" aria-hidden="true">◇</div><b>Ethereum</b><small>FINALITY FIXTURE</small><p>Interface-shape check of finalized-block evidence.</p></div>
+    <div class="target" style="--a:#e8b93f"><div class="sym" aria-hidden="true">Z</div><b>Zcash</b><small>TRANSPARENT FIXTURE</small><p>Transparent outputs only. No shielded pool.</p></div>
+  </div>
+</div></section>
+
+<section id="research"><div class="wrap">
+  <p class="eyebrow">Evidence &amp; research</p>
+  <h2>Every number has a <span>scope.</span></h2>
+  <p class="sub">Results are shown with what they measured. Models, fixtures, native replay and on-chain evidence are kept separate.</p>
+  <div class="grid2">
+    <article class="card">
+      <span class="chip ok"><span class="dot" aria-hidden="true"></span>Measured · CTC1</span>
+      <h3>Native token transfer vs Pinocchio</h3>
+      <div class="stat">
+        <div><b>95 <em>vs</em> 127</b><span>COMPUTE UNITS</span></div>
+        <div><b>880 <em>vs</em> 1,688</b><span>BYTES</span></div>
+      </div>
+      <p class="scope">One matched synthetic token-transfer workload: Crust versus Pinocchio 0.10.2 at opt-level 3, LiteSVM, 147 shared cases. Not a fee estimate and not a framework-wide win.</p>
+      <a class="more" href="https://github.com/Solizardking/Crust/pull/47">Read the benchmark →</a>
+    </article>
+    <article class="card dash">
+      <span class="chip"><span class="dot" aria-hidden="true"></span>Research in progress</span>
+      <h3>CPMM and bonding curve</h3>
+      <p>A Raydium-style exact-input quote matched 10,012 of 10,012 offline integer fixtures, with a separate Lean model. Next: checked wide arithmetic, then a native target and a matched benchmark against Rattle's reference.</p>
+      <p class="scope">No performance claim. No account changes, token CPI or native CU measurement yet.</p>
+      <a class="more" href="https://github.com/Solizardking/Crust/blob/main/native/PERFORMANCE.md">Benchmark rules →</a>
+    </article>
+    <article class="card dash" style="grid-column:1/-1">
+      <span class="chip"><span class="dot" aria-hidden="true"></span>Research note · Lean prover</span>
+      <h3>Can a local model draft Lean proofs?</h3>
+      <p>The proof drafting runs separately from Crust. A model draft counts only after the Lean kernel accepts it, and the axiom audit checks what it relies on. Deterministic automation still beats the model.</p>
+      <div class="bars" role="img" aria-label="Eight-task Lean 4 smoke test: model 1 of 8, scripted control 8 of 8">
+        <div class="bar-row"><span>7B model, one try each</span><span class="track" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><b>1/8</b></div>
+        <div class="bar-row"><span>Scripted control</span><span class="track" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span><b>8/8</b></div>
+      </div>
+      <ul class="lean-list">
+        <li><b>7/12</b> — automation only, on 12 Solana and Ethereum program-model tasks. No model involved.</li>
+        <li><b>29/29</b> — core-Lean regression suite, solved by deterministic tactics. Adding the model contributed no solves.</li>
+        <li><b>1/8</b> — SolanaOS Lean Prover 7B Q4_K_M; seven outputs were rejected by the format filter before Lean ran.</li>
+      </ul>
+      <p class="scope">These results are about proof goals and models, not deployed programs. A proof about a model is not a proof about a binary.</p>
+      <a class="more" href="https://huggingface.co/SolanaOS/lean-prover-7b-GGUF">Model card →</a>
+    </article>
+  </div>
+</div></section>
+
+<section class="community"><div class="wrap">
+  <p class="eyebrow">Community</p>
+  <h2>Crustaceans everywhere. 🦞</h2>
+  <p class="sub">Feedback and non-sensitive issues are welcome. Source changes need authorization under the license and contributing guide. Publicly viewable is not the same as open source.</p>
+  <div class="cta">
+    <a class="btn" href="https://github.com/Solizardking/Crust/blob/main/CONTRIBUTING.md">Contributing</a>
+    <a class="btn" href="https://github.com/Solizardking/Crust/blob/main/SECURITY.md">Report a security issue privately</a>
+  </div>
+</div></section>
+</main>
+
+<footer><div class="wrap">
+  <span>© Crust · <a href="https://github.com/Solizardking/Crust/blob/main/LICENSE">License</a> · <a href="https://github.com/Solizardking/Crust/blob/main/SECURITY.md">Security</a></span>
+  <span class="mono">Developer preview · synthetic fixtures · no wallet · no settlement</span>
+</div></footer>
+</body>
+</html>
