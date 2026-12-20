@@ -35,7 +35,7 @@ class Policy:
     protections: AdapterRequest
 
 
-def parse(source):
+def parse_policy(source):
     match = GRAMMAR.fullmatch(source.strip()) if len(source) <= 4096 else None
     if not match:
         raise ValueError("Expected an explicit P0 EdgeNet policy including all protection fields.")
@@ -50,8 +50,15 @@ def parse(source):
     ))
 
 
+def parse(source):
+    """P0 tuple API for the portable IR; reject unrepresentable protections."""
+    policy = parse_policy(source)
+    negotiate(policy.protections)
+    return policy.name, policy.lamports
+
+
 def emit(source):
-    policy = parse(source)
+    policy = parse_policy(source)
     # Unsupported requirements are never removed to obtain an executable policy.
     negotiate(policy.protections)
     name, amount = policy.name, policy.lamports

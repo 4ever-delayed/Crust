@@ -8,7 +8,7 @@ from adapters import (
     FinalityRequirement, Mode, PqSignature, Target,
     UnsupportedProtection, negotiate,
 )
-from dionysus import parse, emit
+from dionysus import parse, parse_policy, emit
 
 SOURCE = Path(__file__).with_name("unlock.dio").read_text()
 FINALITIES = {
@@ -21,8 +21,9 @@ FINALITIES = {
 
 class SyntaxTests(unittest.TestCase):
     def test_parse(self):
-        policy = parse(SOURCE)
+        policy = parse_policy(SOURCE)
         self.assertEqual((policy.name, policy.lamports), ("unlock", 1_000_000))
+        self.assertEqual(parse(SOURCE), ("unlock", 1_000_000))
         self.assertEqual(policy.protections.finality, FINALITIES[Target.SOLANA_EDGENET])
 
     def test_emit(self):
@@ -46,7 +47,9 @@ class SyntaxTests(unittest.TestCase):
                        SOURCE.replace("encryption none", "encryption pq_aead_required"),
                        SOURCE.replace("boundary public_fixture", "boundary isolated")]:
             with self.subTest(source=source):
-                parse(source)
+                parse_policy(source)
+                with self.assertRaises(UnsupportedProtection):
+                    parse(source)
                 with self.assertRaises(UnsupportedProtection):
                     emit(source)
 
@@ -90,7 +93,7 @@ class CapabilityTests(unittest.TestCase):
                 FinalityRequirement(kind, 6)
 
     def test_unknown_fields_fail_closed(self):
-        request = parse(SOURCE).protections
+        request = parse_policy(SOURCE).protections
         for field in ("target", "mode", "finality", "pq_signature", "encryption", "boundary"):
             with self.subTest(field=field), self.assertRaises(ValueError):
                 replace(request, **{field: "none"})
