@@ -6,6 +6,7 @@ on:
       - '.github/workflows/release-build.yml'
       - 'editors/vscode/**'
       - 'scripts/build_release.py'
+      - 'release/**'
       - 'crustcli/**'
       - 'compiler/**'
       - 'prover/**'
@@ -51,7 +52,7 @@ jobs:
         with:
           node-version: '22'
       - run: node --test editors/vscode/test/diagnostics.test.js
-      - run: cp LICENSE NOTICE editors/vscode/
+      - run: cp release/LICENSE-PREVIEW.md editors/vscode/LICENSE.md
       - run: npx --yes @vscode/vsce@3.6.2 package --no-dependencies --out crust-language.vsix
         working-directory: editors/vscode
       - if: github.event_name == 'workflow_dispatch'

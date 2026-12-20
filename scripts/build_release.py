@@ -1,6 +1,7 @@
 """Build and smoke-test a CLI archive on this machine; never publish."""
 import argparse
 import hashlib
+from importlib.metadata import distribution
 import os
 import platform
 from pathlib import Path
@@ -35,8 +36,23 @@ def main():
                         str(ROOT / "crust")], cwd=ROOT, check=True)
         stage = job / "package"
         stage.mkdir()
-        for name in ("LICENSE", "NOTICE"):
-            shutil.copy2(ROOT / name, stage)
+        shutil.copy2(ROOT / "release/LICENSE-PREVIEW.md", stage / "LICENSE.md")
+        notices = stage / "third-party"
+        notices.mkdir()
+        stdlib = Path(os.__file__).resolve().parent
+        python_license = next((p for p in (
+            stdlib / "LICENSE.txt", Path(sys.base_prefix) / "LICENSE.txt",
+            stdlib / "LICENSE", Path(sys.base_prefix) / "LICENSE") if p.is_file()), None)
+        if python_license is None:
+            raise RuntimeError("Python distribution license is missing")
+        shutil.copy2(python_license, notices / "Python-LICENSE.txt")
+        pi = distribution("pyinstaller")
+        copying = next((pi.locate_file(f) for f in pi.files or ()
+                        if f.name.lower() == "copying.txt"), None)
+        if copying is None or not copying.is_file():
+            raise RuntimeError("PyInstaller licensing and bootloader exception are missing")
+        shutil.copy2(copying, notices / "PyInstaller-COPYING.txt")
+        shutil.copy2(ROOT / "release/THIRD-PARTY.md", notices / "README.md")
         shutil.copy2(job / "dist" / executable, stage)
         src = ROOT / "chains/examples/solana_transfer.crust"
         cli = str(stage / executable)
@@ -57,8 +73,9 @@ def main():
         archive = out / ("crust-" + args.target + (".zip" if os.name == "nt" else ".tar.gz"))
         if os.name == "nt":
             with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as dest:
-                for path in sorted(stage.iterdir()):
-                    dest.write(path, path.name)
+                for path in sorted(stage.rglob("*")):
+                    if path.is_file():
+                        dest.write(path, path.relative_to(stage).as_posix())
         else:
             shutil.make_archive(str(archive)[:-7], "gztar", stage)
     with archive.open("rb") as src_file:
