@@ -429,23 +429,23 @@ pick("solana")})();
         <thead><tr><th>Operation (opcode)</th><th style="text-align:right">Crust mean CU</th><th style="text-align:right">Rootbit mean CU</th><th style="text-align:right">Lower by</th></tr></thead>
         <tbody>
           <tr><td>Wallet (1)</td><td class="num win">57.14</td><td class="num">112.27</td><td class="num">49%</td></tr>
-          <tr><td>Claim (2)</td><td class="num win">138.32</td><td class="num">233.63</td><td class="num">41%</td></tr>
-          <tr><td>Swap, input fee (3)</td><td class="num win">230.18</td><td class="num">416.42</td><td class="num">45%</td></tr>
-          <tr><td>Swap, output fee (4)</td><td class="num win">226.15</td><td class="num">418.77</td><td class="num">46%</td></tr>
-          <tr><td>Add Liquidity (5)</td><td class="num win">400.67</td><td class="num">471.80</td><td class="num">15%</td></tr>
-          <tr><td>Remove Liquidity (6)</td><td class="num win">200.16</td><td class="num">251.88</td><td class="num">21%</td></tr>
+          <tr><td>Claim (2)</td><td class="num win">142.32</td><td class="num">233.63</td><td class="num">39%</td></tr>
+          <tr><td>Swap, input fee (3)</td><td class="num win">218.79</td><td class="num">416.42</td><td class="num">47%</td></tr>
+          <tr><td>Swap, output fee (4)</td><td class="num win">214.37</td><td class="num">418.77</td><td class="num">49%</td></tr>
+          <tr><td>Add Liquidity (5)</td><td class="num win">371.55</td><td class="num">471.80</td><td class="num">21%</td></tr>
+          <tr><td>Remove Liquidity (6)</td><td class="num win">206.03</td><td class="num">251.88</td><td class="num">18%</td></tr>
           <tr><td>Pump Curve (7)</td><td class="num win">397</td><td class="num">465.69</td><td class="num">15%</td></tr>
           <tr><td>Fee Schedule (8)</td><td class="num win">182.55</td><td class="num">468.68</td><td class="num">61%</td></tr>
-          <tr><td>Vesting (9)</td><td class="num win">50.57</td><td class="num">68.01</td><td class="num">26%</td></tr>
+          <tr><td>Vesting (9)</td><td class="num win">52.57</td><td class="num">68.01</td><td class="num">23%</td></tr>
           <tr><td>Vault Coverage (10)</td><td class="num win">50</td><td class="num">53</td><td class="num">6%</td></tr>
-          <tr><td>Rent Transition (11)</td><td class="num win">58.63</td><td class="num">73.72</td><td class="num">20%</td></tr>
-          <tr><td>Compute Budget (12)</td><td class="num win">64.38</td><td class="num">95.21</td><td class="num">32%</td></tr>
-          <tr><td>Priority Cost (13)</td><td class="num win">92</td><td class="num">120.50</td><td class="num">24%</td></tr>
-          <tr><td>Block Fit (14)</td><td class="num win">52.40</td><td class="num">71.85</td><td class="num">27%</td></tr>
-          <tr><td><b>All 140,000 cases</b></td><td class="num win"><b>157.15</b></td><td class="num"><b>237.24</b></td><td class="num win"><b>33.8%</b></td></tr>
+          <tr><td>Rent Transition (11)</td><td class="num win">60.63</td><td class="num">73.72</td><td class="num">18%</td></tr>
+          <tr><td>Compute Budget (12)</td><td class="num win">66.38</td><td class="num">95.21</td><td class="num">30%</td></tr>
+          <tr><td>Priority Cost (13)</td><td class="num win">88</td><td class="num">120.50</td><td class="num">27%</td></tr>
+          <tr><td>Block Fit (14)</td><td class="num win">54.40</td><td class="num">71.85</td><td class="num">24%</td></tr>
+          <tr><td><b>All 140,000 cases</b></td><td class="num win"><b>154.41</b></td><td class="num"><b>237.24</b></td><td class="num win"><b>34.9%</b></td></tr>
         </tbody>
       </table></div>
-      <p class="scope">All 14 Rootbit finance operations compile into one 10,232 B sBPF ELF (Rootbit's 14-op build is 10,248 B). On Rootbit's unmodified Rust harness (<span class="mono">decisions --full rootbit</span>, LiteSVM 0.18.1) over the full 140,000-case official corpus: 140,000 wins, 0 ties, 0 losses; narrowest margin is opcode 10 (50 vs 53 CU); plus 28,000 fresh seeded cases matching an independent big-integer reference. Development measurement on a pinned harness, not a leaderboard result; differential testing, not a formal proof; fixed lowering of a fixed source profile, not a general compiler; local LiteSVM only.</p>
+      <p class="scope">All 14 Rootbit finance operations compile into one 10,184 B sBPF ELF (Rootbit's 14-op build is 10,248 B). On Rootbit's unmodified Rust harness (<span class="mono">decisions --full rootbit</span>, LiteSVM 0.18.1) over the full 140,000-case official corpus: 140,000 wins, 0 ties, 0 losses; narrowest margin is opcode 10 (50 vs 53 CU); plus 28,000 fresh seeded cases matching an independent big-integer reference. Development measurement on a pinned harness, not a leaderboard result; differential testing, not a formal proof; fixed lowering of a fixed source profile, not a general compiler; local LiteSVM only.</p>
       <a class="more" href="https://github.com/Solizardking/Crust/blob/main/native/FINANCE-FULL.md">Read FINANCE-FULL.md &amp; receipts →</a>
     </article>
   </div>

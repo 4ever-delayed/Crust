@@ -164,7 +164,7 @@
               <option value="sbpf-lifecycle">sbpf-lifecycle (Full Token Lifecycle)</option>
               <option value="sbpf-hello">sbpf-hello (Native Hello Program)</option>
               <option value="sbpf-counter">sbpf-counter (Checked u64 Counter)</option>
-              <option value="sbpf-finance-full">sbpf-finance-full (All 14 Finance Ops · 10,232 B · 157.15 mean CU)</option>
+              <option value="sbpf-finance-full">sbpf-finance-full (All 14 Finance Ops · 10,184 B · 154.41 mean CU)</option>
               <option value="sbpf-finance">sbpf-finance (6 Institutional Finance Ops · 2,184 B)</option>
               <option value="sbpf-ctc1-vault">sbpf-ctc1-vault (PDA CPI Vault)</option>
               <option value="sbpf-pda-cpi">sbpf-pda-cpi (PDA + CPI Caller)</option>
@@ -289,29 +289,29 @@
         </div>
 
         <div class="panel pad-lg">
-          <span class="badge-pill green-dot">Measured · All 14 operations · 10,232 B ELF</span>
+          <span class="badge-pill green-dot">Measured · All 14 operations · 10,184 B ELF</span>
           <h3>Native finance vs Rootbit v2.5.0</h3>
           <table class="crust-table compact-table">
             <thead><tr><th>OPERATION (OP)</th><th class="num-col">CRUST CU</th><th class="num-col">ROOTBIT CU</th><th class="num-col">LOWER</th></tr></thead>
             <tbody>
               <tr><td>Wallet (1)</td><td class="num-col mono accent-green">57.14</td><td class="num-col mono">112.27</td><td class="num-col mono">49%</td></tr>
-              <tr><td>Claim (2)</td><td class="num-col mono accent-green">138.32</td><td class="num-col mono">233.63</td><td class="num-col mono">41%</td></tr>
-              <tr><td>Swap, input fee (3)</td><td class="num-col mono accent-green">230.18</td><td class="num-col mono">416.42</td><td class="num-col mono">45%</td></tr>
-              <tr><td>Swap, output fee (4)</td><td class="num-col mono accent-green">226.15</td><td class="num-col mono">418.77</td><td class="num-col mono">46%</td></tr>
-              <tr><td>Add Liquidity (5)</td><td class="num-col mono accent-green">400.67</td><td class="num-col mono">471.80</td><td class="num-col mono">15%</td></tr>
-              <tr><td>Remove Liquidity (6)</td><td class="num-col mono accent-green">200.16</td><td class="num-col mono">251.88</td><td class="num-col mono">21%</td></tr>
+              <tr><td>Claim (2)</td><td class="num-col mono accent-green">142.32</td><td class="num-col mono">233.63</td><td class="num-col mono">39%</td></tr>
+              <tr><td>Swap, input fee (3)</td><td class="num-col mono accent-green">218.79</td><td class="num-col mono">416.42</td><td class="num-col mono">47%</td></tr>
+              <tr><td>Swap, output fee (4)</td><td class="num-col mono accent-green">214.37</td><td class="num-col mono">418.77</td><td class="num-col mono">49%</td></tr>
+              <tr><td>Add Liquidity (5)</td><td class="num-col mono accent-green">371.55</td><td class="num-col mono">471.80</td><td class="num-col mono">21%</td></tr>
+              <tr><td>Remove Liquidity (6)</td><td class="num-col mono accent-green">206.03</td><td class="num-col mono">251.88</td><td class="num-col mono">18%</td></tr>
               <tr><td>Pump Curve (7)</td><td class="num-col mono accent-green">397</td><td class="num-col mono">465.69</td><td class="num-col mono">15%</td></tr>
               <tr><td>Fee Schedule (8)</td><td class="num-col mono accent-green">182.55</td><td class="num-col mono">468.68</td><td class="num-col mono">61%</td></tr>
-              <tr><td>Vesting (9)</td><td class="num-col mono accent-green">50.57</td><td class="num-col mono">68.01</td><td class="num-col mono">26%</td></tr>
+              <tr><td>Vesting (9)</td><td class="num-col mono accent-green">52.57</td><td class="num-col mono">68.01</td><td class="num-col mono">23%</td></tr>
               <tr><td>Vault Coverage (10)</td><td class="num-col mono accent-green">50</td><td class="num-col mono">53</td><td class="num-col mono">6%</td></tr>
-              <tr><td>Rent Transition (11)</td><td class="num-col mono accent-green">58.63</td><td class="num-col mono">73.72</td><td class="num-col mono">20%</td></tr>
-              <tr><td>Compute Budget (12)</td><td class="num-col mono accent-green">64.38</td><td class="num-col mono">95.21</td><td class="num-col mono">32%</td></tr>
-              <tr><td>Priority Cost (13)</td><td class="num-col mono accent-green">92</td><td class="num-col mono">120.50</td><td class="num-col mono">24%</td></tr>
-              <tr><td>Block Fit (14)</td><td class="num-col mono accent-green">52.40</td><td class="num-col mono">71.85</td><td class="num-col mono">27%</td></tr>
-              <tr><td><strong>All 140,000 cases</strong></td><td class="num-col mono accent-green"><strong>157.15</strong></td><td class="num-col mono"><strong>237.24</strong></td><td class="num-col mono accent-green"><strong>33.8%</strong></td></tr>
+              <tr><td>Rent Transition (11)</td><td class="num-col mono accent-green">60.63</td><td class="num-col mono">73.72</td><td class="num-col mono">18%</td></tr>
+              <tr><td>Compute Budget (12)</td><td class="num-col mono accent-green">66.38</td><td class="num-col mono">95.21</td><td class="num-col mono">30%</td></tr>
+              <tr><td>Priority Cost (13)</td><td class="num-col mono accent-green">88</td><td class="num-col mono">120.50</td><td class="num-col mono">27%</td></tr>
+              <tr><td>Block Fit (14)</td><td class="num-col mono accent-green">54.40</td><td class="num-col mono">71.85</td><td class="num-col mono">24%</td></tr>
+              <tr><td><strong>All 140,000 cases</strong></td><td class="num-col mono accent-green"><strong>154.41</strong></td><td class="num-col mono"><strong>237.24</strong></td><td class="num-col mono accent-green"><strong>34.9%</strong></td></tr>
             </tbody>
           </table>
-          <blockquote class="scope-note">All 14 ops compile into one 10,232 B sBPF ELF (Rootbit: 10,248 B). On Rootbit's unmodified Rust harness (<code>decisions --full rootbit</code>, LiteSVM 0.18.1) over 140,000 cases: 140,000 wins, 0 ties, 0 losses; narrowest margin opcode 10 (50 vs 53 CU); plus 28,000 fresh seeded cases matching an independent big-integer reference. Development measurement on a pinned harness, not a leaderboard result; differential testing, not a formal proof; fixed lowering of a fixed source profile, not a general compiler; local LiteSVM only.</blockquote>
+          <blockquote class="scope-note">All 14 ops compile into one 10,184 B sBPF ELF (Rootbit: 10,248 B). On Rootbit's unmodified Rust harness (<code>decisions --full rootbit</code>, LiteSVM 0.18.1) over 140,000 cases: 140,000 wins, 0 ties, 0 losses; narrowest margin opcode 10 (50 vs 53 CU); plus 28,000 fresh seeded cases matching an independent big-integer reference. Development measurement on a pinned harness, not a leaderboard result; differential testing, not a formal proof; fixed lowering of a fixed source profile, not a general compiler; local LiteSVM only.</blockquote>
           <button id="home-load-finance" class="outline" type="button">Load All-14 Finance Profile in Editor →</button>
         </div>
       </div>
@@ -440,18 +440,18 @@
           <textarea id="interp-code" class="mini-textarea mono" style="height:170px" spellcheck="false">import matplotlib.pyplot as plt
 
 ops = ["Wallet", "Claim", "SwapIn", "SwapOut", "AddLiq", "RemLiq", "Pump", "FeeSch", "Vest", "Vault", "Rent", "Comp", "Prio", "Block"]
-crust_cu = [57.14, 138.32, 230.18, 226.15, 400.67, 200.16, 397.0, 182.55, 50.57, 50.0, 58.63, 64.38, 92.0, 52.40]
+crust_cu = [57.14, 142.32, 218.79, 214.37, 371.55, 206.03, 397, 182.55, 52.57, 50.0, 60.63, 66.38, 88.0, 54.40]
 rootbit_cu = [112.27, 233.63, 416.42, 418.77, 471.80, 251.88, 465.69, 468.68, 68.01, 53.0, 73.72, 95.21, 120.50, 71.85]
 
 fig, ax = plt.subplots(figsize=(8.6, 3.6))
 x = range(len(ops))
-ax.bar([i - 0.18 for i in x], crust_cu, width=0.36, label="Crust 14-op ELF (10,232 B)", color="#14f195")
+ax.bar([i - 0.18 for i in x], crust_cu, width=0.36, label="Crust 14-op ELF (10,184 B)", color="#14f195")
 ax.bar([i + 0.18 for i in x], rootbit_cu, width=0.36, label="Rootbit v2.5.0 (10,248 B)", color="#9945ff")
 ax.set_ylim(bottom=0)
 ax.set_xticks(list(x))
 ax.set_xticklabels(ops, rotation=30, ha="right")
 ax.set_ylabel("Mean Compute Units (LiteSVM 0.18.1)")
-ax.set_title("All 14 Finance Ops · 140,000-case Corpus (157.15 vs 237.24 mean CU)")
+ax.set_title("All 14 Finance Ops · 140,000-case Corpus (154.41 vs 237.24 mean CU)")
 ax.legend()
 plt.tight_layout()
 plt.show()
