@@ -1,0 +1,7 @@
+// No accounts or state writes. Checks proposed balance and nonce arithmetic.
+fn token_transfer(balance: u64, recipient: u64, amount: u64, nonce: u64,
+    next_balance: u64, next_recipient: u64, next_nonce: u64) -> bool {
+    amount != 0 && amount <= balance && balance - amount == next_balance &&
+    amount <= next_recipient && next_recipient - amount == recipient &&
+    next_nonce != 0 && next_nonce - 1 == nonce
+}
