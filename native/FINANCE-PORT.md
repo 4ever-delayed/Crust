@@ -1,48 +1,50 @@
-# Native finance port: 2 of 14 operations
+# Native finance port: 4 of 14 operations
 
-`sbpf-finance` checks a Crust source module and emits a self-contained ELF.
-It links no Rootbit bytes. Opcode 10 performs two checked subtractions
-and opcode 14 computes resource totals and whether the allocation fits.
-Other opcodes reject. The current Block Fit lowering accepts one exact
-source profile, not arbitrary Crust expressions.
+The `sbpf-finance` target type-checks a Crust source module and
+emits a self-contained sBPF ELF with no Rootbit bytes linked. Missing
+opcodes reject. Vesting, Rent and Block Fit use restricted source profiles;
+this target does not lower arbitrary Crust code.
 
-| Operation | Native Crust mean CU | Full Rootbit v2.5.0 mean CU | Paired successes |
-|---|---:|---:|---:|
-| Vault Coverage (10) | 50 | 53 | 10,000 |
-| Block Fit (14) | 49.4029 | 71.8511 | 10,000 |
+| Operation | Native Crust mean CU | Full Rootbit v2.5.0 mean CU |
+| --- | ---: | ---: |
+| Vesting (9) | 47.5744 | 68.0066 |
+| Vault Coverage (10) | 50 | 53 |
+| Rent Transition (11) | 55.6266 | 73.7206 |
+| Block Fit (14) | 49.4029 | 71.8511 |
 
-Same ABI, fixture outputs and unmodified Rust/LiteSVM 0.18.1 harness, but
-different dispatcher scope (2 vs 14). This is not a leaderboard claim.
-The ELF rebuilt byte-for-byte at 768 B. See
-[the receipt](receipts/finance-two-op.json) and
-[the full baseline recipe](https://github.com/Solizardking/Crust/pull/57).
-The Rust fixture corpus is success-only; the separate native unit test
-covers underflow, size/limit boundaries, unsupported operations, and
-unchanged account state on rejection. No formal equivalence proof yet.
+The unmodified Rust/LiteSVM 0.18.1 harness checked the full output account
+on 10,000 accepted cases per operation. Both existing CU results were
+unchanged from the two-op ELF; the new ELF is 1,304 B and rebuilt
+byte-for-byte. Crust implements four operations, while Rootbit's baseline
+retains all 14: this is not a full-suite ranking or formal proof.
 
-## Replay
+See [the four-op receipt](receipts/finance-four-op.json),
+[the historical two-op receipt](receipts/finance-two-op.json), and
+[the pinned full baseline](../benchmarks/rootbit-vault-coverage/README.md).
 
-From the Crust repo root, point `FULL_CSV` to the pinned full fixture file
-and `DECISIONS` to the absolute path of the unmodified Rust harness
-built with its lockfile:
+## Reproduce
+
+From Crust's root, use the full corpus and unmodified `decisions` binary
+produced by the baseline recipe. Set `FULL_CSV`, `DECISIONS` and
+`BASELINE_CSV` to absolute paths. `BASELINE_CSV` is the full Rootbit CSV,
+not the hybrid CSV.
 
 ```sh
 out=$(mktemp -d)
 mkdir -p "$out/bin/rootbit"
 python3 -m crustcli compile native/examples/finance.crust --target sbpf-finance --out "$out/bin/rootbit/full.so"
-awk -F, '$2==10 || $2==14' "$FULL_CSV" > "$out/full.csv"
+awk -F, '$2==9 || $2==10 || $2==11 || $2==14' "$FULL_CSV" > "$out/full.csv"
 (cd "$out" && "$DECISIONS" --full rootbit > native.csv)
+python3 -m native.finance_score "$BASELINE_CSV" "$out/native.csv" "$out/full.csv" "$out/bin/rootbit/full.so"
 python3 -m unittest -v test_native_finance
 ```
 
-## Port order
+The Rust corpus is success-only. Python tests independently cover vesting
+overflow, rent boundaries, guards and unchanged account state on rejection.
 
-1. Vault Coverage and Block Fit: implemented and measured.
-2. Vesting and rent transition: checked addition/multiplication, division,
-   conditional output.
-3. Budget/priority costs: saturation and wrapping must match the oracle.
-4. Wallet/claim/withdraw, then remaining financial operations: wide mul/div
-   with exact rounding. Retain all 14 opcodes in the final comparison.
-5. Replay the full corpus and separate fresh boundary/rejection cases on the
-   same harness. Rank CU and ELF size independently. Recheck the exact
-   final executable against the source model before making proof claims.
+## Next
+
+Port Budget and Priority Cost with explicit saturation and wrapping semantics.
+Then add wide mul/div with exact rounding for the remaining operations.
+Rank CU and ELF size on the full 14-op corpus, with separate held-out
+boundary and rejection cases.
