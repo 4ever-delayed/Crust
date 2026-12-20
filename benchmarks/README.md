@@ -1,0 +1,38 @@
+# Crust benchmarks: replay the numbers
+
+From an authorized source checkout, use Python 3.12 and install the pinned
+replay dependencies into a virtual environment:
+
+```sh
+python3.12 -m venv .venv
+. .venv/bin/activate
+python -m pip install --only-binary=:all: -r native/requirements-replay.txt
+out=$(mktemp -d)
+```
+
+## Native Solana compute
+
+| Workload | What was measured | Reproduce |
+|---|---|---|
+| CTC1 transfer quickstart | 95 CU accepted, 81 CU for stale nonce; 880-byte ELF | `python -m native.token_quickstart --out-dir "$out/token-demo"` · [receipt](../native/receipts/ctc1-quickstart.json) |
+| CTC1 transfer fixtures | 147/147 matched and successful transfer at 95 CU | `python -m native.token_replay "$out/token-demo/transfer.so"` · [Pinocchio comparison](https://github.com/Solizardking/Crust/pull/47) |
+| CTC1 mint and burn | 151/151 matched; mint 97 CU, burn 95 CU | Compile `stdlib/token_supply.crust` with `--target sbpf-token-supply`, then `python -m native.supply_replay /path/to/supply.so` · [recipe and scope](../docs/crust-token-native.md) |
+| Checked-debit canary | 136 cases per build; reference 12 CU on success | `python -m native.benchmark_canary` · [results and limits](../native/BENCHMARK.md) |
+| PDA-signed CPI | Runtime PDA derivation and nested signer check | [Build, replay and receipt](../native/PDA-CPI.md) |
+| Finance vs. Rootbit | 60,000 accepted pairs in the unmodified Rust harness; Crust implements 6 of 14 operations | [Pinned full baseline](rootbit-vault-coverage/README.md) · [native replay](../native/FINANCE-PORT.md) · [receipt](../native/receipts/finance-six-op.json) |
+
+The quickstart writes a rebuilt ELF and JSON receipt. Nothing touches a
+wallet, RPC, or network after dependencies are installed. Replay measures
+the emitted program in a simulator, not live network fees. Do not compare
+CU across different workloads or claim a full-suite ranking from a subset.
+For CTC1 artifact refinement, see [the separate Lean evidence](https://github.com/Solizardking/Crust/pull/55).
+Native CTC1 is classical-only and not SPL-compatible by claim or implication.
+
+## Prover benchmarks (separate from Solana CU)
+
+[Crust Prover Pilot](https://github.com/Solizardking/crust-prover-pilot) is
+the Apple Silicon / Lean 4.36.0 proof-drafting smoke test. Start with its
+synthetic-only corpus and report held-out kernel passes, format rejections,
+Lean rejections, and the exact toolchain/checkpoint/split. A model proposal
+is not a proof until Lean accepts it. No performance lift is claimed here.
+Access may be restricted; do not publish private data, outputs or weights.

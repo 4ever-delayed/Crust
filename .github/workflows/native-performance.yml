@@ -40,11 +40,14 @@ jobs:
             python -m "native.${demo}_replay" "$RUNNER_TEMP/$demo.so" > "$RUNNER_TEMP/$demo.json"
             cat "$RUNNER_TEMP/$demo.json"
           done
+          python -m native.token_quickstart --out-dir "$RUNNER_TEMP/ctc1"
+          cmp native/receipts/ctc1-quickstart.json "$RUNNER_TEMP/ctc1/receipt.json"
           python -m native.reference_differential | tee "$RUNNER_TEMP/checked-debit.json"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: crust-native-replay-${{ matrix.runner }}
           path: |
+            ${{ runner.temp }}/ctc1/receipt.json
             ${{ runner.temp }}/hello.json
             ${{ runner.temp }}/counter.json
             ${{ runner.temp }}/checked-debit.json
