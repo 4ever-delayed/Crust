@@ -143,6 +143,11 @@ Encrypted payloads and PQ enforcement in live payment policies remain future wor
 [detached role-scoped ML-DSA-44 / hybrid signature verification](docs/pq-crust.md).
 These are separate from chain-native authorization, encryption, and finality.
 
+**Crust Core / Crust Token:** [compact token balance-cell preview](docs/crust-token.md)
+with typed checked transfer arithmetic, explicit classical/hybrid detached
+fixture authorization, and a Pinocchio performance roadmap. No native token
+program, fee claims, live settlement or SPL compatibility yet.
+
 ## Verify the preview
 
 ```bash
