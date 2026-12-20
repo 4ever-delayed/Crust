@@ -17,7 +17,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://crust.lean.trading/og.png">
 <link rel="canonical" href="https://crust.lean.trading/">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230A0C10'/%3E%3Cg fill='%23FF6357'%3E%3Cpath d='M10 8h7v8h4v-6l4 4v10l-7 4-8-6z'/%3E%3Cpath d='M54 8h-7v8h-4v-6l-4 4v10l7 4 8-6z'/%3E%3Cpath d='M32 14l9 8-2 16-7 4-7-4-2-16z'/%3E%3Cpath d='M26 42h12l-2 7h-8z'/%3E%3Cpath d='M22 51l10-2 10 2 3 7-13-3-13 3z'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="icon" href="brand/favicon.svg" type="image/svg+xml">
 <style>
 :root{color-scheme:dark;--ink:#0a0c10;--panel:#11151d;--raised:#171d28;--line:#30394a;--soft:#1f2633;--text:#f4f6fc;--muted:#aeb8ca;--green:#14f195;--purple:#9945ff;--lav:#c9b0ff;--coral:#ff6357;--gold:#ffd166;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 *{box-sizing:border-box}
@@ -166,11 +166,13 @@ footer a{color:var(--muted)}
 @media(max-width:560px){.state,.rcpt{grid-template-columns:1fr}.pipe li.sep{display:none}}
 
 </style>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="edgenet.css">
 </head>
-<body>
+<body class="site">
 <a class="skip" href="#main">Skip to content</a>
 <header><div class="wrap bar">
-  <a class="brand" href="#" aria-label="Crust home"><svg class="mark" viewBox="0 0 64 64" width="28" height="28" aria-hidden="true" focusable="false"><path d="M10 8h7v8h4v-6l4 4v10l-7 4-8-6z"/><path d="M54 8h-7v8h-4v-6l-4 4v10l7 4 8-6z"/><path d="M32 14l9 8-2 16-7 4-7-4-2-16z"/><path d="M26 42h12l-2 7h-8z"/><path d="M22 51l10-2 10 2 3 7-13-3-13 3z"/></svg>CRUST</a>
+  <a class="brand" href="#" aria-label="Crust home"><svg class="logo-lockup" viewBox="0 0 324 60" height="22" width="119" role="img" aria-label="Crust"><title>Crust</title><defs><linearGradient id="cl" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="54"><stop offset="0" stop-color="#9945FF"/><stop offset="1" stop-color="#14F195"/></linearGradient></defs><g transform="translate(0 3)" fill="url(#cl)"><path d="M0 14L14 0H34L48 14Z"/><path d="M0 34L14 20H34L48 34Z"/><path d="M0 54L14 40H34L48 54Z"/></g><g fill="none" stroke="currentColor" stroke-width="12" stroke-linejoin="miter" stroke-miterlimit="10"><path d="M44 6H16L6 16V44L16 54H44" transform="translate(72 0)"/><path d="M6 54V16L16 6H28L38 16V24L28 32H6M24 32L38 54" transform="translate(124 0)"/><path d="M6 6V44L16 54H28L38 44V6" transform="translate(176 0)"/><path d="M38 22V16L28 6H16L6 16V22L16 30H28L38 38V44L28 54H16L6 44V38" transform="translate(228 0)"/><path d="M0 6H44M22 6V54" transform="translate(280 0)"/></g></svg></a>
   <nav aria-label="Primary">
     <a href="https://github.com/Solizardking/Crust/blob/main/docs/PUBLIC-QUICKSTART.md">Start here</a>
     <a class="opt" href="#studio">Studio</a>
@@ -622,8 +624,9 @@ $("vw-load").hidden=true;$("vw-body").hidden=false;
 </main>
 
 <footer><div class="wrap">
-  <span>© Crust · <a href="https://github.com/Solizardking/Crust/blob/main/LICENSE">License</a> · <a href="https://github.com/Solizardking/Crust/blob/main/SECURITY.md">Security</a></span>
+  <span>© 2026 Solana Clawd. All rights reserved. · <a href="https://github.com/Solizardking/Crust/blob/main/LICENSE">License</a> · <a href="https://github.com/Solizardking/Crust/blob/main/BRAND.md">Name and brand policy</a> · <a href="brand.html">Brand</a> · <a href="https://github.com/Solizardking/Crust/blob/main/SECURITY.md">Security</a></span>
   <span class="mono">Developer preview · synthetic fixtures · no wallet · no settlement</span>
+<p class="legal">Crust and the Crust logo identify this independent project of Solana Clawd and are not licensed for reuse. This repository is publicly viewable, proprietary and not open source. Crust is not affiliated with or endorsed by the Solana Foundation or Solana Labs.</p>
 </div></footer>
 </body>
 </html>
