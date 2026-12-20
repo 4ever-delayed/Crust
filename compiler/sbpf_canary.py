@@ -39,7 +39,7 @@ def _role_indices(source):
     raise CompileError("sBPF canary only supports one guarded checked-debit function")
 
 
-def compile_sbpf(source):
+def compile_sbpf(source, *, compact_exit=False):
     b, a, z = (16 + 8 * i for i in _role_indices(source))
     # Read the Solana no-account invocation header, then the three u64 inputs.
     # ELF layout and instruction subset follow the existing Rattle316 canary;
@@ -52,6 +52,17 @@ def compile_sbpf(source):
         (0xb7, 0, 0, 0, 0), (0x95, 0, 0, 0, 0),
         (0xb7, 0, 0, 0, 1), (0x95, 0, 0, 0, 0),
     )
+    if compact_exit:
+        # Preload reject status. Take any reject edge straight to the
+        # shared EXIT. Only the success fallthrough clears the status.
+        rows = (
+            (0xb7, 0, 0, 0, 1),
+            (0x79, 2, 1, 0, 0), (0x55, 2, 0, 9, 0),
+            (0x79, 2, 1, 8, 0), (0x55, 2, 0, 7, 24),
+            (0x79, 2, 1, b, 0), (0x79, 3, 1, a, 0), (0x79, 4, 1, z, 0),
+            (0xad, 2, 3, 3, 0), (0x1f, 2, 3, 0, 0), (0x5d, 2, 4, 1, 0),
+            (0xb7, 0, 0, 0, 0), (0x95, 0, 0, 0, 0),
+        )
     code = b"".join(struct.pack("<BBhi", op, dst | (src << 4), off, imm)
                     for op, dst, src, off, imm in rows)
     base = 1 << 32
