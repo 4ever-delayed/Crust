@@ -52,15 +52,21 @@ distributed here) next to Crust's in one LiteSVM, on the same seeded inputs
   accept/reject on every case.
 - **Crust is cheaper on every paired case:** all 15,455 accepted cases and
   all 11,985 rejections, with 0 ties and 0 losses.
-- Two more seeds (1 and 777) at 56,000 cases each, and seed 20261220 at
-  56,000, also showed 0 ties and 0 losses during development. Those runs
-  are not receipted.
+- **Five-seed sweep** (`finance_full_score sweep`; seeds 20261220, 1, 777,
+  424242 and 99991 at 56,000 cases each): of 274,400 paired cases in the 14
+  operations, Crust is cheaper on all of them (154,691 accepted, 119,709
+  rejected), with 0 ties, 0 losses and 0 output disagreements. Receipt:
+  [finance-full-14-op-sweep.json](receipts/finance-full-14-op-sweep.json).
+
+The sweep needs Rootbit's pinned ELF, which is not redistributed, so CI
+cannot rerun it. CI instead checks the saved receipt (same Crust image,
+no tie or loss, 0 disagreements) through `test_native_finance_full`.
 
 This is sampling, not a proof. It supports "cheaper on every case tried",
-across the official corpus and about 170,000 fresh cases. It does not
-prove "cheaper on every possible input". The narrowest observed margins
-are 3 CU (Vault Coverage accepted), 4 CU (Priority Cost rejected) and
-5 CU (Add Liquidity rejected).
+across the official corpus and about 300,000 fresh cases. It does not
+prove "cheaper on every possible input". The narrowest observed margin
+in the sweep is 1 CU (an Add Liquidity rejection); on the official corpus
+it is 3 CU (Vault Coverage).
 
 What made fresh inputs win (an earlier build tied or lost on about 4% of
 them, on shapes the corpus never has):
@@ -158,5 +164,6 @@ python3 -m native.finance_full_score score "$BASELINE_CSV" "$out/native.csv" "$o
 python3 -m native.finance_full_score fresh "$out/bin/rootbit/full.so" --seed 20261220 --count 28000
 # optional head to head, with the pinned Rootbit reference ELF:
 python3 -m native.finance_full_score fresh "$out/bin/rootbit/full.so" --seed 20261220 --count 28000 --rootbit "$ROOTBIT_ELF"
+python3 -m native.finance_full_score sweep "$out/bin/rootbit/full.so" --rootbit "$ROOTBIT_ELF" --seeds 20261220 1 777 424242 99991 --count 56000
 python3 -m unittest -v test_native_finance_full
 ```
