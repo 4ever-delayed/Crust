@@ -3,6 +3,7 @@ import argparse
 import base64
 import hashlib
 import json
+import os
 from pathlib import Path
 import random
 import re
@@ -48,16 +49,24 @@ def fixtures():
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--validator", type=Path, required=True)
+    p.add_argument("--validator", required=True)
     p.add_argument("--elf", type=Path, required=True)
     p.add_argument("--rpc-port", type=int, default=18899)
     p.add_argument("--log-dir", type=Path, required=True)
     a = p.parse_args()
-    validator, elf, logs = a.validator.resolve(), a.elf.resolve(), a.log_dir.resolve()
+    if not a.validator.strip():
+        p.error("--validator is empty: install official Agave 4.3.2 on a supported host and pass its executable path")
+    validator = Path(a.validator).expanduser().resolve()
+    if not validator.is_file() or not os.access(validator, os.X_OK):
+        p.error(f"--validator is not an executable file: {validator}")
+    elf, logs = a.elf.resolve(), a.log_dir.resolve()
     image = elf.read_bytes()
     if hashlib.sha256(image).hexdigest() != PIN:
         raise SystemExit("Wrong reference ELF; nothing started")
-    version = subprocess.check_output([str(validator), "--version"], text=True, timeout=10)
+    try:
+        version = subprocess.check_output([str(validator), "--version"], text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError) as exc:
+        p.error(f"could not run --validator: {exc}")
     if not re.match(r"solana-test-validator 4\.3\.2\s", version):
         raise SystemExit("Expected the official Agave 4.3.2 test validator")
     from solders.hash import Hash
