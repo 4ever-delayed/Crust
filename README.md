@@ -175,6 +175,13 @@ with typed checked transfer arithmetic, explicit classical/hybrid detached
 fixture authorization, and a Pinocchio performance roadmap. The [native transfer benchmark](https://github.com/Solizardking/Crust/pull/47)
 is local and classical-only. It does not establish live fees, settlement or SPL compatibility.
 
+### Native Solana PDA + CPI probe
+
+[Build and replay the prototype](native/PDA-CPI.md): the Crust CLI emits
+a 1,208-byte sBPF v3 caller that derives a canonical PDA and uses it to sign
+a local CPI. See the [LiteSVM receipt](native/receipts/pda-cpi-litesvm.json).
+This is fixed lowering, not general PDA/CPI syntax or a network deployment.
+
 ## Verify the preview
 
 ```bash
