@@ -69,11 +69,11 @@ Neither command connects a wallet, sends a transaction, or attests settlement.
 
 ## Public launch boundary
 
-Release the public-facing playground and onboarding separately from the private
-repository. A release candidate still needs owner review of the exact files and
+The repository is publicly viewable under proprietary terms. Release any hosted
+playground, distributable artifacts, and onboarding surface separately after
+reviewing the exact approved distribution scope. A release candidate still needs owner review of the exact files and
 audience: check all shipped HTML, assets, source maps, docs and links for private
 content; verify anonymous desktop/mobile flows and failure states; record the
-release revision and offline test results. Remove any link that requires private
-GitHub access from the public surface. Do not offer a package or source download
+release revision and offline test results. Remove restricted links or non-public materials from the public surface. Do not offer a package or source download
 until the owner approves a distribution grant for those exact files. The current
 repository license does not grant public redistribution rights.

@@ -1,14 +1,75 @@
-# Crust 🦞
+<div align="center">
 
-**Write the rules. Show the receipts.**
+# CRUST 🦞
 
-Crust is a Solana-first, Rust-inspired language for writing payment policies you can reason about. Declare the amount, recipient, finality, and protection requirements in a `.crust` file. Run a local fixture to see what the policy accepts or rejects. Use Lean separately to check properties of the formal model.
+### Code without blind trust.
 
-**Developer preview** · [Quickstart](#quickstart) · [Language reference](docs/language.md) · [Crustaceans wanted](#crustaceans-wanted)
+**A proof-oriented, Rust-inspired programming language for blockchains and financial systems.**
 
-## A policy you can read
+Solana-first · Cryptographic boundaries · Deterministic semantics · Independent verification
 
-```rust
+[![Preview checks](https://github.com/Solizardking/Crust/actions/workflows/preview-check.yml/badge.svg)](https://github.com/Solizardking/Crust/actions/workflows/preview-check.yml)
+
+[Start here](#start-here) · [Language specification](docs/language.md) · [Crust Studio](#crust-studio) · [Become a Crustacean](#crustaceans-everywhere) · [Security](SECURITY.md)
+
+**Developer preview** — publicly viewable, proprietary software.
+
+</div>
+
+---
+
+## Start here
+
+New to Crust? Read the [public notebook](notebook.md) for a guided tour of the
+language, the proof workflow, and the matched Crust vs. Pinocchio benchmark.
+
+- **Try the payment-policy fixture.** The [quickstart](#quickstart) uses synthetic
+  evidence. No wallet, real payment, or network transaction is required.
+- **Check the evidence.** The [Solana model walkthrough](notebook.md#2-take-a-claim-to-the-checker)
+  replays five Lean goals; the [benchmark](https://github.com/Solizardking/Crust/pull/47)
+  compares one token-transfer workload, not entire frameworks.
+
+The source is proprietary. Read the [license](LICENSE) before running or
+contributing code. Public visibility is not a grant of rights.
+
+## The Crust manifesto
+
+The future of financial software should be inspectable, not a leap of faith.
+Crust brings the clarity of a strongly typed, Rust-inspired language together
+with formal specifications, explicit trust boundaries, and a Solana-first
+execution model.
+
+- **Express the intent.** Write policy and financial logic in native Crust.
+- **Make the boundaries explicit.** Distinguish chain identity, units, finality,
+  post-quantum authorization, and encryption. Unsupported protections reject;
+  they never silently fall back.
+- **Check the result.** Produce deterministic artifacts and replayable fixture
+  receipts. Generate proof obligations for an independent Lean checker.
+- **Keep control local.** The preview requires no wallet, custody, or live
+  transaction submission.
+
+Crust is its own language, compiler, and standard library. Lean checks formal
+properties; Rattle is a research reference, not the runtime or implementation.
+
+## Quickstart
+
+With authorization under the [repository terms](LICENSE), use Python 3.10+
+from the repository root:
+
+```bash
+python3 -m compiler check unlock.crust
+python3 -m compiler compile unlock.crust --target ir-json --out unlock.ir.json
+python3 core.py unlock.crust
+python3 -m studio
+```
+
+The sample executes against synthetic Solana EdgeNet evidence, accepts an exact
+payment, then refuses a replay of that receipt. The Studio prints its local
+address, `http://127.0.0.1:8040`.
+
+### A first Crust policy
+
+```text
 policy unlock {
   chain solana.edgenet;
   asset sol;
@@ -22,41 +83,151 @@ policy unlock {
 }
 ```
 
-This [example](unlock.crust) requires exactly 1,000,000 lamports (0.001 SOL) for the recipient in the quote, finalized evidence, and a matching request. It runs against synthetic EdgeNet evidence. The protection fields are explicit: this example does not require a PQ signature or encryption.
+This is native Crust syntax. The policy is a synthetic fixture, not an on-chain program.
+Crust also has typed function declarations, checked `u64` arithmetic,
+conditionals, matches, and a language-authored standard library. See the
+[language guide](docs/language.md).
 
-## Quickstart
+## One language. Distinct chains.
 
-From the checkout, with Python 3.10+ and authorization to run the preview:
+| Target | Available today | Not implemented |
+|---|---|---|
+| Solana EdgeNet | Offline execution, receipt reconstruction, replay refusal, read-only genesis probe | sBPF deployment, TxV2 verification, live settlement |
+| Bitcoin | UTXO-oriented synthetic interface and depth fixture | Header/UTXO validation and settlement |
+| Ethereum | Synthetic finalized-evidence interface | EVM execution and receipt proof verification |
+| Zcash | Transparent depth fixture | Sapling viewing keys, shielded notes and proof verification |
 
-```sh
-python3 -m compiler check unlock.crust
-python3 core.py unlock.crust
-python3 -m studio
+These are separate evidence and runtime profiles, not a bridge or a claim
+that the four chains share a consensus mechanism.
+
+## The Crust stack
+
+```text
+Crust source (.crust)
+   |
+   +--> Lexer / parser / type checker --> Typed IR --> Python backend
+   |
+   +--> Fixture runtime --> Deterministic receipt --> Offline reconstruction
+   |
+   +--> Generated Lean obligations --> Independent kernel replay (separate)
+
+Crust Shield: detached PQ lab + opt-in, read-only EdgeNet identity probe
 ```
 
-The fixture run accepts the matching receipt and rejects a replay. Open the loopback URL printed by **Crust Studio** to edit the policy, inspect typed IR, and download an unsigned fixture result. Studio can generate a Lean artifact, but it does not run the kernel. See the [pinned Lean replay instructions](P0.md).
+| Component | What it does |
+|---|---|
+| [Crust Compiler](compiler/) | Parses and type-checks original source; emits IR or Python. |
+| [Crust Standard Library](stdlib/) | Typed amount, protection, chain-profile and receipt helpers. |
+| [Crust Studio](studio/) | Local editor, four target profiles, trace, IR, receipt and obligation downloads. |
+| [Crust Prover](P0.md) | Small abstract Lean receipt/protection models; generated declarations require kernel replay. |
+| [Crust Conformance](docs/receipt-conformance.md) | Reconstructs complete fixture receipts and separates proof requests, checker evidence, and anchors. |
+| [Crust Shield](DEVELOPER-PREVIEW.md#shield-ml-dsa-44-and-edgenet) | Experimental library-backed ML-DSA-44 detached demo and separate EdgeNet genesis check. |
+
+### Crust Studio
+
+Learn by doing: edit the starter policy, type-check it, switch target profiles,
+and compare a correct payment with wrong-amount, wrong-recipient,
+wrong-finality, and replay fixtures. Download the resulting fixture record
+or generated Lean declarations to inspect them independently.
+
+The Studio is an authorized loopback preview, not a public hosting server.
+Its prover console generates obligations; it does not run Lean or label
+generated output as a kernel proof.
+
+- [Studio quickstart](docs/PUBLIC-QUICKSTART.md)
+- [Developer preview setup](DEVELOPER-PREVIEW.md)
+
+### Crust Shield and EdgeNet
+
+Install the pinned optional dependency in a virtual environment, then run:
+
+```bash
+python3 -m pip install -r requirements-pq.txt
+python3 shield_edgenet.py demo
+python3 shield_edgenet.py probe
+```
+
+The demo creates a disposable key and checks a detached synthetic ML-DSA-44
+signature. The explicit probe asks the fixed EdgeNet endpoint for its genesis
+hash. A matching response is a read-only identity check, not a consensus,
+feature-activation, or payment proof. Neither command submits a transaction.
+Encrypted payloads and PQ enforcement in live payment policies remain future work.
+
+**PQ Crust:** [offline publisher attestations](docs/pq-artifact.md) and
+[detached role-scoped ML-DSA-44 / hybrid signature verification](docs/pq-crust.md).
+These are separate from chain-native authorization, encryption, and finality.
+
+**Crust Core / Crust Token:** [compact token balance-cell preview](docs/crust-token.md)
+with typed checked transfer arithmetic, explicit classical/hybrid detached
+fixture authorization, and a Pinocchio performance roadmap. The [native transfer benchmark](https://github.com/Solizardking/Crust/pull/47)
+is local and classical-only. It does not establish live fees, settlement or SPL compatibility.
+
+## Verify the preview
+
+```bash
+python3 -m unittest -v
+python3 -m unittest discover -s conformance/tests -p 'check_*.py' -v
+```
+
+The [Preview checks workflow](.github/workflows/preview-check.yml) runs the
+offline suite on Python 3.10 and 3.12, target smokes, and the detached Shield
+demo. [P0](P0.md) and [P1](P1.md) document separate Lean replay steps. Passing
+tests establish their stated fixture and conformance checks, not compiler
+correctness, deployed-bytecode equivalence, or production security.
 
 [Run the compiler, prover, and client workflow](docs/verification-workflow.md).
 
-## What ships today
+## Crustaceans everywhere
 
-| Target | In this preview |
-| :--- | :--- |
-| **Solana EdgeNet** | Executable offline policy fixtures and an opt-in, read-only RPC genesis check |
-| **Bitcoin** | Synthetic BTC confirmation-depth profile |
-| **Ethereum** | Synthetic ETH finalized-evidence profile |
-| **Zcash** | Synthetic transparent ZEC confirmation-depth profile; no shielded verification |
+**The shell is stronger together. 🦞** Builders, researchers, designers,
+educators and developers across Solana, Bitcoin, Ethereum and Zcash are
+welcome to take part in the community.
 
-[Crust Shield](DEVELOPER-PREVIEW.md#shield-ml-dsa-44-and-edgenet) is a separate ML-DSA-44 signature lab for throwaway keys and synthetic requests. It does not verify Solana TxV2 transactions or authorize payments. No live adapter signs, broadcasts, settles, or moves funds. A fixture result is not a chain receipt, and a Lean theorem about the model is not a proof about deployed bytecode.
+- [Open an issue](https://github.com/Solizardking/Crust/issues/new/choose) for
+  feedback, feature ideas, documentation improvements, non-sensitive bugs,
+  or a proposed synthetic test.
+- Read the [language guide](docs/language.md) and
+  [contribution guide](CONTRIBUTING.md) to find a place to help.
+- Request authorization before submitting source changes. Authorized code
+  contributors should use focused PRs with tests and a clear statement of what
+  was verified and what was not.
+- Report sensitive concerns through [the private reporting process](SECURITY.md),
+  not a public issue.
 
-## Crustaceans wanted
+We especially welcome proposals for stronger diagnostics, documentation and
+accessibility, deterministic fixtures, standard library semantics, chain
+evidence profiles, and reviewed proof obligations.
 
-You don't need to know Lean to help. [Open a public issue](https://github.com/Solizardking/Crust/issues/new/choose) with a confusing diagnostic, an accessibility snag, a docs fix, or a synthetic fixture idea. If you want to send a code or documentation patch, ask a maintainer first so they can confirm the contribution terms.
+Follow the [community conduct guide](CODE_OF_CONDUCT.md). No production keys,
+private witnesses, sensitive evidence, or real transactions belong in examples.
 
-Read the [contribution guide](CONTRIBUTING.md) and [community conduct guide](CODE_OF_CONDUCT.md). Report sensitive findings through [the security process](SECURITY.md), not a public issue. Never include keys, private witnesses, or real payment data in an example.
+## Name and compatibility
 
-## Compatibility and license
+Crust is the language formerly called Dionysus. This preview uses `.crust` source files, the `crust.py` policy compiler, the
+`Crust` Lean namespace, and the `crust/*/v1` artifact identifiers. The detached
+demo uses a Crust-specific signature domain.
 
-Crust was previously called Dionysus. The `.crust` extension and `crust/ir/v1` tag are part of the rename; don't assume older `.dio` examples or `dionysus/*` artifacts are interchangeable with this preview.
+This is an intentional compatibility break from the historical `.dio` and
+`dionysus/*` formats. Retain the original revision and checker for historical
+records; do not relabel a previous receipt, proof, digest, or signature.
+A migration of old artifacts is not implemented.
 
-This repository is publicly viewable, not open source. The [proprietary license](LICENSE) is unchanged. Public feedback does not grant rights to run, modify, or redistribute the software.
+## License and release status
+
+Copyright © 2026 Solana Clawd. All rights reserved.
+
+This public repository is proprietary, not open source. Public visibility is
+not a license grant. Public ideas and feedback are welcome; source use,
+modification, distribution, and code contributions remain subject to the
+[license](LICENSE) and separate written authorization where required.
+
+The [release checklist](RELEASE-CHECKLIST.md) separates public onboarding from
+approved distribution, verified artifacts, and hosted execution. No live
+adapters, transaction signing, settlement, custody, or on-chain deployment
+are provided by this preview.
+
+<div align="center">
+
+**CRUST 🦞 — Write the logic. Check the evidence.**
+
+</div>

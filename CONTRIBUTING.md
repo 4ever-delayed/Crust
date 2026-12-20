@@ -1,19 +1,25 @@
 # Contributing to Crust
 
-Crustaceans everywhere are welcome to give feedback. You don't need to write
-Lean or run the software to spot unclear docs, suggest a synthetic example,
-or tell us what would make Studio easier to use.
+**Welcome, Crustaceans. 🦞** Crust is an independent, Solana-first
+programming language. Proposals and public feedback are welcome from builders
+everywhere, regardless of their preferred chain or experience level.
 
-## For everyone
+## Everyone can participate
 
-- Use the [public issue templates](https://github.com/Solizardking/Crust/issues/new/choose)
-  for general bugs, docs feedback, and language or fixture proposals.
-- Include the affected page or revision, what you expected, and a small
-  synthetic example if helpful. Report security concerns privately per
-  [SECURITY.md](SECURITY.md).
-- If you'd like to submit a patch, ask a maintainer to confirm permission
-  and contribution terms before starting. Public visibility is not an
-  open-source license. The [proprietary license](LICENSE) remains in effect.
+- Use [public issues](https://github.com/Solizardking/Crust/issues/new/choose)
+  to share ideas, non-sensitive bug reports, documentation suggestions, or
+  proposed synthetic fixtures.
+- Describe the expected behavior and why it matters. Small, actionable ideas
+  help maintainers review changes.
+- Do not include credentials, real payment intents, private source, or
+  sensitive vulnerability details in a public issue. Use SECURITY.md for
+  private reporting.
+
+The repository is publicly viewable and proprietary. This community invitation
+does not grant rights to copy, modify, redistribute, or submit source code.
+For code contributions, request the owner's separate written authorization and
+agree on the applicable contribution terms before preparing or submitting a patch.
+The existing LICENSE remains unchanged.
 
 Follow the [community conduct guide](CODE_OF_CONDUCT.md).
 
@@ -52,5 +58,4 @@ Keep external network actions opt-in. A successful fixture, hash, RPC identity
 response, or generated Lean artifact is not a deployed-code correctness claim.
 
 Security-sensitive findings should follow [SECURITY.md](SECURITY.md), not an
-ordinary issue. Review the [release gates](RELEASE-CHECKLIST.md) before exposing
-any source or preview to a public audience.
+ordinary issue. Review the [release gates](RELEASE-CHECKLIST.md) before publishing additional source, downloads, or a hosted preview.

@@ -2,10 +2,11 @@
 
 ## Proposed release model
 
-Keep the compiler, proofs, and proprietary repository access restricted. Prepare
-an independently reviewed public Studio/onboarding surface and a separate public
-contribution channel for approved documentation, feedback, examples, or other
-expressly licensed files. The owner must approve the exact distribution grant,
+The repository is publicly viewable under its existing proprietary terms.
+Public visibility does not grant redistribution or contribution rights. Prepare
+an independently reviewed public Studio/onboarding surface. Public issues may
+collect ideas and non-sensitive feedback; code contributions and distribution of
+approved documentation, examples, or other software require owner-approved terms. The owner must approve the exact distribution grant,
 contribution terms (including contributor rights and IP handling), audience, and
 artifact manifest before any public source/download or repository visibility
 change. This checklist is not a grant of rights or a legal agreement.
@@ -40,5 +41,5 @@ action. Do not expose the local server directly to the internet.
 No sBPF/EVM execution, Bitcoin UTXO/header validation, Sapling shielded
 verification, transaction signing or submission, encryption, custody, chain
 settlement, or compiler correctness proof is available. A detached demo signature
-is not PQ transaction authorization. Public source access does not follow from
-passing these gates: it needs separate approval.
+is not PQ transaction authorization. Additional distribution rights and hosted access do not follow from passing these
+gates; they need separate approval.

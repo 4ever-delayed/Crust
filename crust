@@ -1,0 +1,20 @@
+#!/usr/bin/env python3
+"""The `crust` command: the Crust toolchain client.
+
+Runs the crustcli package from this repository checkout:
+
+    ./crust check   <file.crust>
+    ./crust compile <spec.crust> --chain solana --out-dir <dir>
+    ./crust prove   <spec.crust> [--out <receipt.json>]
+    ./crust verify  <receipt.json>
+    ./crust gate
+"""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from crustcli.main import main
+
+if __name__ == "__main__":
+    raise SystemExit(main())
