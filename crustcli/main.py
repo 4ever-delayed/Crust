@@ -121,22 +121,44 @@ def _cmd_compact(args) -> int:
 
 
 def _cmd_compile(args) -> int:
-    if args.target in ("sbpf-canary", "sbpf-hello", "sbpf-counter", "sbpf-anton", "sbpf-token", "sbpf-token-supply", "sbpf-pda-cpi", "sbpf-finance", "sbpf-finance-full", "sbpf-payment", "sbpf-ctc1-vault"):
+    sbpf_targets = (
+        "sbpf-canary", "sbpf-hello", "sbpf-counter", "sbpf-anton",
+        "sbpf-token", "sbpf-token-supply", "sbpf-lifecycle",
+        "sbpf-pda-cpi", "sbpf-finance", "sbpf-finance-full", "sbpf-payment",
+        "sbpf-ctc1-vault",
+    )
+    if args.target in sbpf_targets:
         from compiler.sbpf_canary import compile_sbpf
         from compiler.sbpf_hello import compile_hello
         from compiler.sbpf_counter import compile_counter
         from compiler.sbpf_anton import compile_anton
         from compiler.sbpf_token import compile_token
         from compiler.sbpf_supply import compile_supply
+        from compiler.sbpf_lifecycle import compile_lifecycle
         from compiler.sbpf_pda_cpi import compile_pda_cpi
         from compiler.sbpf_finance import compile_finance
         from compiler.sbpf_finance_full import compile_finance_full
         from compiler.sbpf_vault import compile_vault
         from compiler.sbpf_payment import compile_payment
-        emit = {"sbpf-canary": compile_sbpf, "sbpf-hello": compile_hello,
-                "sbpf-counter": compile_counter, "sbpf-anton": compile_anton,
-                "sbpf-token": compile_token, "sbpf-token-supply": compile_supply,
-                "sbpf-pda-cpi": compile_pda_cpi, "sbpf-finance": compile_finance, "sbpf-finance-full": compile_finance_full, "sbpf-payment": compile_payment, "sbpf-ctc1-vault": compile_vault}[args.target]
+
+        def _emit_lifecycle(src_text):
+            supply_path = Path(__file__).resolve().parent.parent / "stdlib" / "token_supply.crust"
+            return compile_lifecycle(src_text, supply_path.read_text(encoding="utf-8"))
+
+        emit = {
+            "sbpf-canary": compile_sbpf,
+            "sbpf-hello": compile_hello,
+            "sbpf-counter": compile_counter,
+            "sbpf-anton": compile_anton,
+            "sbpf-token": compile_token,
+            "sbpf-token-supply": compile_supply,
+            "sbpf-lifecycle": _emit_lifecycle,
+            "sbpf-pda-cpi": compile_pda_cpi,
+            "sbpf-finance": compile_finance,
+            "sbpf-finance-full": compile_finance_full,
+            "sbpf-payment": compile_payment,
+            "sbpf-ctc1-vault": compile_vault,
+        }[args.target]
         try:
             artifact = emit(args.source.read_text(encoding="utf-8"))
             # Exclusive creation avoids replacing input or an existing build.
@@ -248,11 +270,141 @@ def _cmd_omni(args) -> int:
     return 0
 
 
+def _cmd_templates(args) -> int:
+    from .codegen import list_templates
+    items = list_templates()
+    if args.json:
+        print(json.dumps(items, indent=2))
+    else:
+        for t in items:
+            print(f"{t['id']:18s} [{t['chain']:8s} | {t['target']:18s}] {t['title']}")
+    return 0
+
+
+def _cmd_new(args) -> int:
+    from .codegen import generate_code
+    params = {}
+    if args.greeting:
+        params["greeting"] = args.greeting
+    if args.seed:
+        params["seed"] = args.seed
+    if args.amount:
+        params["amount"] = args.amount
+    if args.name:
+        params["policy_name"] = args.name
+    try:
+        generated = generate_code(args.template, params)
+        if args.out:
+            args.out.parent.mkdir(parents=True, exist_ok=True)
+            args.out.write_text(generated["source"], encoding="utf-8")
+            print(f"generated {args.out} ({generated['target']})")
+        else:
+            sys.stdout.write(generated["source"])
+        return 0
+    except ValueError as exc:
+        print(f"crust new: {exc}", file=sys.stderr)
+        return 2
+    except OSError as exc:
+        print(f"crust new: {exc}", file=sys.stderr)
+        return 3
+
+
+def _cmd_solana(args) -> int:
+    from .solana_ops import (
+        cluster_info,
+        deploy_program,
+        generate_keypair,
+        get_balance,
+        inspect_elf,
+        request_airdrop,
+    )
+    try:
+        if args.solana_command == "info":
+            print(json.dumps(cluster_info(args.cluster, args.rpc_url), indent=2))
+            return 0
+        if args.solana_command == "keygen":
+            kp = generate_keypair()
+            if args.out:
+                args.out.parent.mkdir(parents=True, exist_ok=True)
+                args.out.write_text(json.dumps(kp["secret_key_array"]) + "\n", encoding="utf-8")
+                try:
+                    args.out.chmod(0o600)
+                except OSError:
+                    pass
+                print(json.dumps({"pubkey": kp["pubkey"], "keypair_path": str(args.out)}, indent=2))
+            else:
+                print(json.dumps({"pubkey": kp["pubkey"], "secret_key_array": kp["secret_key_array"]}, indent=2))
+            return 0
+        if args.solana_command == "balance":
+            print(json.dumps(get_balance(args.cluster, args.pubkey, args.rpc_url), indent=2))
+            return 0
+        if args.solana_command == "airdrop":
+            print(json.dumps(request_airdrop(args.cluster, args.pubkey, args.sol, args.rpc_url), indent=2))
+            return 0
+        if args.solana_command == "inspect":
+            print(json.dumps(inspect_elf(args.program.read_bytes()), indent=2))
+            return 0
+        if args.solana_command == "deploy":
+            kp_data = args.keypair.read_text(encoding="utf-8") if args.keypair else None
+            prog_kp = args.program_keypair.read_text(encoding="utf-8") if args.program_keypair else None
+            res = deploy_program(
+                elf_bytes=args.program.read_bytes(),
+                cluster=args.cluster,
+                keypair=kp_data,
+                program_keypair=prog_kp,
+                confirm_mainnet=args.confirm_mainnet,
+                rpc_url_override=args.rpc_url,
+            )
+            print(json.dumps(res, indent=2))
+            return 0
+    except ValueError as exc:
+        print(f"crust solana: {exc}", file=sys.stderr)
+        return 2
+    except Exception as exc:
+        print(f"crust solana: {exc}", file=sys.stderr)
+        return 3
+    return 2
+
+
+def _cmd_github(args) -> int:
+    from .github_ops import push_to_github, scaffold_repo_files, write_scaffold
+    try:
+        source = args.source.read_text(encoding="utf-8")
+        files = scaffold_repo_files(
+            name=args.name,
+            source=source,
+            target=args.target,
+            chain=args.chain,
+            cluster=args.cluster,
+        )
+        if args.github_command == "scaffold":
+            written = write_scaffold(args.out_dir, files)
+            print(json.dumps({"out_dir": str(args.out_dir), "files": written}, indent=2))
+            return 0
+        if args.github_command == "push":
+            res = push_to_github(
+                files=files,
+                repo=args.repo,
+                branch=args.branch,
+                private=args.private,
+                trigger_workflow=args.trigger_workflow,
+            )
+            print(json.dumps(res, indent=2))
+            return 0
+    except ValueError as exc:
+        print(f"crust github: {exc}", file=sys.stderr)
+        return 2
+    except Exception as exc:
+        print(f"crust github: {exc}", file=sys.stderr)
+        return 3
+    return 2
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(
         prog="crust",
-        description="Crust toolchain client: check, compile, prove "
-                    "and verify Crust chain specs (model-level).")
+        description="Crust toolchain client: generate, check, compile, prove, "
+                    "verify, run E2B sandboxes, and deploy to Solana/GitHub.")
     sub = parser.add_subparsers(dest="command", required=True)
     p = sub.add_parser("check", help="parse and type-check a .crust file")
     p.add_argument("source", type=Path)
@@ -269,7 +421,12 @@ def main(argv=None) -> int:
     p.set_defaults(func=_cmd_compact)
     p = sub.add_parser("compile", help="compile a .crust file")
     p.add_argument("source", type=Path)
-    p.add_argument("--target", choices=["python", "ir-json", "sbpf-canary", "sbpf-hello", "sbpf-counter", "sbpf-anton", "sbpf-token", "sbpf-token-supply", "sbpf-pda-cpi", "sbpf-finance", "sbpf-finance-full", "sbpf-payment", "sbpf-ctc1-vault"])
+    p.add_argument("--target", choices=[
+        "python", "ir-json", "sbpf-canary", "sbpf-hello", "sbpf-counter",
+        "sbpf-anton", "sbpf-token", "sbpf-token-supply", "sbpf-lifecycle",
+        "sbpf-pda-cpi", "sbpf-finance", "sbpf-finance-full", "sbpf-payment",
+        "sbpf-ctc1-vault",
+    ])
     p.add_argument("--out", type=Path)
     p.add_argument("--chain",
                    choices=["solana", "bitcoin", "ethereum", "zcash"])
@@ -302,6 +459,96 @@ def main(argv=None) -> int:
     p.add_argument("source", type=Path)
     p.add_argument("--out-dir", type=Path, required=True)
     p.set_defaults(func=_cmd_omni)
+
+    p = sub.add_parser("templates", help="list Crust code-generation templates across chains")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=_cmd_templates)
+
+    p = sub.add_parser("new", help="generate a .crust source file from a starter template")
+    p.add_argument("template", help="template id (run `crust templates` to list)")
+    p.add_argument("--out", type=Path, default=None)
+    p.add_argument("--greeting", default=None)
+    p.add_argument("--seed", default=None)
+    p.add_argument("--amount", default=None)
+    p.add_argument("--name", default=None)
+    p.set_defaults(func=_cmd_new)
+
+    p = sub.add_parser("solana", help="inspect and deploy native Crust sBPF programs to Solana EdgeNet/Devnet/Mainnet")
+    sol = p.add_subparsers(dest="solana_command", required=True)
+    a = sol.add_parser("info", help="fetch live cluster info and EdgeNet info.json telemetry")
+    a.add_argument("--cluster", choices=["edgenet", "devnet", "mainnet-beta"], default="edgenet")
+    a.add_argument("--rpc-url", default=None)
+    a.set_defaults(func=_cmd_solana)
+    a = sol.add_parser("keygen", help="generate a Solana Ed25519 keypair")
+    a.add_argument("--out", type=Path, default=None)
+    a.set_defaults(func=_cmd_solana)
+    a = sol.add_parser("balance", help="check account balance on a Solana cluster")
+    a.add_argument("pubkey")
+    a.add_argument("--cluster", choices=["edgenet", "devnet", "mainnet-beta"], default="edgenet")
+    a.add_argument("--rpc-url", default=None)
+    a.set_defaults(func=_cmd_solana)
+    a = sol.add_parser("airdrop", help="request faucet SOL on EdgeNet or Devnet")
+    a.add_argument("pubkey")
+    a.add_argument("--sol", type=float, default=2.0)
+    a.add_argument("--cluster", choices=["edgenet", "devnet"], default="edgenet")
+    a.add_argument("--rpc-url", default=None)
+    a.set_defaults(func=_cmd_solana)
+    a = sol.add_parser("inspect", help="inspect a compiled sBPF ELF .so binary")
+    a.add_argument("program", type=Path)
+    a.set_defaults(func=_cmd_solana)
+    a = sol.add_parser("deploy", help="deploy a compiled sBPF .so binary to Solana")
+    a.add_argument("program", type=Path)
+    a.add_argument("--cluster", choices=["edgenet", "devnet", "mainnet-beta"], default="edgenet")
+    a.add_argument("--keypair", type=Path, default=None)
+    a.add_argument("--program-keypair", type=Path, default=None)
+    a.add_argument("--rpc-url", default=None)
+    a.add_argument("--confirm-mainnet", action="store_true")
+    a.set_defaults(func=_cmd_solana)
+
+    from .e2b_ops import cmd_e2b
+    from e2b_runtime.runtime import OPS as E2B_OPS, REV as E2B_REV
+    p = sub.add_parser("e2b", help="build and run isolated E2B Crust sandboxes and Crust Computer desktops")
+    e2b_sub = p.add_subparsers(dest="e2b_command", required=True)
+    a = e2b_sub.add_parser("status", help="check E2B runtime configuration")
+    a.set_defaults(func=cmd_e2b)
+    a = e2b_sub.add_parser("build-template", help="build a private E2B Crust template")
+    a.add_argument("--alias", required=True)
+    a.add_argument("--rev", default=E2B_REV)
+    a.add_argument("--with-solana-cli", action="store_true")
+    a.add_argument("--confirm-build", action="store_true")
+    a.set_defaults(func=cmd_e2b)
+    a = e2b_sub.add_parser("run", help="run an isolated Crust job in an E2B sandbox")
+    a.add_argument("operation", choices=E2B_OPS)
+    a.add_argument("--template", required=True)
+    a.add_argument("--out", type=Path, required=True)
+    a.add_argument("--source", type=Path, default=None)
+    a.add_argument("--target", default=None)
+    a.add_argument("--confirm-run", action="store_true")
+    a.set_defaults(func=cmd_e2b)
+    a = e2b_sub.add_parser("computer", help="launch a live E2B Crust Computer desktop with VNC browser stream")
+    a.add_argument("--resolution", default="1280x720")
+    a.add_argument("--timeout", type=int, default=600)
+    a.add_argument("--url", default=None)
+    a.set_defaults(func=cmd_e2b)
+
+    p = sub.add_parser("github", help="scaffold and push Crust repos with E2B + Solana GitHub Actions workflows")
+    gh_sub = p.add_subparsers(dest="github_command", required=True)
+    for subname in ("scaffold", "push"):
+        a = gh_sub.add_parser(subname)
+        a.add_argument("source", type=Path)
+        a.add_argument("--name", required=True)
+        a.add_argument("--target", default="sbpf-token")
+        a.add_argument("--chain", default="solana")
+        a.add_argument("--cluster", choices=["edgenet", "devnet", "mainnet-beta"], default="edgenet")
+        if subname == "scaffold":
+            a.add_argument("--out-dir", type=Path, required=True)
+        else:
+            a.add_argument("--repo", required=True, help="owner/repo")
+            a.add_argument("--branch", default="main")
+            a.add_argument("--private", action="store_true")
+            a.add_argument("--trigger-workflow", default=None)
+        a.set_defaults(func=_cmd_github)
+
     args = parser.parse_args(argv)
     if args.command == "compile" and not args.chain and not args.target:
         parser.error("compile requires --target or --chain")
@@ -318,4 +565,5 @@ def main(argv=None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
 

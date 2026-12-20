@@ -144,7 +144,7 @@ footer a{color:var(--muted)}
 .path li{background:var(--raised);border:1px solid var(--soft);border-radius:10px;padding:12px;font-size:14px}
 .path li b{display:block;font:700 13px var(--mono)}
 .path li span{display:block;color:var(--muted);font-size:13px;margin-top:2px}
-.path li.skip{border-style:dashed;opacity:.75}
+.path li.notreached{border-style:dashed;opacity:.75}
 .path li.fail{border-color:var(--coral)}.path li.fail b{color:var(--coral)}
 .path li.good b{color:var(--green)}
 .banner{border-radius:10px;padding:12px 14px;font-weight:600;border:1px solid var(--line);border-left-width:4px}
@@ -176,6 +176,8 @@ footer a{color:var(--muted)}
     <a class="opt" href="#studio">Studio</a>
     <a class="opt" href="https://github.com/Solizardking/Crust/blob/main/docs/language.md">Language</a>
     <a class="opt" href="#native">Native</a>
+    <a class="opt" href="#finance">Finance</a>
+    <a href="compiler.html">Playground</a>
     <a href="#vault">Vault</a>
     <a class="opt" href="#research">Research</a>
     <a href="https://github.com/Solizardking/Crust">GitHub</a>
@@ -271,6 +273,132 @@ footer a{color:var(--muted)}
   </div>
 </div></section>
 
+<section id="finance"><div class="wrap">
+  <p class="eyebrow">Institutional finance</p>
+  <h2>Verifiable by <span>design.</span></h2>
+  <p class="sub">Design financial applications for Solana, Ethereum, Bitcoin and Zcash while retaining control over privacy, execution, and infrastructure. Keep your own ledger, custody, and settlement policies. Use Crust to express and verify specific rules rather than replacing the networks you rely on.</p>
+  <div class="next" role="note"><b>RELEASE SCOPE</b><p>The examples run locally or describe models. The institutional workflows are proposed designs. Each network retains its own consensus and settlement rules.</p></div>
+  <div class="grid2" style="grid-template-columns:repeat(3,1fr)" id="fxcards"><article class="card"><span class="chip "><span class="dot" aria-hidden="true"></span>Proposed workflow</span><h3>Tokenized real-world assets and stablecoins</h3><p>Model issuance, eligibility, transfer restrictions, redemption, and supply reconciliation.</p></article><article class="card"><span class="chip "><span class="dot" aria-hidden="true"></span>Proposed workflow</span><h3>Institutional payment networks</h3><p>Specify approvals, limits, fee allocation, and safe retries.</p></article><article class="card"><span class="chip "><span class="dot" aria-hidden="true"></span>Proposed · not a live bridge</span><h3>Cross-chain treasury settlement</h3><p>Reconcile legs across networks while respecting each chain's separate finality rules. This is a proposed workflow, not a live bridge or atomic settlement service.</p></article><article class="card"><span class="chip "><span class="dot" aria-hidden="true"></span>Design guidance</span><h3>Privacy and selective disclosure</h3><p>Define what each reviewer can see, and keep sensitive source records off public chains.</p></article><article class="card"><span class="chip ok"><span class="dot" aria-hidden="true"></span>Lean available · ZK proposed</span><h3>Lean verification and zero-knowledge architecture</h3><p>Check stated invariants with Lean. The proposed ZK layer would provide selective evidence; it is separate from Lean and is not shipped as a production prover.</p></article><article class="card"><span class="chip "><span class="dot" aria-hidden="true"></span>Application policies</span><h3>Configurable compliance and execution policies</h3><p>Version controls for authorization, permitted assets and limits. These are application policies, not a compliance certification.</p></article></div>
+  <p style="margin:20px 0 0"><a class="btn" href="institutional.html">Read the institutional finance brief →</a></p>
+  <h3 id="four-network-examples" style="margin:40px 0 8px;font-size:22px;letter-spacing:-.02em">Four network-specific Crust examples</h3>
+  <p class="sub" style="margin-bottom:16px">Starter files you can check locally. Lean re-verified every receipt: 5, 3, 3 and 4 obligations proved. See <a href="https://github.com/Solizardking/Crust/blob/main/docs/COMING-FROM.md">the starter guide</a>.</p>
+  <div class="vw" id="fx">
+    <div class="tabs" id="fxtabs" role="tablist" aria-label="Network examples" style="margin:0"><button type="button" role="tab" id="fxt-solana" aria-controls="fxp-solana">Solana transfer</button><button type="button" role="tab" id="fxt-ethereum" aria-controls="fxp-ethereum">Ethereum authorization</button><button type="button" role="tab" id="fxt-bitcoin" aria-controls="fxp-bitcoin">Bitcoin payment</button><button type="button" role="tab" id="fxt-zcash" aria-controls="fxp-zcash">Zcash spend policy</button></div>
+    <div id="fxpanels"><div class="tabpanel" role="tabpanel" id="fxp-solana" aria-labelledby="fxt-solana" hidden>
+        <div class="digest"><span class="chip ok"><span class="dot" aria-hidden="true"></span>5/5 obligations proved · model-level</span><span class="chip"><span class="dot" aria-hidden="true"></span>Not a deployed contract</span></div>
+        <p><b>Accepted</b>A signed transfer of 30 between matching mints with balances 100 and 50.</p><p><b>Rejected</b>Wrong mint, missing signature flag or recipient overflow.</p><p><b>Scope</b>SPL-style policy model, not the SPL Token program.</p>
+        <figure class="code" style="margin:0"><div class="top"><span>chains/starter/spl_transfer.crust</span><span>full file</span></div><pre>// SPL-style transfer policy, not the SPL Token program or its ABI.
+spec spl_transfer {
+  chain solana;
+  fn permitted(signed: bool, sameMint: bool, debit: u64, credit: u64, amount: u64) -&gt; bool {
+    signed &amp;&amp; sameMint &amp;&amp; amount &lt;= debit &amp;&amp; amount &lt;= U64_MAX - credit
+  }
+  obligation accepts_authorized_transfer {
+    statement: &quot;permitted true true 100 50 30 = true&quot;;
+    proof: &quot;by decide&quot;;
+  }
+  obligation rejects_wrong_mint {
+    statement: &quot;permitted true false 100 50 30 = false&quot;;
+    proof: &quot;by decide&quot;;
+  }
+  obligation rejects_unsigned {
+    statement: &quot;permitted false true 100 50 30 = false&quot;;
+    proof: &quot;by decide&quot;;
+  }
+  obligation rejects_credit_overflow {
+    statement: &quot;permitted true true 100 18446744073709551615 1 = false&quot;;
+    proof: &quot;by decide&quot;;
+  }
+  obligation accepted_amount_conserves {
+    statement: &quot;∀ (b c a : Nat), a ≤ b → (b - a) + (c + a) = b + c&quot;;
+    proof: &quot;by intro b c a h; omega&quot;;
+  }
+}</pre></figure>
+        <a class="more" style="color:var(--green);font:600 13px var(--mono)" href="https://github.com/Solizardking/Crust/blob/main/chains/starter/spl_transfer.crust">View on GitHub →</a>
+      </div><div class="tabpanel" role="tabpanel" id="fxp-ethereum" aria-labelledby="fxt-ethereum" hidden>
+        <div class="digest"><span class="chip ok"><span class="dot" aria-hidden="true"></span>3/3 obligations proved · model-level</span><span class="chip"><span class="dot" aria-hidden="true"></span>Not a deployed contract</span></div>
+        <p><b>Accepted</b>Owner 7 advances a counter from 41 to 42.</p><p><b>Rejected</b>Caller 8 cannot change it. The maximum value cannot increment.</p><p><b>Scope</b>Owner-gated state model. An EVM contract would need separate testing.</p>
+        <figure class="code" style="margin:0"><div class="top"><span>chains/starter/eth_owned_counter.crust</span><span>full file</span></div><pre>// Owner-gated storage update, expressed as a model, not EVM bytecode.
+spec eth_owned_counter {
+  chain ethereum;
+  fn permitted(caller: u64, owner: u64, current: u64) -&gt; bool {
+    caller == owner &amp;&amp; current &lt; U64_MAX
+  }
+  fn nextCounter(caller: u64, owner: u64, current: u64) -&gt; u64 {
+    if permitted(caller, owner, current) { current + 1 } else { current }
+  }
+  obligation owner_increments {
+    statement: &quot;nextCounter 7 7 41 = 42&quot;;
+    proof: &quot;by decide&quot;;
+  }
+  obligation strangers_cannot_change_state {
+    statement: &quot;∀ (caller owner current : Nat), caller ≠ owner → nextCounter caller owner current = current&quot;;
+    proof: &quot;by intro caller owner current h; simp [nextCounter, permitted, h]&quot;;
+  }
+  obligation overflow_rejected {
+    statement: &quot;nextCounter 7 7 18446744073709551615 = 18446744073709551615&quot;;
+    proof: &quot;by decide&quot;;
+  }
+}</pre></figure>
+        <a class="more" style="color:var(--green);font:600 13px var(--mono)" href="https://github.com/Solizardking/Crust/blob/main/chains/starter/eth_owned_counter.crust">View on GitHub →</a>
+      </div><div class="tabpanel" role="tabpanel" id="fxp-bitcoin" aria-labelledby="fxt-bitcoin" hidden>
+        <div class="digest"><span class="chip ok"><span class="dot" aria-hidden="true"></span>3/3 obligations proved · model-level</span><span class="chip"><span class="dot" aria-hidden="true"></span>Not a deployed contract</span></div>
+        <p><b>Accepted</b>70,000 sats in, 50,000 paid, 19,000 returned and 1,000 in fees.</p><p><b>Rejected</b>One extra satoshi in change or a failed script verdict.</p><p><b>Scope</b>Offline value accounting with a supplied script verdict.</p>
+        <figure class="code" style="margin:0"><div class="top"><span>chains/starter/bitcoin_payment.crust</span><span>full file</span></div><pre>// Offline transaction template with one spent UTXO, payment and change.
+spec bitcoin_payment {
+  chain bitcoin;
+  obligation pay_and_return_change {
+    statement: &quot;spend [⟨1, 70000⟩] [1] [⟨2, 50000⟩, ⟨3, 19000⟩] 1000 true = some [⟨2, 50000⟩, ⟨3, 19000⟩]&quot;;
+    proof: &quot;by decide&quot;;
+  }
+  obligation rejects_fee_mismatch {
+    statement: &quot;spend [⟨1, 70000⟩] [1] [⟨2, 50000⟩, ⟨3, 19001⟩] 1000 true = none&quot;;
+    proof: &quot;by decide&quot;;
+  }
+  obligation rejects_bad_script_verdict {
+    statement: &quot;spend [⟨1, 70000⟩] [1] [⟨2, 50000⟩, ⟨3, 19000⟩] 1000 false = none&quot;;
+    proof: &quot;by decide&quot;;
+  }
+}</pre></figure>
+        <a class="more" style="color:var(--green);font:600 13px var(--mono)" href="https://github.com/Solizardking/Crust/blob/main/chains/starter/bitcoin_payment.crust">View on GitHub →</a>
+      </div><div class="tabpanel" role="tabpanel" id="fxp-zcash" aria-labelledby="fxt-zcash" hidden>
+        <div class="digest"><span class="chip ok"><span class="dot" aria-hidden="true"></span>4/4 obligations proved · model-level</span><span class="chip"><span class="dot" aria-hidden="true"></span>Not a deployed contract</span></div>
+        <p><b>Accepted</b>An unspent note worth 100 covers 60 paid, 39 returned and 1 in fees with a positive proof verdict.</p><p><b>Rejected</b>Failed proof verdict, previously spent note or incorrect fee.</p><p><b>Scope</b>Sapling-inspired arithmetic. The caller supplies proof and spent status; proof verification is not implemented.</p>
+        <figure class="code" style="margin:0"><div class="top"><span>chains/starter/sapling_policy.crust</span><span>full file</span></div><pre>// Sapling-inspired spend policy only; proof verification is not implemented.
+spec sapling_policy {
+  chain zcash;
+  fn permitted(proofOk: bool, alreadySpent: bool, noteValue: u64, payment: u64, change: u64, fee: u64) -&gt; bool {
+    proofOk &amp;&amp; !alreadySpent &amp;&amp; payment &lt;= noteValue &amp;&amp; change &lt;= noteValue - payment &amp;&amp; fee == noteValue - payment - change
+  }
+  obligation accepts_balanced_spend {
+    statement: &quot;permitted true false 100 60 39 1 = true&quot;;
+    proof: &quot;by decide&quot;;
+  }
+  obligation rejects_unverified_proof {
+    statement: &quot;permitted false false 100 60 39 1 = false&quot;;
+    proof: &quot;by decide&quot;;
+  }
+  obligation rejects_existing_nullifier {
+    statement: &quot;permitted true true 100 60 39 1 = false&quot;;
+    proof: &quot;by decide&quot;;
+  }
+  obligation rejects_fee_mismatch {
+    statement: &quot;permitted true false 100 60 40 1 = false&quot;;
+    proof: &quot;by decide&quot;;
+  }
+}</pre></figure>
+        <a class="more" style="color:var(--green);font:600 13px var(--mono)" href="https://github.com/Solizardking/Crust/blob/main/chains/starter/sapling_policy.crust">View on GitHub →</a>
+      </div></div>
+  </div>
+</div></section>
+<style>@media(max-width:960px){#fxcards{grid-template-columns:1fr!important}}#fxpanels pre{font-size:12.5px;white-space:pre}#fxpanels p b{display:inline;margin-right:8px;font:700 12px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--text)}</style>
+<script>
+(function(){var tabs=document.getElementById("fxtabs"),ks=["solana","ethereum","bitcoin","zcash"];
+function pick(k,f){Array.prototype.forEach.call(tabs.children,function(b){var on=b.id==="fxt-"+k;b.setAttribute("aria-selected",String(on));b.tabIndex=on?0:-1;if(on&&f)b.focus()});ks.forEach(function(x){document.getElementById("fxp-"+x).hidden=x!==k})}
+tabs.addEventListener("click",function(e){var b=e.target.closest("button");if(b)pick(b.id.slice(4))});
+tabs.addEventListener("keydown",function(e){var i=ks.indexOf(document.activeElement.id.slice(4));if(i<0)return;var n=e.key==="ArrowRight"?(i+1)%4:e.key==="ArrowLeft"?(i+3)%4:e.key==="Home"?0:e.key==="End"?3:-1;if(n>=0){e.preventDefault();pick(ks[n],true)}});
+pick("solana")})();
+</script>
 <section id="native"><div class="wrap">
   <p class="eyebrow">Native Solana</p>
   <h2>From Crust source to <span>sBPF.</span></h2>
@@ -386,7 +514,7 @@ function render(){
     step("2 Crust vault","Checks passed","good");step("3 Token CPI","Invoked, then rejected","fail");
     banner.className="banner cpi";banner.textContent=unchanged?"✕ Token CPI rejected. No vault or token state was committed.":"✕ Rejected after the token CPI. Compare the state values above."
   }else{
-    step("2 Crust vault","Rejected here","fail");step("3 Token CPI","Not reached","skip");
+    step("2 Crust vault","Rejected here","fail");step("3 Token CPI","Not reached","notreached");
     banner.className="banner pre";banner.textContent=unchanged?"⊘ Rejected before CPI. No state changed.":"⊘ Rejected before CPI."
   }
   var r=$("rcpt");r.textContent="";
