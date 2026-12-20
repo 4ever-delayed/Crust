@@ -50,3 +50,45 @@ views and an explicit CPI interface, and executable refinement for the fixed
 layout. Keep native PQ off until there is a reviewed chain-native verifier and
 binding benchmark; #40's detached integration is not a substitute. Include
 registry bytes, signatures, CU and any extra account funding in hybrid results.
+
+## Native mint and burn preview (`sbpf-token-supply`)
+
+A separate 1,064-byte sBPF v3 ELF compiled from `stdlib/token_supply.crust`.
+The 880-byte transfer image above is unchanged, so its 95 CU baseline stands.
+
+A 96-byte `CTM1` mint cell uses the CTC1 offsets: mint id @8, authority @40,
+supply @72, nonce @80, cap @88. The 24-byte instruction is amount, expected
+nonce, op (1 = mint, 2 = burn), each little-endian u64.
+
+- **mint**: accounts `[mint cell, destination CTC1 cell]`. The mint cell signs
+  with its own address, which must equal its stored authority. Requires
+  `supply <= cap`, `amount <= cap - supply` and `amount <= cap - balance`.
+  Supply and balance rise by `amount`; the mint nonce advances.
+- **burn**: accounts `[source CTC1 cell, mint cell]`. The source holder signs.
+  Requires `amount <= balance` and `amount <= supply`, with a nonzero epoch.
+  Both fall by `amount`; the source nonce advances.
+
+Both paths require exactly two distinct, writable, non-executable,
+program-owned 96-byte accounts with the same mint id, and return `Custom(1)`
+on any rejection.
+
+```sh
+OUT=$(mktemp -d)
+python3 -m crustcli compile stdlib/token_supply.crust --target sbpf-token-supply --out "$OUT/supply.so"
+python3 -m unittest test_native_supply -v
+python3 -m native.supply_replay "$OUT/supply.so"
+lean native/TokenSupply.lean
+lean native/SupplyGuards.lean
+```
+
+On the local Solders 0.29.0 baseline: 151 fixtures (23 fixed and 128 seeded
+random cases checked against an independent model), with 73 accepted and 78
+rejected. Every rejection leaves both accounts byte-identical. Mint costs 97 CU,
+burn 95 CU, and rejections 4–91 CU. ELF sha256
+`8e776bfc7955038e0515061fa25a92ab526112bfc3287ab6c6ceacc5cd987aa5`.
+`native/SupplyGuards.lean` proves that the native subtraction-form guards are
+equivalent to the `TokenSupply` model's preconditions and that minted values
+cannot exceed u64.
+
+Not yet covered: mint-cell initialization, authority rotation or revocation,
+SPL interop, CPI, PQ verification and executable refinement. Do not deploy.
