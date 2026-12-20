@@ -54,6 +54,7 @@ SBPF_EMITTERS = (
     "sbpf-hello",
     "sbpf-counter",
     "sbpf-finance",
+    "sbpf-finance-full",
     "sbpf-payment",
     "sbpf-ctc1-vault",
     "sbpf-pda-cpi",
@@ -103,6 +104,9 @@ def _emit_sbpf(source: str, target: str) -> bytes:
     if target == "sbpf-finance":
         from compiler.sbpf_finance import compile_finance
         return compile_finance(source)
+    if target == "sbpf-finance-full":
+        from compiler.sbpf_finance_full import compile_finance_full
+        return compile_finance_full(source)
     if target == "sbpf-payment":
         from compiler.sbpf_payment import compile_payment
         return compile_payment(source)

@@ -281,7 +281,7 @@ def handle_webhook(event: str, payload: dict, raw_body: bytes, signature: str | 
 import secrets
 from urllib.parse import urlencode
 
-DEFAULT_OAUTH_REDIRECT_URI = "https://crust.lean.trading/oauth/redirect"
+DEFAULT_OAUTH_REDIRECT_URI = "https://studio.lean.trading/oauth/redirect"
 _OAUTH_LOCK = threading.Lock()
 _OAUTH_SESSIONS: dict[str, dict] = {}
 

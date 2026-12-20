@@ -32,6 +32,7 @@
   <button id="wallet-connect-btn" class="primary wallet-btn" type="button">Connect Solana Wallet</button>
   <button id="theme-toggle" class="outline icon-btn" type="button" title="Toggle Dark/Light Theme">☀ / ☾</button>
   <nav class="links" aria-label="Project">
+    <a href="https://crust.lean.trading" target="_blank" rel="noopener noreferrer">Site</a>
     <a href="https://github.com/Solizardking/Crust" target="_blank" rel="noopener noreferrer">GitHub</a>
     <a href="https://edgenet.solana.com/info.json" target="_blank" rel="noopener noreferrer">EdgeNet</a>
   </nav>
@@ -163,7 +164,8 @@
               <option value="sbpf-lifecycle">sbpf-lifecycle (Full Token Lifecycle)</option>
               <option value="sbpf-hello">sbpf-hello (Native Hello Program)</option>
               <option value="sbpf-counter">sbpf-counter (Checked u64 Counter)</option>
-              <option value="sbpf-finance">sbpf-finance (6 Institutional Finance Ops)</option>
+              <option value="sbpf-finance-full">sbpf-finance-full (All 14 Finance Ops · 10,232 B · 157.15 mean CU)</option>
+              <option value="sbpf-finance">sbpf-finance (6 Institutional Finance Ops · 2,184 B)</option>
               <option value="sbpf-ctc1-vault">sbpf-ctc1-vault (PDA CPI Vault)</option>
               <option value="sbpf-pda-cpi">sbpf-pda-cpi (PDA + CPI Caller)</option>
               <option value="sbpf-anton">sbpf-anton (Anton AMM Trade)</option>
@@ -218,7 +220,7 @@
           <div id="view-trace" class="view" hidden><div id="trace-empty" class="empty">No receipt yet. Run a policy fixture to inspect ordered decisions and state transition.</div><div id="steps"></div></div>
           <div id="view-ir" class="view" hidden><pre id="ir-output">Type check the source to inspect generated IR.</pre><button id="download-ir" class="outline" type="button" disabled>Download .ir.json</button></div>
           <div id="view-receipt" class="view" hidden><pre id="receipt-output">No receipt yet. Run a fixture first.</pre><button id="download-receipt" class="outline" type="button" disabled>Download fixture result</button><p class="hint">Synthetic result. A reconstructed receipt is not a proof, transaction or chain anchor.</p></div>
-          <div id="view-prover" class="view" hidden><p>Generate Lean 4 obligations, draft proof candidates with <strong>CLAWD Prover</strong> (7B or 1.5B), independently check with the pinned Lean 4.36.0 kernel in E2B, and download verification receipts.</p><div class="action-row"><select id="clawd-model" aria-label="CLAWD Prover model"><option value="SolanaOS/lean-prover-7b-GGUF">SolanaOS/lean-prover-7b-GGUF (7B)</option><option value="SolanaOS/CLAWD-LeanQwen-1.5B-GGUF">SolanaOS/CLAWD-LeanQwen-1.5B-GGUF (1.5B)</option></select><button id="clawd-prove-btn" class="primary" type="button">Draft &amp; Kernel-Check</button><button id="prove" class="outline" type="button">Obligations Only</button><button id="e2b-lean-btn" class="outline" type="button">E2B Lean 4.36 Audit</button><button id="download-clawd-receipt" class="outline" type="button" disabled>Download Receipt JSON</button></div><pre id="proof-output">Kernel proof not attached.</pre><button id="download-proof" class="outline" type="button" disabled>Download Lean source</button><p id="proof-meta" class="hint"></p></div>
+          <div id="view-prover" class="view" hidden><p>Generate Lean 4 obligations (labeled <code>Generated, not checked</code> until verified), draft proof candidates with <strong>CLAWD Prover</strong> (7B or 1.5B), independently check with the pinned Lean 4.36.0 kernel in E2B, and download verification receipts.</p><div class="action-row"><select id="clawd-model" aria-label="CLAWD Prover model"><option value="SolanaOS/lean-prover-7b-GGUF">SolanaOS/lean-prover-7b-GGUF (7B)</option><option value="SolanaOS/CLAWD-LeanQwen-1.5B-GGUF">SolanaOS/CLAWD-LeanQwen-1.5B-GGUF (1.5B)</option></select><button id="clawd-prove-btn" class="primary" type="button">Draft &amp; Kernel-Check</button><button id="prove" class="outline" type="button">Generate Obligations (not checked)</button><button id="e2b-lean-btn" class="outline" type="button">E2B Lean 4.36 Audit</button><button id="download-clawd-receipt" class="outline" type="button" disabled>Download Receipt JSON</button></div><pre id="proof-output">Kernel proof not attached.</pre><button id="download-proof" class="outline" type="button" disabled>Download Lean source</button><p id="proof-meta" class="hint"></p></div>
         </div>
       </section>
     </div>
@@ -270,7 +272,7 @@
             <tr><td><strong>CTC1 transfer</strong><small>880-byte ELF</small></td><td>147/147 fixtures matched against Pinocchio 0.10.2 O3; stale nonce rejected</td><td class="num-col mono"><span class="accent-green">95 CU</span><small>vs 127</small></td></tr>
             <tr><td><strong>CTC1 mint &amp; burn</strong></td><td>151/151 fixtures matched with checked supply cap accounting</td><td class="num-col mono">97 / 95 CU</td></tr>
             <tr><td><strong>PDA-signed CPI</strong><small>1,208-byte ELF</small></td><td>Runtime PDA derivation, nested signer check, nine rejections</td><td class="num-col mono">2,588 CU</td></tr>
-            <tr><td><strong>CTC1 payout vault</strong></td><td>PDA signs a payout through unchanged CTC1; forced outer failure rolls back every write</td><td class="num-col mono">replayed</td></tr>
+            <tr><td><strong>CTC1 payout vault</strong><small>3,280-byte candidate · not deployed</small></td><td>PDA signs a payout through unchanged CTC1; 12 local LiteSVM replay cases plus 5 abstract Lean model theorems (not an ELF proof)</td><td class="num-col mono">12/12 local</td></tr>
             <tr><td><strong>TypeScript client</strong></td><td>Generated from one versioned ABI; bytes replayed against the native ELF</td><td class="num-col mono">matches</td></tr>
           </tbody>
         </table>
@@ -278,32 +280,39 @@
 
       <div class="native-split">
         <div class="panel pad-lg">
-          <span class="badge-pill green-dot">Kernel-checked · E3</span>
+          <span class="badge-pill green-dot">Kernel-checked · E3 · 880 B transfer ELF only</span>
           <h3>Exact-ELF refinement</h3>
           <div class="big-stat mono">R1–R8</div>
-          <p>Lean 4.36.0 checks properties of the exact 880-byte CTC1 image: byte identity, in-bounds access, loads before stores, and control flow. No <code>sorry</code>; only standard axioms.</p>
-          <blockquote class="scope-note">About this one artifact. It does not certify the vault or other compositions.</blockquote>
+          <p>Lean 4.36.0 checks properties of the exact 880-byte CTC1 transfer ELF (<code>3dcd429c…</code>): byte identity, in-bounds access, loads before stores, and control flow. No <code>sorry</code>; only standard axioms.</p>
+          <blockquote class="scope-note">Exact-ELF refinement R1–R8 applies to this 880-byte transfer ELF only. It does not certify the vault, finance ELFs, or other compositions.</blockquote>
           <button id="home-run-e2b-lean" class="outline" type="button">Run Lean 4.36 Audit in E2B →</button>
         </div>
 
         <div class="panel pad-lg">
-          <span class="badge-pill green-dot">Measured · 8 of 14 operations</span>
-          <h3>Finance port vs Rootbit v2.5.0</h3>
+          <span class="badge-pill green-dot">Measured · All 14 operations · 10,232 B ELF</span>
+          <h3>Native finance vs Rootbit v2.5.0</h3>
           <table class="crust-table compact-table">
-            <thead><tr><th>OPERATION</th><th class="num-col">CRUST MEAN CU</th><th class="num-col">ROOTBIT MEAN CU</th></tr></thead>
+            <thead><tr><th>OPERATION (OP)</th><th class="num-col">CRUST CU</th><th class="num-col">ROOTBIT CU</th><th class="num-col">LOWER</th></tr></thead>
             <tbody>
-              <tr><td>Wallet</td><td class="num-col mono accent-green">54.1</td><td class="num-col mono">112.3</td></tr>
-              <tr><td>Claim</td><td class="num-col mono accent-green">134.8</td><td class="num-col mono">233.6</td></tr>
-              <tr><td>Vesting</td><td class="num-col mono accent-green">47.6</td><td class="num-col mono">68.0</td></tr>
-              <tr><td>Vault Coverage</td><td class="num-col mono accent-green">50</td><td class="num-col mono">53</td></tr>
-              <tr><td>Rent Transition</td><td class="num-col mono accent-green">55.6</td><td class="num-col mono">73.7</td></tr>
-              <tr><td>Compute Budget</td><td class="num-col mono accent-green">61.4</td><td class="num-col mono">95.2</td></tr>
-              <tr><td>Priority Cost</td><td class="num-col mono accent-green">89</td><td class="num-col mono">120.5</td></tr>
-              <tr><td>Block Fit</td><td class="num-col mono accent-green">49.4</td><td class="num-col mono">71.9</td></tr>
+              <tr><td>Wallet (1)</td><td class="num-col mono accent-green">57.14</td><td class="num-col mono">112.27</td><td class="num-col mono">49%</td></tr>
+              <tr><td>Claim (2)</td><td class="num-col mono accent-green">138.32</td><td class="num-col mono">233.63</td><td class="num-col mono">41%</td></tr>
+              <tr><td>Swap, input fee (3)</td><td class="num-col mono accent-green">230.18</td><td class="num-col mono">416.42</td><td class="num-col mono">45%</td></tr>
+              <tr><td>Swap, output fee (4)</td><td class="num-col mono accent-green">226.15</td><td class="num-col mono">418.77</td><td class="num-col mono">46%</td></tr>
+              <tr><td>Add Liquidity (5)</td><td class="num-col mono accent-green">400.67</td><td class="num-col mono">471.80</td><td class="num-col mono">15%</td></tr>
+              <tr><td>Remove Liquidity (6)</td><td class="num-col mono accent-green">200.16</td><td class="num-col mono">251.88</td><td class="num-col mono">21%</td></tr>
+              <tr><td>Pump Curve (7)</td><td class="num-col mono accent-green">397</td><td class="num-col mono">465.69</td><td class="num-col mono">15%</td></tr>
+              <tr><td>Fee Schedule (8)</td><td class="num-col mono accent-green">182.55</td><td class="num-col mono">468.68</td><td class="num-col mono">61%</td></tr>
+              <tr><td>Vesting (9)</td><td class="num-col mono accent-green">50.57</td><td class="num-col mono">68.01</td><td class="num-col mono">26%</td></tr>
+              <tr><td>Vault Coverage (10)</td><td class="num-col mono accent-green">50</td><td class="num-col mono">53</td><td class="num-col mono">6%</td></tr>
+              <tr><td>Rent Transition (11)</td><td class="num-col mono accent-green">58.63</td><td class="num-col mono">73.72</td><td class="num-col mono">20%</td></tr>
+              <tr><td>Compute Budget (12)</td><td class="num-col mono accent-green">64.38</td><td class="num-col mono">95.21</td><td class="num-col mono">32%</td></tr>
+              <tr><td>Priority Cost (13)</td><td class="num-col mono accent-green">92</td><td class="num-col mono">120.50</td><td class="num-col mono">24%</td></tr>
+              <tr><td>Block Fit (14)</td><td class="num-col mono accent-green">52.40</td><td class="num-col mono">71.85</td><td class="num-col mono">27%</td></tr>
+              <tr><td><strong>All 140,000 cases</strong></td><td class="num-col mono accent-green"><strong>157.15</strong></td><td class="num-col mono"><strong>237.24</strong></td><td class="num-col mono accent-green"><strong>33.8%</strong></td></tr>
             </tbody>
           </table>
-          <blockquote class="scope-note">10,000 accepted cases per operation in the unmodified Rust/LiteSVM harness, full output account compared.</blockquote>
-          <button id="home-load-finance" class="outline" type="button">Load Finance Suite in Editor →</button>
+          <blockquote class="scope-note">All 14 ops compile into one 10,232 B sBPF ELF (Rootbit: 10,248 B). On Rootbit's unmodified Rust harness (<code>decisions --full rootbit</code>, LiteSVM 0.18.1) over 140,000 cases: 140,000 wins, 0 ties, 0 losses; narrowest margin opcode 10 (50 vs 53 CU); plus 28,000 fresh seeded cases matching an independent big-integer reference. Development measurement on a pinned harness, not a leaderboard result; differential testing, not a formal proof; fixed lowering of a fixed source profile, not a general compiler; local LiteSVM only.</blockquote>
+          <button id="home-load-finance" class="outline" type="button">Load All-14 Finance Profile in Editor →</button>
         </div>
       </div>
     </section>
@@ -430,22 +439,23 @@
         <div class="pad-box">
           <textarea id="interp-code" class="mini-textarea mono" style="height:170px" spellcheck="false">import matplotlib.pyplot as plt
 
-ops = ["Wallet", "Claim", "Vesting", "Vault", "Rent", "Compute", "Priority", "BlockFit"]
-crust_cu = [54.14, 134.82, 47.57, 50.0, 55.63, 61.38, 89.0, 49.40]
-rootbit_cu = [112.27, 233.63, 68.01, 53.0, 73.72, 95.21, 120.5, 71.85]
+ops = ["Wallet", "Claim", "SwapIn", "SwapOut", "AddLiq", "RemLiq", "Pump", "FeeSch", "Vest", "Vault", "Rent", "Comp", "Prio", "Block"]
+crust_cu = [57.14, 138.32, 230.18, 226.15, 400.67, 200.16, 397.0, 182.55, 50.57, 50.0, 58.63, 64.38, 92.0, 52.40]
+rootbit_cu = [112.27, 233.63, 416.42, 418.77, 471.80, 251.88, 465.69, 468.68, 68.01, 53.0, 73.72, 95.21, 120.50, 71.85]
 
-fig, ax = plt.subplots(figsize=(7.5, 3.4))
+fig, ax = plt.subplots(figsize=(8.6, 3.6))
 x = range(len(ops))
-ax.bar([i - 0.18 for i in x], crust_cu, width=0.35, label="Crust sBPF CU", color="#14f195")
-ax.bar([i + 0.18 for i in x], rootbit_cu, width=0.35, label="Rootbit CU", color="#9945ff")
+ax.bar([i - 0.18 for i in x], crust_cu, width=0.36, label="Crust 14-op ELF (10,232 B)", color="#14f195")
+ax.bar([i + 0.18 for i in x], rootbit_cu, width=0.36, label="Rootbit v2.5.0 (10,248 B)", color="#9945ff")
+ax.set_ylim(bottom=0)
 ax.set_xticks(list(x))
-ax.set_xticklabels(ops, rotation=20)
-ax.set_ylabel("Mean Compute Units")
-ax.set_title("Crust Native sBPF vs Rootbit CU Benchmark")
+ax.set_xticklabels(ops, rotation=30, ha="right")
+ax.set_ylabel("Mean Compute Units (LiteSVM 0.18.1)")
+ax.set_title("All 14 Finance Ops · 140,000-case Corpus (157.15 vs 237.24 mean CU)")
 ax.legend()
 plt.tight_layout()
 plt.show()
-print("Rendered Crust CU benchmark chart!")</textarea>
+print("Rendered all-14 Crust vs Rootbit CU benchmark chart (zero-based axis)!")</textarea>
           <pre id="interp-output">Run Python, Node.js, or Bash inside an isolated E2B sandbox. Matplotlib figures render automatically below.</pre>
           <div id="interp-charts" class="chart-gallery"></div>
         </div>
@@ -674,7 +684,7 @@ print("Rendered Crust CU benchmark chart!")</textarea>
     </section>
   </div>
 
-  <footer><span>Crust Studio · Native sBPF Compiler · E2B Crust Computer · Solana EdgeNet/Devnet/Mainnet Playground</span><span><a href="https://github.com/Solizardking/Crust/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">Security</a> · Crustaceans everywhere. 🦞</span></footer>
+  <footer><span>Crust Studio · Native sBPF Compiler · E2B Crust Computer · Solana EdgeNet/Devnet/Mainnet Playground</span><span><a href="https://crust.lean.trading/compiler.html" target="_blank" rel="noopener noreferrer">Recorded Playground</a> · <a href="https://github.com/Solizardking/Crust/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">Security</a> · Crustaceans everywhere. 🦞</span></footer>
 </main>
 </body>
 </html>

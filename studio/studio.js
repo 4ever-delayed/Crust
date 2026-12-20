@@ -1108,10 +1108,10 @@ $("home-run-e2b-lean").addEventListener("click", () => runAction(async () => {
   await runE2BJob("lean-model");
 }));
 $("home-load-finance").addEventListener("click", () => runAction(async () => {
-  const data = await api("/api/generate", { template_id: "solana-finance", params: {} });
+  const data = await api("/api/generate", { template_id: "solana-finance-full", params: {} });
   upsertWorkspaceFile(data.filename, data.source, data.target);
   $("editor-title").scrollIntoView({ behavior: "smooth" });
-  message("Loaded 6-op Institutional Finance suite (sbpf-finance).", false, "good");
+  message("Loaded all-14 Rootbit finance profile (sbpf-finance-full · 10,232 B).", false, "good");
 }));
 $("home-load-token").addEventListener("click", () => runAction(async () => {
   const data = await api("/api/generate", { template_id: "solana-token", params: {} });
