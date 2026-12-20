@@ -1,11 +1,19 @@
 # Contributing to Crust
 
-Welcome. Crust is an independent, Solana-first programming language. The
-current repository is proprietary and access restricted. This guide does not
-grant use, redistribution, modification, or contribution rights beyond the
-owner's separate written authorization. Do not fork or publish private content
-outside authorized channels. A future public contribution channel and its terms
-must be approved separately.
+Crustaceans everywhere are welcome to give feedback. You don't need to write
+Lean or run the software to spot unclear docs, suggest a synthetic example,
+or tell us what would make Studio easier to use.
+
+## For everyone
+
+- Use the [public issue templates](https://github.com/Solizardking/Crust/issues/new/choose)
+  for general bugs, docs feedback, and language or fixture proposals.
+- Include the affected page or revision, what you expected, and a small
+  synthetic example if helpful. Report security concerns privately per
+  [SECURITY.md](SECURITY.md).
+- If you'd like to submit a patch, ask a maintainer to confirm permission
+  and contribution terms before starting. Public visibility is not an
+  open-source license. The [proprietary license](LICENSE) remains in effect.
 
 Follow the [community conduct guide](CODE_OF_CONDUCT.md).
 
