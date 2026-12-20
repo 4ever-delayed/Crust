@@ -139,6 +139,10 @@ hash. A matching response is a read-only identity check, not a consensus,
 feature-activation, or payment proof. Neither command submits a transaction.
 Encrypted payloads and PQ enforcement in live payment policies remain future work.
 
+**PQ Crust:** [offline publisher attestations](docs/pq-artifact.md) and
+[detached role-scoped ML-DSA-44 / hybrid signature verification](docs/pq-crust.md).
+These are separate from chain-native authorization, encryption, and finality.
+
 ## Verify the preview
 
 ```bash

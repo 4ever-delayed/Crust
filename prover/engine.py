@@ -71,7 +71,7 @@ def find_lean(environ=None):
     configured = environ.get("CRUST_LEAN")
     if configured:
         return configured
-    elan = Path.home() / ".elan" / "bin" / "lean"
+    elan = Path.home() / ".elan" / "bin" / ("lean.exe" if os.name == "nt" else "lean")
     if elan.is_file():
         return str(elan)
     return shutil.which("lean")
@@ -91,10 +91,10 @@ def run_lean(lean, source_text, timeout=LEAN_TIMEOUT):
     """Run the Lean kernel over one artifact; return (rc, stdout, stderr)."""
     with tempfile.TemporaryDirectory(prefix="crust-prove-") as tmp:
         artifact = Path(tmp) / "artifact.lean"
-        artifact.write_text(source_text)
+        artifact.write_text(source_text, encoding="utf-8")
         try:
             done = subprocess.run([lean, str(artifact)], capture_output=True,
-                                  text=True, timeout=timeout)
+                                  text=True, encoding="utf-8", errors="replace", timeout=timeout)
         except subprocess.TimeoutExpired:
             return 124, "", f"lean timed out after {timeout}s"
         except OSError as exc:
@@ -310,8 +310,8 @@ def prove_spec(spec_path, *, environ=None, aristotle_backend=None):
     environ = os.environ if environ is None else environ
     spec_path = Path(spec_path)
     try:
-        source_text = spec_path.read_text()
-    except OSError as exc:
+        source_text = spec_path.read_text(encoding="utf-8")
+    except (OSError, UnicodeError) as exc:
         raise ProverError(f"cannot read spec: {exc}") from exc
     try:
         spec = check_spec(parse_spec_source(source_text))

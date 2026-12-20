@@ -14,8 +14,8 @@ def _cmd_check(args) -> int:
     from compiler.__main__ import _load, _load_spec
     from compiler.spec import is_spec_source
     try:
-        source = args.source.read_text()
-    except OSError as exc:
+        source = args.source.read_text(encoding="utf-8")
+    except (OSError, UnicodeError) as exc:
         print(f"crust: cannot read {args.source}: {exc}", file=sys.stderr)
         return 3
     try:
@@ -121,8 +121,30 @@ def _cmd_compact(args) -> int:
 
 
 def _cmd_compile(args) -> int:
+    if args.target in ("sbpf-canary", "sbpf-hello", "sbpf-counter", "sbpf-anton"):
+        from compiler.sbpf_canary import compile_sbpf
+        from compiler.sbpf_hello import compile_hello
+        from compiler.sbpf_counter import compile_counter
+        from compiler.sbpf_anton import compile_anton
+        emit = {"sbpf-canary": compile_sbpf, "sbpf-hello": compile_hello,
+                "sbpf-counter": compile_counter, "sbpf-anton": compile_anton}[args.target]
+        try:
+            artifact = emit(args.source.read_text(encoding="utf-8"))
+            # Exclusive creation avoids replacing input or an existing build.
+            with args.out.open("xb") as dest:
+                dest.write(artifact)
+        except CompileError as exc:
+            print(exc.format(str(args.source)), file=sys.stderr)
+            return 2
+        except (OSError, UnicodeError) as exc:
+            print(f"crust: {exc}", file=sys.stderr)
+            return 3
+        print(f"{args.out}: {len(artifact)} bytes (experimental sBPF v3: {args.target})")
+        return 0
     import compiler.__main__ as compiler_cli
     argv = ["compile", str(args.source)]
+    if args.with_compact:
+        argv.append("--with-compact")
     if args.chain:
         argv += ["--chain", args.chain]
         if args.out_dir:
@@ -168,8 +190,8 @@ def _cmd_prove(args) -> int:
 def _cmd_verify(args) -> int:
     from prover.engine import verify_receipt
     try:
-        receipt = json.loads(args.receipt.read_text())
-    except (OSError, json.JSONDecodeError) as exc:
+        receipt = json.loads(args.receipt.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
         print(f"crust: cannot read receipt: {exc}", file=sys.stderr)
         return 3
     code, messages = verify_receipt(receipt)
@@ -182,6 +204,37 @@ def _cmd_verify(args) -> int:
 def _cmd_gate(args) -> int:
     from prover.gate import run_gate
     return 0 if run_gate() == 0 else 3
+
+
+def _cmd_pq(args) -> int:
+    from .pq import payload_for, verify
+    try:
+        statement, payload = payload_for(args.artifact, args.network)
+        if args.pq_command == "payload":
+            with args.out.open("xb") as f:
+                f.write(payload)
+            print(json.dumps(statement, sort_keys=True))
+            return 0
+        result = verify(statement, payload, args.trusted_key, args.signature)
+        print(json.dumps(result, sort_keys=True))
+        return 0 if result["signature_verified"] else 2
+    except (ImportError, OSError, ValueError) as exc:
+        print(f"crust pq: {exc}", file=sys.stderr)
+        return 3
+
+
+def _cmd_omni(args) -> int:
+    from compiler.omnichain import compile_omni
+    try:
+        report = compile_omni(args.source.read_text(encoding="utf-8"), args.out_dir)
+    except CompileError as exc:
+        print(exc.format(str(args.source)), file=sys.stderr)
+        return 2
+    except (OSError, UnicodeError) as exc:
+        print(f"crust omni: {exc}", file=sys.stderr)
+        return 3
+    print(json.dumps(report, sort_keys=True))
+    return 0
 
 
 def main(argv=None) -> int:
@@ -205,11 +258,12 @@ def main(argv=None) -> int:
     p.set_defaults(func=_cmd_compact)
     p = sub.add_parser("compile", help="compile a .crust file")
     p.add_argument("source", type=Path)
-    p.add_argument("--target", choices=["python", "ir-json"])
+    p.add_argument("--target", choices=["python", "ir-json", "sbpf-canary", "sbpf-hello", "sbpf-counter", "sbpf-anton"])
     p.add_argument("--out", type=Path)
     p.add_argument("--chain",
                    choices=["solana", "bitcoin", "ethereum", "zcash"])
     p.add_argument("--out-dir", type=Path)
+    p.add_argument("--with-compact", action="store_true", help="also emit compact source for chain specs")
     p.set_defaults(func=_cmd_compile)
     p = sub.add_parser("prove", help="compile and prove a chain spec")
     p.add_argument("source", type=Path)
@@ -220,9 +274,30 @@ def main(argv=None) -> int:
     p.set_defaults(func=_cmd_verify)
     p = sub.add_parser("gate", help="run the frozen corpus gate")
     p.set_defaults(func=_cmd_gate)
+    from .pq import NETWORKS
+    p = sub.add_parser("pq", help="offline ML-DSA-44 publisher-attestation tools")
+    pq = p.add_subparsers(dest="pq_command", required=True)
+    for name in ("payload", "verify"):
+        a = pq.add_parser(name)
+        a.add_argument("artifact", type=Path)
+        a.add_argument("--network", choices=tuple(NETWORKS), required=True)
+        if name == "payload":
+            a.add_argument("--out", type=Path, required=True)
+        else:
+            a.add_argument("--trusted-key", type=Path, required=True)
+            a.add_argument("--signature", type=Path, required=True)
+        a.set_defaults(func=_cmd_pq)
+    p = sub.add_parser("omni", help="compile an omni spec for Solana and Ethereum models")
+    p.add_argument("source", type=Path)
+    p.add_argument("--out-dir", type=Path, required=True)
+    p.set_defaults(func=_cmd_omni)
     args = parser.parse_args(argv)
     if args.command == "compile" and not args.chain and not args.target:
         parser.error("compile requires --target or --chain")
+    if args.command == "compile" and args.with_compact and not args.chain:
+        parser.error("--with-compact requires --chain")
+    if args.command == "compile" and args.chain and args.target:
+        parser.error("choose --chain or --target, not both")
     if args.command == "compile" and args.chain and not args.out_dir:
         parser.error("--chain compilation requires --out-dir")
     if args.command == "compile" and not args.chain and not args.out:
@@ -232,3 +307,4 @@ def main(argv=None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+

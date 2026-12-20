@@ -47,6 +47,45 @@ class CompactionTests(unittest.TestCase):
             self.assertEqual(next(gen)["source"], "a b")
             gen.close()
 
+    def test_combined_compile_roundtrip_for_each_chain(self):
+        base = [sys.executable, "-m", "crustcli", "compile"]
+        fixtures = {"bitcoin": "bitcoin_spend", "ethereum": "ethereum_call",
+                    "solana": "solana_transfer", "zcash": "zcash_spend"}
+        for chain, name in fixtures.items():
+            path = ROOT / "chains/examples" / (name + ".crust")
+            with self.subTest(chain=chain), tempfile.TemporaryDirectory() as temp:
+                a, b = Path(temp) / "original", Path(temp) / "compact"
+                def compile_file(source, folder, extra=()):
+                    return subprocess.run(base + [str(source), "--chain", chain,
+                                          "--out-dir", str(folder), *extra], cwd=ROOT,
+                                          text=True, capture_output=True, check=True)
+                compile_file(path, a, ("--with-compact",))
+                compact = a / (name + ".compact.crust")
+                compile_file(compact, b)
+                self.assertLess(compact.stat().st_size, path.stat().st_size)
+                model, manifest = name + ".lean", name + ".obligations.json"
+                self.assertEqual((a / model).read_bytes(), (b / model).read_bytes())
+                m1, m2 = (json.loads((folder / manifest).read_bytes()) for folder in (a, b))
+                self.assertNotEqual(m1.pop("source_sha256"), m2.pop("source_sha256"))
+                self.assertEqual(m1, m2)
+                collision = subprocess.run(base + [str(compact), "--chain", chain,
+                    "--out-dir", str(a), "--with-compact"], cwd=ROOT, capture_output=True)
+                self.assertEqual(collision.returncode, 2)
+                self.assertIn(b"would overwrite", collision.stderr)
+
+    def test_combined_compile_refuses_wrong_target_and_foreign_input(self):
+        base = [sys.executable, "-m", "crustcli", "compile"]
+        with tempfile.TemporaryDirectory() as temp:
+            out = Path(temp) / "out"
+            source = ROOT / "chains/examples/solana_transfer.crust"
+            foreign = Path(temp) / "Token.sol"
+            foreign.write_text("contract Token {}")
+            for path in (source, foreign):
+                result = subprocess.run(base + [str(path), "--chain", "bitcoin",
+                    "--out-dir", str(out), "--with-compact"], cwd=ROOT, capture_output=True)
+                self.assertEqual(result.returncode, 2)
+                self.assertFalse(out.exists())
+
     def test_cli_explain_and_compact(self):
         source = "chains/examples/solana_transfer.crust"
         base = [sys.executable, "-m", "crustcli"]
