@@ -1,7 +1,8 @@
-# Contributing to Dionysus
+# Contributing to Crust
 
-Welcome. Dionysus is an independent, Solana-first programming language. The
-current repository is proprietary and access restricted. This guide does not
+Welcome. Crust is an independent, Solana-first programming language. The
+repository is publicly viewable and proprietary. Public visibility does not
+grant permission to contribute. This guide does not
 grant use, redistribution, modification, or contribution rights beyond the
 owner's separate written authorization. Do not fork or publish private content
 outside authorized channels. A future public contribution channel and its terms

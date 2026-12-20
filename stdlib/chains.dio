@@ -1,4 +1,4 @@
-// Dionysus standard library: the shared chain interface (INTEROP.md).
+// Crust standard library: the shared chain interface (INTEROP.md).
 //
 // One vocabulary across targets; shared types do not imply shared
 // consensus, runtime or finality. Only Solana EdgeNet executes a

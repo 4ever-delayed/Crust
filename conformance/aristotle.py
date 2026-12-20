@@ -1,10 +1,10 @@
-"""aristotle-agent integration: Dionysus prover intake over Aristotle.
+"""aristotle-agent integration: Crust prover intake over Aristotle.
 
 `Solizardking/aristotle-agent` (the "Son of Anton" operator agent for
-Harmonic's Aristotle platform) is Dionysus's prover-intake backend. This
+Harmonic's Aristotle platform) is Crust's prover-intake backend. This
 module is the adapter between the two repos' native record shapes:
 
-- OUT: a Dionysus proof request (``dionysus/proof-request/v1``) plus the
+- OUT: a Crust proof request (``dionysus/proof-request/v1``) plus the
   Lean model source becomes an aristotle-agent *bundle*: a directory with
   the model file, a ``SPEC.md`` whose properties use aristotle-agent's
   canonical parseable shape (``- **R-n `name`**: statement``), a
@@ -13,7 +13,7 @@ module is the adapter between the two repos' native record shapes:
   (sha256 over ``path NUL sha256(file bytes)`` per file, in sorted order).
 - IN: an aristotle-agent run result (task status + the properties table,
   in the shape ``aristotle_solana.agent.properties`` returns) becomes a
-  Dionysus kernel-check evidence record
+  Crust kernel-check evidence record
   (``dionysus/kernel-check-evidence/v1``) wrapped in an intake-result
   record that carries the backend attribution, the verbatim backend
   result, and the claim caveats.
@@ -114,7 +114,7 @@ def build_proof_request(request_id, theorem, model_module, source_bytes,
 
 
 def property_name(theorem):
-    """The aristotle-agent SPEC property name for a Dionysus theorem.
+    """The aristotle-agent SPEC property name for a Crust theorem.
 
     aristotle-agent's spec parser accepts names matching
     [A-Za-z][A-Za-z0-9_-]*, so the property name is the theorem's last
@@ -207,7 +207,7 @@ def _canonical_json(obj):
 
 
 def evidence_from_result(request, result):
-    """Convert an aristotle-agent run result into Dionysus evidence.
+    """Convert an aristotle-agent run result into Crust evidence.
 
     ``result`` is the verbatim backend result: {"project_id", "task_status",
     "properties": [{"name", "status", ...}, ...]}. Returns the intake-result
@@ -324,7 +324,7 @@ class CliAristotleBackend:
     def submit(self, bundle_dir, prompt, name):
         if self.environ.get("DIONYSUS_ARISTOTLE_LIVE") != "1":
             raise RuntimeError(
-                "live Aristotle submission is disabled in the Dionysus "
+                "live Aristotle submission is disabled in the Crust "
                 "conformance lane: set DIONYSUS_ARISTOTLE_LIVE=1 only "
                 "under aristotle-agent's per-project disclosure approval. "
                 "Nothing was submitted and no credits were spent.")

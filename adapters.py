@@ -1,4 +1,4 @@
-"""Dionysus P0 typed, fixture-only interoperability boundary.
+"""Crust P0 typed, fixture-only interoperability boundary.
 
 Selections describe local capability availability, never trusted payment facts,
 verified signatures, encrypted messages, or authorization to move funds.

@@ -2,7 +2,8 @@
 
 ## Proposed release model
 
-Keep the compiler, proofs, and proprietary repository access restricted. Prepare
+The repository is publicly viewable under its existing proprietary terms.
+Public visibility does not grant redistribution or contribution rights. Prepare
 an independently reviewed public Studio/onboarding surface and a separate public
 contribution channel for approved documentation, feedback, examples, or other
 expressly licensed files. The owner must approve the exact distribution grant,

@@ -1,6 +1,6 @@
-# Dionysus Studio: your first policy
+# Crust Studio: your first policy
 
-Dionysus is a Solana-first, proof-oriented language. This developer preview
+Crust is a Solana-first, proof-oriented language. This developer preview
 lets you edit a policy and inspect a repeatable simulation, without a wallet
 or sending a transaction.
 
@@ -21,7 +21,7 @@ or sending a transaction.
 - **Zcash:** Review the transparent depth interface. Sapling and shielded
   verification are not included.
 
-Dionysus Shield is an experimental detached ML-DSA-44 lab, separate from
+Crust Shield is an experimental detached ML-DSA-44 lab, separate from
 the playground. It is not Solana TxV2 verification, a wallet, or a way to
 authorize a payment. Studio does not currently run the Lean kernel or attach
 a chain anchor. Fixture results describe the simulation, not consensus.

@@ -1,4 +1,4 @@
-"""Dionysus Studio checks are local and do not call public RPCs."""
+"""Crust Studio checks are local and do not call public RPCs."""
 from http.client import HTTPConnection
 from http.server import HTTPServer
 import json
@@ -121,7 +121,7 @@ class StudioHTTPTests(unittest.TestCase):
     def test_static_allowlist_and_headers(self):
         code, body, headers = self.call("GET", "/")
         self.assertEqual(code, 200)
-        self.assertIn(b"Dionysus Studio", body)
+        self.assertIn(b"Crust Studio", body)
         self.assertIn("frame-ancestors 'none'", headers["Content-Security-Policy"])
         for route in ("/studio.css","/studio.js","/api/examples"):
             self.assertEqual(self.call("GET",route)[0],200)

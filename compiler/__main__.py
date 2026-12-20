@@ -1,4 +1,4 @@
-"""Dionysus compiler CLI.
+"""Crust compiler CLI.
 
     python3 -m compiler check <file.dio>
     python3 -m compiler compile <file.dio> --target python|ir-json --out <path>
@@ -28,7 +28,7 @@ def _load(path: Path):
 
 
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(prog="dionysus-compiler")
+    parser = argparse.ArgumentParser(prog="crust-compiler")
     sub = parser.add_subparsers(dest="command", required=True)
     p_check = sub.add_parser("check", help="parse and type-check a .dio file")
     p_check.add_argument("source", type=Path)
