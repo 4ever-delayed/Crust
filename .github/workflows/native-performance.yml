@@ -57,6 +57,10 @@ jobs:
           cmp native/receipts/ctc1-lifecycle-litesvm.json "$RUNNER_TEMP/ctc1-lifecycle.json"
           python -m native.lifecycle_walk --steps 600 > "$RUNNER_TEMP/ctc1-lifecycle-walk.json"
           cmp native/receipts/ctc1-lifecycle-walk.json "$RUNNER_TEMP/ctc1-lifecycle-walk.json"
+          python -m unittest test_native_finance_full test_native_finance_wide
+          python -m crustcli compile native/examples/finance_amm.crust --target sbpf-finance-full --out "$RUNNER_TEMP/finance-full.so"
+          python -m native.finance_full_score fresh "$RUNNER_TEMP/finance-full.so" --seed 20261220 --count 28000 > "$RUNNER_TEMP/finance-full-fresh.json"
+          cmp native/receipts/finance-full-14-op-fresh.json "$RUNNER_TEMP/finance-full-fresh.json"
           python -m unittest test_native_payment
           python -m crustcli compile native/examples/vault.crust --target sbpf-payment --out "$RUNNER_TEMP/payment.so"
           python -m native.payment_preflight "$RUNNER_TEMP/payment.so" --cluster local > "$RUNNER_TEMP/payment.json"
@@ -73,6 +77,7 @@ jobs:
             ${{ runner.temp }}/hello.json
             ${{ runner.temp }}/counter.json
             ${{ runner.temp }}/checked-debit.json
+            ${{ runner.temp }}/finance-full-fresh.json
           if-no-files-found: error
           retention-days: 7
 

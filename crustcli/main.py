@@ -124,7 +124,8 @@ def _cmd_compile(args) -> int:
     sbpf_targets = (
         "sbpf-canary", "sbpf-hello", "sbpf-counter", "sbpf-anton",
         "sbpf-token", "sbpf-token-supply", "sbpf-lifecycle",
-        "sbpf-pda-cpi", "sbpf-finance", "sbpf-payment", "sbpf-ctc1-vault",
+        "sbpf-pda-cpi", "sbpf-finance", "sbpf-finance-full", "sbpf-payment",
+        "sbpf-ctc1-vault",
     )
     if args.target in sbpf_targets:
         from compiler.sbpf_canary import compile_sbpf
@@ -136,6 +137,7 @@ def _cmd_compile(args) -> int:
         from compiler.sbpf_lifecycle import compile_lifecycle
         from compiler.sbpf_pda_cpi import compile_pda_cpi
         from compiler.sbpf_finance import compile_finance
+        from compiler.sbpf_finance_full import compile_finance_full
         from compiler.sbpf_vault import compile_vault
         from compiler.sbpf_payment import compile_payment
 
@@ -153,6 +155,7 @@ def _cmd_compile(args) -> int:
             "sbpf-lifecycle": _emit_lifecycle,
             "sbpf-pda-cpi": compile_pda_cpi,
             "sbpf-finance": compile_finance,
+            "sbpf-finance-full": compile_finance_full,
             "sbpf-payment": compile_payment,
             "sbpf-ctc1-vault": compile_vault,
         }[args.target]
@@ -421,7 +424,8 @@ def main(argv=None) -> int:
     p.add_argument("--target", choices=[
         "python", "ir-json", "sbpf-canary", "sbpf-hello", "sbpf-counter",
         "sbpf-anton", "sbpf-token", "sbpf-token-supply", "sbpf-lifecycle",
-        "sbpf-pda-cpi", "sbpf-finance", "sbpf-payment", "sbpf-ctc1-vault",
+        "sbpf-pda-cpi", "sbpf-finance", "sbpf-finance-full", "sbpf-payment",
+        "sbpf-ctc1-vault",
     ])
     p.add_argument("--out", type=Path)
     p.add_argument("--chain",

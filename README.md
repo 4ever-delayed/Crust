@@ -47,7 +47,7 @@ receipt in about ten minutes. No wallet, RPC or keys needed.
 
 | You write today | Start with | Strongest result today |
 |---|---|---|
-| Anchor / Pinocchio | `chains/starter/spl_transfer.crust` | Native sBPF token: 880 B transfer at 95 CU; mint/burn at 97/95 CU; 8 finance workloads below Rootbit's CU |
+| Anchor / Pinocchio | `chains/starter/spl_transfer.crust` | Native sBPF token: 880 B transfer at 95 CU; mint/burn at 97/95 CU; all 14 Rootbit finance workloads in one smaller ELF, lower CU on all 140,000 cases |
 | Bitcoin Script | `chains/starter/bitcoin_payment.crust` | Kernel-checked value conservation |
 | Solidity / Vyper | `chains/starter/eth_owned_counter.crust` | Kernel-checked owner gate and balance conservation |
 | Zcash | `chains/starter/sapling_policy.crust` | Fee/value arithmetic and spent-note gate |
@@ -189,40 +189,52 @@ a 1,208-byte sBPF v3 caller that derives a canonical PDA and uses it to sign
 a local CPI. See the [LiteSVM receipt](native/receipts/pda-cpi-litesvm.json).
 This is fixed lowering, not general PDA/CPI syntax or a network deployment.
 
-### Native finance workloads: measured against Rootbit
+### Native finance workloads: all 14, measured against Rootbit
 
-Eight of the 14 financial workloads in [Rootbit's](https://github.com/SrMessiSOL/rootbit)
-benchmark now compile from Crust source to native sBPF with no Rootbit code
-linked. Each was replayed on 10,000 accepted fixtures in Rootbit's own
-unmodified Rust harness (LiteSVM 0.18.1), which asserts the full output
-account. All 80,000 measured pairs used fewer compute units on Crust.
+All 14 financial workloads in [Rootbit's](https://github.com/SrMessiSOL/rootbit)
+benchmark now compile from Crust to **one native sBPF ELF of 10,232 B**, with
+no Rootbit code linked. Rootbit's own 14-op build is 10,248 B. Rootbit's own
+unmodified Rust harness (LiteSVM 0.18.1) replayed the full official corpus,
+140,000 accepted cases, and asserted the full output account on each.
+**Crust used fewer compute units on all 140,000 paired cases** (0 ties, 0
+losses): 157.15 mean CU vs 237.24, or 33.8% lower.
 
 | Workload (opcode) | Crust mean CU | Rootbit v2.5.0 mean CU | Lower by |
 | --- | ---: | ---: | ---: |
-| Wallet (1) | 54.14 | 112.27 | 52% |
-| Claim (2) | 134.82 | 233.63 | 42% |
-| Vesting (9) | 47.57 | 68.01 | 30% |
+| Wallet (1) | 57.14 | 112.27 | 49% |
+| Claim (2) | 138.32 | 233.63 | 41% |
+| Swap, input fee (3) | 230.18 | 416.42 | 45% |
+| Swap, output fee (4) | 226.15 | 418.77 | 46% |
+| Add Liquidity (5) | 400.67 | 471.80 | 15% |
+| Remove Liquidity (6) | 200.16 | 251.88 | 21% |
+| Pump Curve (7) | 397 | 465.69 | 15% |
+| Fee Schedule (8) | 182.55 | 468.68 | 61% |
+| Vesting (9) | 50.57 | 68.01 | 26% |
 | Vault Coverage (10) | 50 | 53 | 6% |
-| Rent Transition (11) | 55.63 | 73.72 | 25% |
-| Compute Budget (12) | 61.38 | 95.21 | 36% |
-| Priority Cost (13) | 89 | 120.5 | 26% |
-| Block Fit (14) | 49.40 | 71.85 | 31% |
+| Rent Transition (11) | 58.63 | 73.72 | 20% |
+| Compute Budget (12) | 64.38 | 95.21 | 32% |
+| Priority Cost (13) | 92 | 120.50 | 24% |
+| Block Fit (14) | 52.40 | 71.85 | 27% |
 
-Claim and Wallet use Crust's exact wide `muldiv`: `floor(a * b / d)` over a
-full 128-bit product, with a three-division path for small divisors and a
-loop-free Knuth division otherwise.
+The wide operations use Crust's exact 128-bit `muldiv` and ceiling, with
+cheaper exact forms where the bounds allow (10^9 and 10^18 splits, a shared
+two-share path, an add-liquidity identity that skips a division). sBPF v3
+internal calls share that code across operations, which keeps the full suite
+smaller than Rootbit's.
 
-Read these numbers with their scope. The eight operations ship in two
-partial ELFs (six ops in 2,184 B; Wallet and Claim in 2,560 B), each measured
-against Rootbit's full 14-op, 10,248 B build, so this is **not a full-suite
-ranking** and the CU will shift once all operations share one dispatcher.
-The evidence is differential testing, including fresh seeded cases with
-rejections; it is not a formal proof. Six operations are not ported yet.
+Read these numbers with their scope. This is a development measurement on
+the pinned harness, not a leaderboard result. The evidence is differential:
+the full corpus, plus a 28,000-case fresh lane with rejections, boundary
+values and unknown opcodes (0 mismatches). Run head to head against Rootbit's
+own ELF on those fresh inputs, both agree on every output, and Crust is cheaper
+on 96.2% of cases, not all: some fresh shapes still tie or lose
+([details](native/FINANCE-FULL.md#head-to-head-on-fresh-inputs)). It is not a formal proof, and
+the source profiles are fixed lowerings, not general compilation.
 
-Receipts and exact replay commands:
-[six-op port](native/FINANCE-PORT.md) ([receipt](native/receipts/finance-six-op.json)) ·
-[wide muldiv, Claim and Wallet](native/FINANCE-WIDE.md) ([receipt](native/receipts/finance-wide-two-op.json),
-[fresh lane](native/receipts/finance-wide-two-op-fresh.json)).
+Details, receipts and exact replay commands:
+[all 14 in one ELF](native/FINANCE-FULL.md) ([harness receipt](native/receipts/finance-full-14-op.json),
+[fresh lane](native/receipts/finance-full-14-op-fresh.json)) ·
+earlier partial ports: [six-op](native/FINANCE-PORT.md), [wide muldiv, Claim and Wallet](native/FINANCE-WIDE.md).
 
 ### Native Solana: what works today
 
@@ -235,7 +247,7 @@ Everything here runs locally with fixture keys. Nothing is deployed.
 | PDA-signed payout vault | Caller signs a CPI into the unchanged transfer program | [Replay with atomic rollback](native/CTC1-VAULT.md) |
 | Parameterized vault candidate | Explicit controller, token program and counter addresses; one-time initializer | [12 LiteSVM cases and 5 Lean model theorems](native/CTC1-VAULT.md#parameterized-candidate-still-offline); the emitted caller is not proved |
 | TypeScript client | Generated for the CTC1 transfer | [sdk/ctc1](sdk/ctc1/README.md) |
-| Finance workloads | 8 of 14 native | Table above |
+| Finance workloads | All 14 native in one 10,232 B ELF; every corpus case below Rootbit's CU | Table above |
 
 **Devnet is still blocked.** The 880-byte transfer program cannot create or
 initialize token cells, so the replays supply them locally. The next steps

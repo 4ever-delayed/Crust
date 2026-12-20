@@ -136,7 +136,17 @@ def _normalize(asm, also=()):
         asm.label(nxt)
 
 
-def emit_muldiv(asm, reject, slot=-8):
+def emit_knuth_fn(asm, name):
+    """The Knuth tail as an sBPF v3 internal function: vn0 arrives in r0 (the
+    callee frame has its own stack), the u64 quotient returns in r0.  Other
+    inputs as in ``_knuth_tail``; the caller's r6-r9 survive the call."""
+    asm.label(name)
+    asm.op(STX, 10, 0, -8)
+    _knuth_tail(asm, lambda r: asm.op(MOV, 0, r))
+    asm.op(EXIT)
+
+
+def emit_muldiv(asm, reject, slot=-8, knuth=None):
     """General helper: r6 = floor(r6 * r7 / r8).  Jumps to ``reject`` if
     r8 == 0 or the quotient exceeds u64.  Clobbers r0 and r2-r9 and the stack
     word at r10+slot; r1 is preserved.  Falls through on success."""
@@ -166,8 +176,12 @@ def emit_muldiv(asm, reject, slot=-8):
     op(MOV, 0, 5); op(RSHI, 0, i=1); op(DIV, 0, 6); op(OR, 9, 0)
     op(MUL, 5, 7)                                         # lo << s (wrapping)
     op(MOV, 3, 2); op(RSHI, 3, i=32)                      # vn1
-    op(MOV, 0, 2); op(AND, 0, 4); op(STX, 10, 0, slot)    # vn0
-    _knuth_tail(asm, lambda r: op(MOV, 6, r), slot)
+    op(MOV, 0, 2); op(AND, 0, 4)                          # vn0
+    if knuth:
+        knuth(); op(MOV, 6, 0)
+    else:
+        op(STX, 10, 0, slot)
+        _knuth_tail(asm, lambda r: op(MOV, 6, r), slot)
     asm.label(done)
 
 
@@ -184,7 +198,7 @@ def emit_small_share(asm, x, out):
     op(ADD, 4, 0); op(STX, 1, 4, out)
 
 
-def _claim_wide_share(asm, base, off, out):
+def _claim_wide_share(asm, base, off, out, knuth=None):
     """Store floor(a*x/d) at input+out for x at [base+off], given a <= d.
     v = d << s in r2, vn1 in r3, M in r4, and on the stack: vn0 (-8), the low
     and high limbs of an = a << s (-16, -24) and an (-32).  Because a <= d,
@@ -203,7 +217,10 @@ def _claim_wide_share(asm, base, off, out):
     jmp(JNEI, 9, 0, wide, 0)
     op(DIV, 5, 2); op(STX, 1, 5, out); jmp(JA, 0, 0, done)
     asm.label(wide)
-    _knuth_tail(asm, lambda r: op(STX, 1, r, out))
+    if knuth:
+        op(LDX, 0, 10, -8); knuth(); op(STX, 1, 0, out)
+    else:
+        _knuth_tail(asm, lambda r: op(STX, 1, r, out))
     asm.label(done)
 
 
@@ -231,26 +248,25 @@ def emit_wallet(asm, reject):
     op(MOVI, 0, i=0); op(EXIT)
 
 
-def claim_image(wallet=False):
-    asm = Asm()
+def emit_claim(asm, reject, knuth=None):
+    """Claim (opcode 2) body, entered after the opcode check."""
     op, jmp = asm.op, asm.jmp
-    prelude(asm, "reject")
-    op(LDX, 2, 1, IX + 8); jmp(JNEI, 2, 0, "wallet" if wallet else "reject", 2)
-    op(LDX, 2, 1, IX + 24); jmp(JEQI, 2, 0, "reject", 0)  # raised > 0
-    op(LDX, 8, 1, IX + 16); jmp(JGT, 8, 2, "reject")       # paid <= raised
-    op(LDX, 3, 1, IX + 32); jmp(JGT, 3, 2, "reject")       # used <= raised
+    fin, wide = asm.fresh("claim.finish"), asm.fresh("claim.wide")
+    op(LDX, 2, 1, IX + 24); jmp(JEQI, 2, 0, reject, 0)  # raised > 0
+    op(LDX, 8, 1, IX + 16); jmp(JGT, 8, 2, reject)       # paid <= raised
+    op(LDX, 3, 1, IX + 32); jmp(JGT, 3, 2, reject)       # used <= raised
     op(MOV, 9, 2); op(SUB, 9, 3)                           # raised - used
-    op(MOV, 0, 2); op(RSHI, 0, i=SMALL_BITS); jmp(JNEI, 0, 0, "claim.wide", 0)
+    op(MOV, 0, 2); op(RSHI, 0, i=SMALL_BITS); jmp(JNEI, 0, 0, wide, 0)
     op(MOV, 7, 8); op(RSHI, 7, i=CHUNK); op(MOV, 6, 8); op(ANDI, 6, i=(1 << CHUNK) - 1)
     op(LDX, 3, 1, IX + 40)
     emit_small_share(asm, 3, OUT + 8)
     emit_small_share(asm, 9, OUT + 16)
-    asm.label("claim.finish")
+    asm.label(fin)
     op(ST, 1, 0, OUT, 1)
     for off in (24, 32, 40):
         op(ST, 1, 0, OUT + off, 0)
     op(MOVI, 0, i=0); op(EXIT)
-    asm.label("claim.wide")
+    asm.label(wide)
     op(STX, 10, 9, -40)
     op(MOVI, 4, i=-1); op(RSHI, 4, i=32)
     _normalize(asm, also=(8,))                             # a <= d, so a << s fits
@@ -259,9 +275,17 @@ def claim_image(wallet=False):
     op(RSHI, 8, i=32); op(STX, 10, 8, -24)
     op(MOV, 3, 2); op(RSHI, 3, i=32)
     op(MOV, 0, 2); op(AND, 0, 4); op(STX, 10, 0, -8)
-    _claim_wide_share(asm, 1, IX + 40, OUT + 8)
-    _claim_wide_share(asm, 10, -40, OUT + 16)
-    jmp(JA, 0, 0, "claim.finish")
+    _claim_wide_share(asm, 1, IX + 40, OUT + 8, knuth)
+    _claim_wide_share(asm, 10, -40, OUT + 16, knuth)
+    jmp(JA, 0, 0, fin)
+
+
+def claim_image(wallet=False):
+    asm = Asm()
+    op, jmp = asm.op, asm.jmp
+    prelude(asm, "reject")
+    op(LDX, 2, 1, IX + 8); jmp(JNEI, 2, 0, "wallet" if wallet else "reject", 2)
+    emit_claim(asm, "reject")
     if wallet:
         asm.label("wallet")
         jmp(JNEI, 2, 0, "reject", 1)
