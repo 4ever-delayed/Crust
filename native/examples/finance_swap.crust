@@ -1,0 +1,14 @@
+fn fee_policy(rate: u64, compound: u64) -> bool {
+    rate >= 500000 && rate <= 890000000 && compound <= 10000
+}
+fn protocol_rate(rate: u64) -> u64 {
+    let half: u64 = if rate / 2 > 2500000 { 2500000 } else { rate / 2 };
+    if rate > 10000000 { half + (rate - 10000000) / 10 } else { half }
+}
+fn fee(amount: u64, rate: u64) -> u64 { muldiv_up(amount, rate, 1000000000) }
+fn reinvest(lp: u64, compound: u64) -> u64 { muldiv(lp, compound, 10000) }
+fn quote(y: u64, amount: u64, x: u64) -> u64 { muldiv(y, amount, x + amount) }
+fn lp_shares(value: u64, total: u64, reserve: u64) -> u64 { muldiv(value, total, reserve) }
+fn pump_cash(budget: u64) -> u64 { budget - budget / 20 }
+fn variable_fee(va: u64, vfc: u64) -> u64 { muldiv_up(va * va, vfc, 100000000000) }
+fn lp_cost(shares: u64, reserve: u64, total: u64) -> u64 { muldiv_up(shares, reserve, total) }

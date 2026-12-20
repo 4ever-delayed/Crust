@@ -1,0 +1,56 @@
+{
+  "schema": "crust/finance-heavy/v1",
+  "scope": "six-op Crust ELF vs full 14-op Rootbit build; not a whole-program ranking",
+  "harness": "unmodified Rootbit decisions --full rootbit; Rust 1.100.1; LiteSVM 0.18.1",
+  "rootbit_commit": "e582f7d8cfd868076718add547b241a0d04b6fce",
+  "case_count": 60000,
+  "elf_bytes": 18160,
+  "elf_sha256": "8d899c86cce420198f0d91c12b748a2fa5df3244272a293a35847c859f139fbf",
+  "baseline_csv_sha256": "a3f6d6fb04983ab88253ec1c2a7359cb64a1fc14ae21d6c890c40980aa96f832",
+  "native_csv_sha256": "63f6761450379422c2a5cea7b67d837e9f18f0970b76d4bf826cb186c7fe1579",
+  "filtered_corpus_sha256": "da37fca7e677b9e51da848571ae45b24a859e21b97dd8987696448bf3d7973bb",
+  "operations": {
+    "3": {
+      "rootbit_mean": 416.4177,
+      "crust_mean": 238.175,
+      "wins": 10000,
+      "ties": 0,
+      "losses": 0
+    },
+    "4": {
+      "rootbit_mean": 418.7695,
+      "crust_mean": 240.1509,
+      "wins": 10000,
+      "ties": 0,
+      "losses": 0
+    },
+    "5": {
+      "rootbit_mean": 471.7976,
+      "crust_mean": 473.9021,
+      "wins": 5535,
+      "ties": 218,
+      "losses": 4247
+    },
+    "6": {
+      "rootbit_mean": 251.8807,
+      "crust_mean": 246.6633,
+      "wins": 6125,
+      "ties": 8,
+      "losses": 3867
+    },
+    "7": {
+      "rootbit_mean": 465.6921,
+      "crust_mean": 401.1121,
+      "wins": 10000,
+      "ties": 0,
+      "losses": 0
+    },
+    "8": {
+      "rootbit_mean": 468.6756,
+      "crust_mean": 515.664,
+      "wins": 7463,
+      "ties": 7,
+      "losses": 2530
+    }
+  }
+}

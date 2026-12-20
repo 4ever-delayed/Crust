@@ -1,0 +1,34 @@
+{
+  "schema": "crust/finance-heavy-fresh/v1",
+  "case_count": 12000,
+  "matched": 12000,
+  "oracle_commit": "d9db05979dbe443e50ad96aaa45c0f5a1b36365a",
+  "solders": "0.29.0",
+  "elf_sha256": "8d899c86cce420198f0d91c12b748a2fa5df3244272a293a35847c859f139fbf",
+  "operations": {
+    "3": {
+      "accepted": 1219,
+      "rejected": 781
+    },
+    "4": {
+      "accepted": 1219,
+      "rejected": 781
+    },
+    "5": {
+      "accepted": 1422,
+      "rejected": 578
+    },
+    "6": {
+      "accepted": 1457,
+      "rejected": 543
+    },
+    "7": {
+      "accepted": 1608,
+      "rejected": 392
+    },
+    "8": {
+      "accepted": 1318,
+      "rejected": 682
+    }
+  }
+}
