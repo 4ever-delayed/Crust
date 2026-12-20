@@ -37,7 +37,7 @@ def run_gate(corpus_dir=corpus_mod.CORPUS_DIR, out=None) -> int:
     for entry in manifest["entries"]:
         chain = entry["chain"]
         spec_path = corpus_dir / entry["spec_path"]
-        source_text = spec_path.read_text()
+        source_text = spec_path.read_text(encoding="utf-8")
         spec = check_spec(parse_spec_source(source_text))
         fresh = canonical_json(obligations_manifest(spec, source_text)) + b"\n"
         if fresh != (corpus_dir / entry["obligations_path"]).read_bytes():
