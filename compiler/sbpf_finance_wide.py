@@ -38,6 +38,7 @@ ADD, ADDI, SUB, MUL, DIV, MOD = 0x0f, 0x07, 0x1f, 0x2f, 0x3f, 0x9f
 OR, AND, ANDI, LSH, LSHI, RSH, RSHI = 0x4f, 0x5f, 0x57, 0x6f, 0x67, 0x7f, 0x77
 MOV, MOVI = 0xbf, 0xb7
 JA, JEQI, JNEI, JNE, JGT, JGTI, JGE, JLTI = 0x05, 0x15, 0x55, 0x5d, 0x2d, 0x25, 0x3d, 0xa5
+JSLTI = 0xc5
 EXIT = 0x95
 
 
@@ -119,15 +120,17 @@ def _knuth_tail(asm, result, slot=-8):
     asm.label(done)
 
 
-def _normalize(asm, also=()):
+def _normalize(asm, also=(), above32=False):
     """Shift r2 (nonzero) left until its top bit is set, shifting each register
-    in ``also`` by the same amount.  Needs M = 2^32-1 in r4; clobbers r0."""
+    in ``also`` by the same amount.  Needs M = 2^32-1 in r4; clobbers r0.
+    ``above32``: the caller already knows r2 >= 2^32."""
     op, jmp = asm.op, asm.jmp
-    skip = asm.fresh("nz.32")
-    jmp(JGT, 2, 4, skip)
-    for r in (2, *also):
-        op(LSHI, r, i=32)
-    asm.label(skip)
+    if not above32:
+        skip = asm.fresh("nz.32")
+        jmp(JGT, 2, 4, skip)
+        for r in (2, *also):
+            op(LSHI, r, i=32)
+        asm.label(skip)
     for k in (16, 8, 4, 2, 1):
         nxt = asm.fresh("nz")
         op(MOV, 0, 2); op(RSHI, 0, i=64 - k); jmp(JNEI, 0, 0, nxt, 0)
@@ -146,13 +149,14 @@ def emit_knuth_fn(asm, name):
     asm.op(EXIT)
 
 
-def emit_muldiv(asm, reject, slot=-8, knuth=None):
+def emit_muldiv(asm, reject, slot=-8, knuth=None, short=False, nonzero=False):
     """General helper: r6 = floor(r6 * r7 / r8).  Jumps to ``reject`` if
     r8 == 0 or the quotient exceeds u64.  Clobbers r0 and r2-r9 and the stack
     word at r10+slot; r1 is preserved.  Falls through on success."""
     op, jmp = asm.op, asm.jmp
-    done, wide = asm.fresh("md.done"), asm.fresh("md.wide")
-    jmp(JEQI, 8, 0, reject, 0)
+    done, wide, top = asm.fresh("md.done"), asm.fresh("md.wide"), asm.fresh("md.top")
+    if not nonzero:                                       # else the caller guarantees r8 != 0
+        jmp(JEQI, 8, 0, reject, 0)
     op(MOVI, 4, i=-1); op(RSHI, 4, i=32)                  # M
     op(MOV, 2, 6); op(AND, 2, 4); op(MOV, 3, 6); op(RSHI, 3, i=32)   # a0, a1
     op(MOV, 0, 7); op(AND, 0, 4); op(MOV, 9, 7); op(RSHI, 9, i=32)   # b0, b1
@@ -167,14 +171,25 @@ def emit_muldiv(asm, reject, slot=-8, knuth=None):
     op(DIV, 5, 2); op(MOV, 6, 5); jmp(JA, 0, 0, done)
     asm.label(wide)
     jmp(JGE, 9, 2, reject)                                # quotient >= 2^64
+    if short:
+        # d < 2^32 (and hi < d): two u64 divisions, base 2^32 schoolbook.
+        big = asm.fresh("md.big")
+        jmp(JGT, 2, 4, big)
+        op(LSHI, 9, i=32); op(MOV, 0, 5); op(RSHI, 0, i=32); op(OR, 9, 0)
+        op(MOV, 6, 9); op(DIV, 6, 2); op(MOD, 9, 2)       # q1 < 2^32, r < d
+        op(LSHI, 9, i=32); op(AND, 5, 4); op(OR, 9, 5); op(DIV, 9, 2)
+        op(LSHI, 6, i=32); op(ADD, 6, 9); jmp(JA, 0, 0, done)
+        asm.label(big)
+        jmp(JSLTI, 2, 0, top, 0)                          # top bit set: already normalized
     op(MOV, 8, 2)                                         # s = clz(d) via the shift
-    _normalize(asm)
+    _normalize(asm, above32=short)
     op(MOV, 7, 2); op(DIV, 7, 8)                          # 2^s = v / d
     op(MUL, 9, 7)                                         # hi << s (no overflow: hi < d)
     # lo >> (64 - s) == (lo >> 1) / 2^(63 - s), which is 0 when s == 0.
     op(MOVI, 6, i=1); op(LSHI, 6, i=63); op(DIV, 6, 7)    # 2^(63-s)
     op(MOV, 0, 5); op(RSHI, 0, i=1); op(DIV, 0, 6); op(OR, 9, 0)
     op(MUL, 5, 7)                                         # lo << s (wrapping)
+    asm.label(top)
     op(MOV, 3, 2); op(RSHI, 3, i=32)                      # vn1
     op(MOV, 0, 2); op(AND, 0, 4)                          # vn0
     if knuth:

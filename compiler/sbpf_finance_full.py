@@ -7,13 +7,13 @@ Layout:
    its account and instruction-shape prelude and the opcode 10 fast path.
    Its only change is the first dispatch jump ("opcode != 10 -> rest of
    the chain"), retargeted to the code appended below; that code sends
-   opcodes above 8 straight back to the chain (two extra instructions for
-   9 and 11-14), so their instructions are otherwise the ones measured in
-   ``native/receipts/finance-six-op.json``.
+   opcode 13 straight to its six-op body and 9, 11, 12 and 14 back to the
+   chain (four extra instructions), so their instructions are otherwise
+   the ones measured in ``native/receipts/finance-six-op.json``.
 2. Appended: a dispatcher for opcodes 1-8 (the opcode is still in r2 and the
    prelude has already run), hottest margins first, Wallet and Claim from ``sbpf_finance_wide``,
    opcodes 3-8 from ``sbpf_finance_amm``, then shared internal functions
-   (128-bit muldiv, its ceiling, and the Knuth digit loop).
+   (128-bit muldiv, its ceiling, the two-share path and mul_scale).
 
 Every jump is pc-relative, so the appended block is position independent.
 The builder checks the six-op digest and the patch site before patching.
@@ -28,7 +28,7 @@ from .parser import parse_source
 from .typecheck import check_module
 from .sbpf_finance import compile_finance
 from .sbpf_finance_wide import _shape
-from .sbpf_finance_wide import elf, emit_wallet, IX, MOVI, EXIT, JA, JEQI, JGTI
+from .sbpf_finance_wide import elf, emit_wallet, IX, MOVI, EXIT, JA, JEQI, JGTI, JLTI
 from .sbpf_finance_amm import CallAsm, K, emit_swap, emit_add_liquidity, emit_remove_liquidity, \
     emit_pump, emit_schedule, emit_muldiv_fn, emit_claim_cs
 
@@ -80,12 +80,24 @@ def full_image(source=None):
     n = len(text) // 8
     # Claim and Add Liquidity (the tightest margins) dispatch before the
     # bounce of opcodes above 8 back to the six-op chain.
-    head = [(JEQI, 2, "op2", 2), (JEQI, 2, "op5", 5), (JGTI, 2, None, 8)]
+    # Priority Cost (13) is last in the six-op chain; it jumps straight to
+    # its body instead of walking the chain's five opcode tests.
+    k = chain
+    while True:
+        c, rr, off, imm = struct.unpack_from("<BBhi", text, 8 * k)
+        if (c, rr) != (0x55, 0x02):
+            raise CompileError("six-op image: opcode 13 test not found in the dispatch chain")
+        if imm == 13:
+            break
+        k += off + 1
+    head = [(JEQI, 2, "op5", 5), (JEQI, 2, "op2", 2), (JLTI, 2, "tail", 9),
+            (JEQI, 2, k + 1, 13), (JA, 0, chain, 0)]
     tail, labels = tail_code()
+    labels = dict(labels, tail=0)
     code = b""
     for j, (c, r, label, imm) in enumerate(head):
         here = n + j
-        target = chain if label is None else n + len(head) + labels[label]
+        target = label if isinstance(label, int) else n + len(head) + labels[label]
         code += struct.pack("<BBhi", c, r, target - here - 1, imm)
     return elf(text + code + tail)
 
