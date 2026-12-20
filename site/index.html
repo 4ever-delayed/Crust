@@ -91,6 +91,16 @@ h2 span{color:var(--green)}
 .bar-row i{height:14px;flex:1;border-radius:3px;background:var(--soft)}
 .bar-row i.on{background:var(--green)}
 .bar-row b{font-family:var(--mono);text-align:right}
+.ntable{width:100%;border-collapse:collapse;font-size:14px}
+.ntable th,.ntable td{padding:10px 12px;border-bottom:1px solid var(--soft);text-align:left;vertical-align:top}
+.ntable th{font:600 11px var(--mono);letter-spacing:.1em;color:var(--muted);text-transform:uppercase}
+.ntable td.num{font-family:var(--mono);text-align:right;white-space:nowrap}
+.ntable td.num.win{color:var(--green)}
+.ntable td small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.evi{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:16px}
+.evi .wide{grid-column:span 2}
+.evi .card b.big{font:800 28px/1.1 var(--mono);letter-spacing:-.03em}
 .lean-list{margin:0;padding:0;list-style:none;display:grid;gap:8px;font-size:14px;color:var(--muted)}
 .lean-list b{color:var(--text);font-family:var(--mono)}
 .community{text-align:center}
@@ -100,7 +110,7 @@ h2 span{color:var(--green)}
 footer{border-top:1px solid var(--line);padding:28px 0 48px;color:var(--muted);font-size:13px}
 footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 footer a{color:var(--muted)}
-@media(max-width:960px){.hero{grid-template-columns:1fr;padding-top:48px}.grid4,.flow{grid-template-columns:1fr 1fr}.grid2{grid-template-columns:1fr}nav a.opt{display:none}}
+@media(max-width:960px){.evi{grid-template-columns:1fr}.evi .wide{grid-column:auto}.hero{grid-template-columns:1fr;padding-top:48px}.grid4,.flow{grid-template-columns:1fr 1fr}.grid2{grid-template-columns:1fr}nav a.opt{display:none}}
 @media(max-width:560px){.grid4,.flow{grid-template-columns:1fr}nav{gap:14px}.bar-row{grid-template-columns:1fr 44px}.bar-row .track{grid-column:1/-1;grid-row:2}.stat b{font-size:26px}}
 </style>
 </head>
@@ -112,6 +122,7 @@ footer a{color:var(--muted)}
     <a href="https://github.com/Solizardking/Crust/blob/main/docs/PUBLIC-QUICKSTART.md">Start here</a>
     <a href="#studio">Studio</a>
     <a class="opt" href="https://github.com/Solizardking/Crust/blob/main/docs/language.md">Language</a>
+    <a class="opt" href="#native">Native</a>
     <a class="opt" href="#research">Research</a>
     <a href="https://github.com/Solizardking/Crust">GitHub</a>
   </nav>
@@ -128,6 +139,7 @@ footer a{color:var(--muted)}
       <a class="btn" href="https://github.com/Solizardking/Crust">View GitHub</a>
     </div>
     <p class="note mono">python3 -m studio · http://127.0.0.1:8040 · no wallet, no live funds</p>
+    <p class="note"><a href="#native">New: native Solana token transfer, PDA-signed CPI and a finance port →</a></p>
   </div>
   <figure class="code" style="margin:0" aria-label="Crust policy and a synthetic fixture trace">
     <div class="top"><span>unlock.crust</span><span>policy · Crust source</span></div>
@@ -172,6 +184,49 @@ footer a{color:var(--muted)}
   </div>
 </div></section>
 
+<section id="native"><div class="wrap">
+  <p class="eyebrow">Native Solana</p>
+  <h2>From Crust source to <span>sBPF.</span></h2>
+  <p class="sub">The compiler emits reproducible sBPF ELFs for specific, scoped profiles, then replays them in LiteSVM with full receipts. Local compute only: no wallet, RPC, deployment or live fees. These are fixed lowerings for named targets, not general-purpose codegen.</p>
+  <div class="tablewrap"><table class="ntable">
+    <thead><tr><th>Workload</th><th>What was checked</th><th style="text-align:right">Result</th></tr></thead>
+    <tbody>
+      <tr><td><b>CTC1 transfer</b><small>880-byte ELF</small></td><td>147/147 fixtures matched against Pinocchio 0.10.2 O3; stale nonce rejected</td><td class="num win">95 CU <small>vs 127</small></td></tr>
+      <tr><td><b>CTC1 mint &amp; burn</b></td><td>151/151 fixtures matched</td><td class="num">97 / 95 CU</td></tr>
+      <tr><td><b>PDA-signed CPI</b><small>1,208-byte ELF</small></td><td>Runtime PDA derivation, nested signer check, nine rejections</td><td class="num">2,588 CU</td></tr>
+      <tr><td><b>CTC1 payout vault</b></td><td>PDA signs a payout through the unchanged CTC1 program; forced outer failure rolls back every write</td><td class="num">replayed</td></tr>
+      <tr><td><b>TypeScript client</b></td><td>Generated from one versioned ABI; bytes replayed against the native ELF</td><td class="num">matches</td></tr>
+    </tbody>
+  </table></div>
+  <div class="evi">
+    <article class="card">
+      <span class="chip ok"><span class="dot" aria-hidden="true"></span>Kernel-checked · E3</span>
+      <h3>Exact-ELF refinement</h3>
+      <b class="big">R1–R8</b>
+      <p>Lean 4.36.0 checks properties of the exact 880-byte CTC1 image: byte identity, in-bounds access, loads before stores and control flow. No <span class="mono">sorry</span>; only the standard axioms.</p>
+      <p class="scope">About this one artifact. It does not certify the vault or other compositions.</p>
+      <a class="more" href="https://github.com/Solizardking/Crust/blob/main/docs/ctc1-refinement-plan.md">Refinement plan →</a>
+    </article>
+    <article class="card wide">
+      <span class="chip ok"><span class="dot" aria-hidden="true"></span>Measured · 6 of 14 operations</span>
+      <h3>Finance port vs Rootbit v2.5.0</h3>
+      <div class="tablewrap"><table class="ntable">
+        <thead><tr><th>Operation</th><th style="text-align:right">Crust mean CU</th><th style="text-align:right">Rootbit mean CU</th></tr></thead>
+        <tbody>
+          <tr><td>Vesting</td><td class="num win">47.6</td><td class="num">68.0</td></tr>
+          <tr><td>Vault Coverage</td><td class="num win">50</td><td class="num">53</td></tr>
+          <tr><td>Rent Transition</td><td class="num win">55.6</td><td class="num">73.7</td></tr>
+          <tr><td>Compute Budget</td><td class="num win">61.4</td><td class="num">95.2</td></tr>
+          <tr><td>Priority Cost</td><td class="num win">89</td><td class="num">120.5</td></tr>
+          <tr><td>Block Fit</td><td class="num win">49.4</td><td class="num">71.9</td></tr>
+        </tbody>
+      </table></div>
+      <p class="scope">10,000 accepted cases per operation in the unmodified Rust/LiteSVM harness, full output account compared; 2,184-byte ELF. Crust implements 6 of Rootbit's 14 operations, so this is not a full-suite ranking or a formal proof.</p>
+      <a class="more" href="https://github.com/Solizardking/Crust/blob/main/benchmarks/README.md">Reproduce every number →</a>
+    </article>
+  </div>
+</div></section>
+
 <section id="research"><div class="wrap">
   <p class="eyebrow">Evidence &amp; research</p>
   <h2>Every number has a <span>scope.</span></h2>
@@ -192,7 +247,7 @@ footer a{color:var(--muted)}
       <h3>CPMM and bonding curve</h3>
       <p>A Raydium-style exact-input quote matched 10,012 of 10,012 offline integer fixtures, with a separate Lean model. Next: checked wide arithmetic, then a native target and a matched benchmark against Rattle's reference.</p>
       <p class="scope">No performance claim. No account changes, token CPI or native CU measurement yet.</p>
-      <a class="more" href="https://github.com/Solizardking/Crust/blob/main/native/PERFORMANCE.md">Benchmark rules →</a>
+      <a class="more" href="https://github.com/Solizardking/Crust/blob/main/docs/EDGENET-PQ-ROADMAP.md">EdgeNet &amp; PQ roadmap →</a>
     </article>
     <article class="card dash" style="grid-column:1/-1">
       <span class="chip"><span class="dot" aria-hidden="true"></span>Research note · Lean prover</span>
