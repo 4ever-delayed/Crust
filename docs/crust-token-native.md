@@ -31,8 +31,14 @@ with both balances and account metadata unchanged. On this local baseline:
 880-byte ELF, 95 CU on success, 12–90 CU across the tested rejection paths.
 The eight #40 Lean theorems independently replayed on Lean 4.36.0.
 Two additional Lean lemmas check mint/burn supply accounting in a mathematical
-model; the executable does not contain mint or burn. No executable refinement
-or equivalence to Solana's loader has been proved.
+model; the executable does not contain mint or burn.
+
+**Exact-ELF refinement (E3).** `native/check_ctc1_certificate.sh` kernel-checks
+that these exact 880 bytes return 0 with exactly the specified three writes
+when the CTC1 guards and `Crust.Token.allowed` hold on u64 values, and return 1
+with no writes otherwise. The loader, input serialization and sBPF semantics
+of the 12 opcodes used are trusted, not proved. See
+[ctc1-refinement-plan.md](ctc1-refinement-plan.md).
 
 ## Fair comparison and next gates
 
@@ -46,8 +52,8 @@ Passing these finite fixtures is necessary but not sufficient for comparable
 semantics; review the comparator code and pin compiler and runtime settings.
 
 Next targets are native mint/init/burn and supply checks, reusable typed account
-views and an explicit CPI interface, and executable refinement for the fixed
-layout. Keep native PQ off until there is a reviewed chain-native verifier and
+views and an explicit CPI interface, and the same exact-ELF refinement for the
+mint/burn image. Keep native PQ off until there is a reviewed chain-native verifier and
 binding benchmark; #40's detached integration is not a substitute. Include
 registry bytes, signatures, CU and any extra account funding in hybrid results.
 
