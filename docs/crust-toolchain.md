@@ -178,3 +178,5 @@ receipt writer; and Crust's fallback backends (prover v2 endpoint,
 Aristotle intake) have no rattle-prover counterpart — their evidence
 is labeled with its provenance and never upgraded to a local kernel
 verdict.
+
+See [the workbench guide](crust-workbench.md) to inspect model coverage and compact source as you save on Mac or Linux.
