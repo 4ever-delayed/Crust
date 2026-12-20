@@ -28,6 +28,7 @@ from .sbpf_finance_wide import (Asm, elf, prelude, emit_muldiv, _normalize, _knu
                                 LSHI, RSHI, MOV, MOVI, OR, ANDI, JA, JEQI, JNEI, JNE, JGT, JGTI, JGE, EXIT)
 
 JEQ, JLT, JLTI, JGEI, JLE = 0x1d, 0xad, 0xa5, 0x35, 0xbd
+ORI = 0x47
 CALL = 0x85
 
 
@@ -65,11 +66,10 @@ def emit_muldiv_fn(asm):
          floor(a*r9/d) at OUT+16 (the Claim lowering: three u64 divisions when
          d < 2^42, else a is shifted with d during normalization so each
          product is already the normalized dividend).
-    kn:  the Knuth digit loop (see ``emit_knuth_fn``)."""
+    ms:  mul_scale (see ``emit_mul_scale_fn``)."""
     op, jmp = asm.op, asm.jmp
-    knuth = lambda: asm.call("kn")
     asm.label("md")
-    emit_muldiv(asm, "md.fail")                              # Knuth tail inlined: hot path
+    emit_muldiv(asm, "md.fail", short=True, nonzero=True)   # every call site has d != 0                              # Knuth tail inlined: hot path
     op(MOV, 0, 6); op(MOVI, 5, i=0); op(EXIT)
     asm.label("md.fail"); op(MOVI, 5, i=1); op(EXIT)
     asm.label("mdc")
@@ -86,6 +86,24 @@ def emit_muldiv_fn(asm):
     emit_small_share(asm, 9, OUT + 16)
     op(EXIT)
     asm.label("cs.wide")
+    # d >= 2^42.  A share whose product fits u64 (x <= MAX / (a | 1) <=
+    # MAX / a) is one multiply and one u64 division.  If only one share is
+    # wide it goes through ``md`` (its quotient is at most x, so it fits).
+    op(MOV, 0, 8); op(ORI, 0, i=1); op(MOVI, 4, i=-1); op(DIV, 4, 0)
+    jmp(JGT, 3, 4, "cs.w1")
+    op(MUL, 3, 8); op(DIV, 3, 2); op(STX, 1, 3, OUT + 8)
+    jmp(JGT, 9, 4, "cs.m2")
+    op(MUL, 9, 8); op(DIV, 9, 2); op(STX, 1, 9, OUT + 16)
+    op(EXIT)
+    asm.label("cs.m2")
+    op(MOV, 6, 8); op(MOV, 7, 9); op(MOV, 8, 2); asm.call("md"); op(STX, 1, 0, OUT + 16)
+    op(EXIT)
+    asm.label("cs.w1")
+    jmp(JGT, 9, 4, "cs.long")
+    op(MUL, 9, 8); op(DIV, 9, 2); op(STX, 1, 9, OUT + 16)
+    op(MOV, 6, 8); op(MOV, 7, 3); op(MOV, 8, 2); asm.call("md"); op(STX, 1, 0, OUT + 8)
+    op(EXIT)
+    asm.label("cs.long")
     op(STX, 10, 3, -48); op(STX, 10, 9, -40)
     op(MOVI, 4, i=-1); op(RSHI, 4, i=32)
     _normalize(asm, also=(8,))
@@ -97,7 +115,6 @@ def emit_muldiv_fn(asm):
     _claim_wide_share(asm, 10, -48, OUT + 8)                 # Knuth tail inlined: hot path
     _claim_wide_share(asm, 10, -40, OUT + 16)
     op(EXIT)
-    emit_knuth_fn(asm, "kn")
     emit_mul_scale_fn(asm)
 MAX = (1 << 64) - 1
 BILLION = 10**9
@@ -283,14 +300,15 @@ def emit_add_liquidity(k):
     op(LDX, 2, 1, word(5)); jmp(JEQI, 2, 0, R, 0)
     op(LDX, 2, 1, word(3)); op(LDX, 3, 1, word(4)); op(MOV, 0, 2)
     op(OR, 0, 3); jmp(JEQI, 0, 0, R, 0)
+    zeros = []
     for name, dep, res in (("sa", 1, 3), ("sb", 2, 4)):
         zero, done = a.fresh("al.zero"), a.fresh("al.done")
-        op(LDX, 2, 1, word(res)); jmp(JEQI, 2, 0, zero, 0)
-        k.muldiv(name, ("v", dep), ("v", 5), ("v", res))     # > u64 rejects, as the kernel
-        jmp(JA, 0, 0, done)
-        a.label(zero)
-        op(MOVI, 2, i=-1); k.st(name, 2)
+        op(LDX, 8, 1, word(res)); jmp(JEQI, 8, 0, zero, 0)   # empty reserve: out of line
+        op(LDX, 6, 1, word(dep)); op(LDX, 7, 1, word(5))
+        a.call("md"); jmp(JNEI, 5, 0, R, 0)                  # > u64 rejects, as the kernel
+        k.st(name, 0)
         a.label(done)
+        zeros.append((zero, done, name))
     # delta = min(sa, sb).  On the side that attains it (reserve nonzero),
     # sa*res = dep*liq - rem with rem < res, so its cost is exactly
     # ceil(sa*res/liq) = dep - floor(rem/liq): rem = lo(dep*liq) - lo(sa*res).
@@ -301,7 +319,9 @@ def emit_add_liquidity(k):
     for side, (mine, dep, res, other, ores) in (("a", ("sa", 1, 3, "cb", 4)), ("b", ("sb", 2, 4, "ca", 3))):
         if side == "b":
             a.label(side_b)
-        k.ld(2, mine); jmp(JEQI, 2, 0, R, 0)
+        if side == "b":
+            k.ld(2, mine)                                    # side a falls through with r2 = sa
+        jmp(JEQI, 2, 0, R, 0)
         op(LDX, 3, 1, word(6)); jmp(JGT, 3, 2, R)            # delta < min_out
         k.st("delta", 2)
         op(LDX, 3, 1, word(res)); op(MUL, 3, 2)             # lo(delta*res)
@@ -316,6 +336,9 @@ def emit_add_liquidity(k):
     for name, dep in (("ca", 1), ("cb", 2)):
         k.ld(2, name); op(LDX, 3, 1, word(dep)); jmp(JGT, 2, 3, R)
     k.out(["delta", "ca", "cb", 0, 0])
+    for zero, done, name in zeros:
+        a.label(zero)
+        op(MOVI, 2, i=-1); k.st(name, 2); jmp(JA, 0, 0, done)
 
 
 def finish_shares(asm):

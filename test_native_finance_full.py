@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parent
 SRC = ROOT.joinpath("native/examples/finance_amm.crust").read_text()
 RECEIPT = json.loads(ROOT.joinpath("native/receipts/finance-full-14-op.json").read_text())
 FRESH = json.loads(ROOT.joinpath("native/receipts/finance-full-14-op-fresh.json").read_text())
-ELF_SHA256 = "a852adaf38f3a67b188c86aeab75178f1cd025e197f36219cb5cdbed5a618025"
+ELF_SHA256 = "b7cb6b158144b1ee0d9aa1c3425e6343d69e56125fb53b55f61df22e529cd3d1"
 U = 2**64 - 1
 
 
