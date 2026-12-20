@@ -2,6 +2,7 @@
 import argparse
 import json
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -26,6 +27,96 @@ def _cmd_check(args) -> int:
         print(exc.format(str(args.source)), file=sys.stderr)
         return 2
     print(f"{args.source}: ok")
+    return 0
+
+
+def _cmd_explain(args) -> int:
+    from chains import get_chain
+    from compiler.__main__ import _load_spec
+    try:
+        spec, _ = _load_spec(args.source)
+    except CompileError as exc:
+        print(exc.format(str(args.source)), file=sys.stderr)
+        return 2
+    report = {
+        "chain": spec.chain,
+        "spec": spec.name,
+        "fidelity": "model-level",
+        "verdict": "not_checked",
+        "proof_goals": [o.name for o in spec.obligations],
+        "not_modeled": get_chain(spec.chain).ABSTRACTS,
+        "checked_u64_helpers_preserved": False if spec.helpers else None,
+        "bytecode_verified": False,
+        "on_chain_verified": False,
+    }
+    if args.json:
+        print(json.dumps(report, ensure_ascii=False))
+    else:
+        print(f"{spec.name} ({spec.chain}): model-level; no proof run")
+        for goal in report["proof_goals"]:
+            print(f"  Pending check: {goal}")
+        print(f"Outside this model: {report['not_modeled']}.")
+        if spec.helpers:
+            print("Helpers use unbounded Nat in Lean, not checked u64.")
+        print("No bytecode or on-chain verification.")
+    return 0
+
+
+def _compact_snapshot(source):
+    from compiler.compact import compact_source
+    compacted = compact_source(source)
+    return {
+        "status": "ok",
+        "source_bytes": len(source.encode("utf-8")),
+        "compact_bytes": len(compacted.encode("utf-8")),
+        "source": compacted,
+    }
+
+
+def _watch_compact(path, interval=0.2):
+    last = None
+    while True:
+        try:
+            raw = path.read_bytes()
+            current = ("source", raw)
+        except OSError as exc:
+            current = ("unavailable", str(exc))
+        if current != last:
+            last = current
+            try:
+                if current[0] == "unavailable":
+                    report = {"status": "unavailable", "error": current[1]}
+                else:
+                    report = _compact_snapshot(current[1].decode("utf-8"))
+            except (CompileError, UnicodeError) as exc:
+                diagnostic = exc.format(str(path)) if isinstance(exc, CompileError) else str(exc)
+                report = {"status": "invalid", "error": diagnostic}
+            yield report
+        time.sleep(interval)
+
+
+def _cmd_compact(args) -> int:
+    if args.watch:
+        try:
+            for report in _watch_compact(args.source):
+                print(json.dumps(report, ensure_ascii=True), flush=True)
+        except KeyboardInterrupt:
+            return 0
+    try:
+        report = _compact_snapshot(args.source.read_bytes().decode("utf-8"))
+    except CompileError as exc:
+        print(exc.format(str(args.source)), file=sys.stderr)
+        return 2
+    except UnicodeError as exc:
+        print(f"crust: {exc}", file=sys.stderr)
+        return 2
+    except OSError as exc:
+        print(f"crust: {exc}", file=sys.stderr)
+        return 3
+    if args.json:
+        print(json.dumps(report, ensure_ascii=True))
+    else:
+        sys.stdout.buffer.write(report["source"].encode("utf-8"))
     return 0
 
 
@@ -102,6 +193,16 @@ def main(argv=None) -> int:
     p = sub.add_parser("check", help="parse and type-check a .crust file")
     p.add_argument("source", type=Path)
     p.set_defaults(func=_cmd_check)
+    p = sub.add_parser("explain", help="show proof goals and model limits without running proofs")
+    p.add_argument("source", type=Path)
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=_cmd_explain)
+    p = sub.add_parser("compact", help="strip source trivia without changing tokens")
+    p.add_argument("source", type=Path)
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument("--json", action="store_true")
+    mode.add_argument("--watch", action="store_true", help="emit JSON lines as the file is saved")
+    p.set_defaults(func=_cmd_compact)
     p = sub.add_parser("compile", help="compile a .crust file")
     p.add_argument("source", type=Path)
     p.add_argument("--target", choices=["python", "ir-json"])
