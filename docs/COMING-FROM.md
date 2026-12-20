@@ -40,7 +40,7 @@ outside an audited shape instead of guessing.
 | CTC1 transfer | 880 B ELF, 95 CU on success, 18/18 fixtures |
 | CTC1 mint/burn | 1,064 B ELF, 97 / 95 CU, 151/151 fixtures |
 | Pinocchio 0.10.2, same 147 cases ([#47](https://github.com/Solizardking/Crust/pull/47)) | 1,688 B / 127 CU at `opt-level=3`; 2,056 B / 259 CU at `opt-level=z` |
-| Lean | 8 transfer theorems, supply conservation, guard equivalence |
+| Lean | Exact-ELF refinement of the 880-byte transfer (R1–R8), supply conservation, guard equivalence |
 
 ```sh
 prove spl_transfer solana
@@ -103,8 +103,10 @@ Fee/value arithmetic and an abstract preverified-proof and spent-note gate.
 
 A verified receipt means Lean's kernel accepted every obligation **about the
 model** of that chain. It is not a proof about deployed bytecode. The one
-exception in progress is Solana, where native ELFs are replayed against a
-real runtime, and refinement from bytes to model is the next open gate.
+exception is Solana. Native ELFs are replayed against a real runtime, and the
+CTC1 transfer image has a kernel-checked refinement from its exact 880 bytes
+to the specification. It is scoped: the loader, serialization and opcode
+semantics are trusted. See [ctc1-refinement-plan.md](ctc1-refinement-plan.md).
 We'd rather you trust a smaller true claim than a bigger false one.
 
 ## Where to go next
