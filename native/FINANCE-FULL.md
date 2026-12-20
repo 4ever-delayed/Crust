@@ -167,3 +167,20 @@ python3 -m native.finance_full_score fresh "$out/bin/rootbit/full.so" --seed 202
 python3 -m native.finance_full_score sweep "$out/bin/rootbit/full.so" --rootbit "$ROOTBIT_ELF" --seeds 20261220 1 777 424242 99991 --count 56000
 python3 -m unittest -v test_native_finance_full
 ```
+
+## Automated reference rebuild
+
+CI can rebuild Rootbit's pinned 2.5 reference from source without redistributing
+its ELF. It verifies the resulting ELF hash and replays three fixed seeds on
+pull requests. The separate nightly corpus uses four seeds and 448,000 inputs.
+Its [baseline receipt](receipts/finance-full-14-op-nightly.json) records 439,040
+paired results, with one Add Liquidity rejection costing Crust 1 CU more
+(seed 257), no ties, no other losses, and no output disagreements. The gate
+compares the exact receipt, retains the 3-CU accepted Vault Coverage floor,
+and rejects any additional loss; the known loss is not counted as a win.
+The five-seed sweep above remains a separate receipt.
+
+```sh
+python3 -m native.finance_regression "$out/bin/rootbit/full.so" --rootbit "$ROOTBIT_ELF"
+python3 -m native.finance_regression "$out/bin/rootbit/full.so" --rootbit "$ROOTBIT_ELF" --suite nightly
+```
