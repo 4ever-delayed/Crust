@@ -107,10 +107,19 @@ def main():
                 if version_rpc.get("solana-core") != "4.3.2":
                     raise RuntimeError("unexpected local RPC version")
                 genesis = rpc(port, "getGenesisHash")
+                loader = Pubkey.from_string("BPFLoaderUpgradeab1e11111111111111111111111")
+                programdata, _ = Pubkey.find_program_address([bytes(program)], loader)
                 acc = rpc(port, "getAccountInfo", str(program), {"encoding": "base64"})["value"]
-                if (not acc or not acc["executable"] or
-                    base64.b64decode(acc["data"][0], validate=True) != image):
-                    raise RuntimeError("genesis program is not the exact executable")
+                if (not acc or not acc["executable"] or acc["owner"] != str(loader)
+                        or base64.b64decode(acc["data"][0], validate=True)
+                        != struct.pack("<I", 2) + bytes(programdata)):
+                    raise RuntimeError("unexpected genesis Program account")
+                payload = rpc(port, "getAccountInfo", str(programdata), {"encoding": "base64"})["value"]
+                if not payload or payload["executable"] or payload["owner"] != str(loader):
+                    raise RuntimeError("unexpected genesis ProgramData account")
+                raw = base64.b64decode(payload["data"][0], validate=True)
+                if len(raw) < 45 or raw[:4] != struct.pack("<I", 3) or raw[45:] != image:
+                    raise RuntimeError("genesis ProgramData does not contain the exact ELF")
                 cases = fixtures()
                 max_units = 0
                 for idx, (data, accept) in enumerate(cases):
