@@ -115,3 +115,9 @@ footer a{color:var(--muted)}
   textarea{height:300px}
 }
 @media(max-width:420px){.targets{grid-template-columns:1fr 1fr;gap:6px}.target{gap:8px;padding:10px}.symbol{width:28px;height:28px;font-size:17px}.target small{font-size:10px}.top{gap:8px;padding:8px 12px}main{padding:16px 12px}.tab{padding:12px 8px;font-size:13px}}
+.payment > div{min-width:0}
+.payment pre{max-height:320px;overflow-wrap:anywhere}
+.payment summary{cursor:pointer;padding:8px 0}
+.payment select{max-width:100%}
+.payment p{margin-bottom:12px}
+.payment button{margin-bottom:10px}

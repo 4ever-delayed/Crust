@@ -14,6 +14,7 @@ out=$(mktemp -d)
 
 | Workload | What was measured | Reproduce |
 |---|---|---|
+| Payment vault | 19 local cases, 2,827 CU on payout including CPI, 2,424-byte caller | [Studio and replay](../native/PAYMENT.md) · [receipt](../native/receipts/payment.json) |
 | CTC1 transfer quickstart | 95 CU accepted, 81 CU for stale nonce; 880-byte ELF | `python -m native.token_quickstart --out-dir "$out/token-demo"` · [receipt](../native/receipts/ctc1-quickstart.json) |
 | CTC1 transfer fixtures | 147/147 matched and successful transfer at 95 CU | `python -m native.token_replay "$out/token-demo/transfer.so"` · [Pinocchio comparison](https://github.com/Solizardking/Crust/pull/47) |
 | CTC1 mint and burn | 151/151 matched; mint 97 CU, burn 95 CU | Compile `stdlib/token_supply.crust` with `--target sbpf-token-supply`, then `python -m native.supply_replay /path/to/supply.so` · [recipe and scope](../docs/crust-token-native.md) |

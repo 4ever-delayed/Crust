@@ -125,3 +125,15 @@ export function transferInstruction(programId: string, source: string,
     data: encodeTransfer(input),
   };
 }
+
+/** Fixed vault profile. The source PDA signs only inside the CPI. */
+export function payoutInstruction(programId: string, source: string, destination: string,
+    state: string, controller: string, token: string, input: Transfer) {
+  const accounts = [source, destination, state, controller, token];
+  if (new Set([...accounts, programId]).size !== 6) throw new Error("Duplicate vault account");
+  return {
+    programId,
+    keys: accounts.map((pubkey, i) => ({pubkey, isSigner: i === 3, isWritable: i < 3})),
+    data: encodeTransfer(input),
+  };
+}

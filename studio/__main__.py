@@ -13,7 +13,7 @@ STATIC = {"/": ("index.html", "text/html; charset=utf-8"),
           "/studio.css": ("studio.css", "text/css; charset=utf-8"),
           "/studio.js": ("studio.js", "text/javascript; charset=utf-8"),
           "/favicon.svg": ("favicon.svg", "image/svg+xml")}
-POSTS = {"/api/check", "/api/run", "/api/prover", "/api/shield", "/api/edgenet"}
+POSTS = {"/api/payment", "/api/check", "/api/run", "/api/prover", "/api/shield", "/api/edgenet"}
 
 
 class LocalHandler(BaseHTTPRequestHandler):

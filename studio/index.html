@@ -79,6 +79,23 @@
     </section>
   </div>
 
+  <section class="panel shield payment" aria-labelledby="payment-title">
+    <div>
+      <p class="eyebrow">LITESVM · LOCAL ONLY</p>
+      <h2 id="payment-title">Crust Token payment vault</h2>
+      <p>Pay 30 units to a fixed recipient. Inspect the PDA signature, allowance and rollback checks in a fresh VM. Requires Node 24 and solders 0.29.0.</p>
+      <button class="outline" id="payment" type="button">Run vault fixture</button>
+      <button class="outline" id="payment-save" type="button" disabled>Download receipt</button>
+      <p id="payment-status" role="status">Runtime evidence only. Studio does not check the Lean model.</p>
+      <label>Case <select id="payment-case" disabled></select></label>
+    </div>
+    <div>
+      <pre id="payment-state">Run the fixture to see balances and compute units.</pre>
+      <details><summary>Selected instruction · generated base plus case changes</summary><pre id="payment-ix"></pre></details>
+      <details><summary>Selected invocation log</summary><pre id="payment-log"></pre></details>
+    </div>
+  </section>
+
   <section class="panel shield" aria-labelledby="shield-title">
     <div><p class="eyebrow">CRUST SHIELD · RESEARCH</p><h2 id="shield-title">Post-quantum lab</h2><p>Generate an ephemeral ML-DSA-44 demo signature over synthetic evidence and test a changed intent. No wallet keys, no live transfers, no encryption.</p></div>
     <div><button class="outline" id="shield" type="button">Run detached demo</button><pre id="shield-state">Not run · optional dependency</pre></div>
