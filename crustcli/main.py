@@ -223,6 +223,20 @@ def _cmd_pq(args) -> int:
         return 3
 
 
+def _cmd_omni(args) -> int:
+    from compiler.omnichain import compile_omni
+    try:
+        report = compile_omni(args.source.read_text(encoding="utf-8"), args.out_dir)
+    except CompileError as exc:
+        print(exc.format(str(args.source)), file=sys.stderr)
+        return 2
+    except (OSError, UnicodeError) as exc:
+        print(f"crust omni: {exc}", file=sys.stderr)
+        return 3
+    print(json.dumps(report, sort_keys=True))
+    return 0
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(
         prog="crust",
@@ -273,6 +287,10 @@ def main(argv=None) -> int:
             a.add_argument("--trusted-key", type=Path, required=True)
             a.add_argument("--signature", type=Path, required=True)
         a.set_defaults(func=_cmd_pq)
+    p = sub.add_parser("omni", help="compile an omni spec for Solana and Ethereum models")
+    p.add_argument("source", type=Path)
+    p.add_argument("--out-dir", type=Path, required=True)
+    p.set_defaults(func=_cmd_omni)
     args = parser.parse_args(argv)
     if args.command == "compile" and not args.chain and not args.target:
         parser.error("compile requires --target or --chain")
