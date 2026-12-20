@@ -1,0 +1,114 @@
+{
+  "schema": "crust/finance-full/v1",
+  "rootbit_commit": "e582f7d8cfd868076718add547b241a0d04b6fce",
+  "harness": "unmodified decisions --full rootbit; Rust 1.100.1; LiteSVM 0.18.1",
+  "case_count": 140000,
+  "rootbit_bytes": 10248,
+  "crust_bytes": 22408,
+  "crust_sha256": "98800b21776755a403a6c64cceb12835d696bdf16044e07debca2bced519d263",
+  "corpus_sha256": "9efd6a62061d39bcda875181901b6516611bc8c7f90e9a1c9c04f7196245d0db",
+  "rootbit_csv_sha256": "a3f6d6fb04983ab88253ec1c2a7359cb64a1fc14ae21d6c890c40980aa96f832",
+  "crust_csv_sha256": "5237057b4a603f3cf1d9b1005fdc0534b1be51c3fe530c9bfab79f29e101ee14",
+  "rootbit_sum_cu": 33214245,
+  "crust_sum_cu": 27316154,
+  "operations": {
+    "1": {
+      "rootbit_mean": 112.2676,
+      "crust_mean": 58.1388,
+      "wins": 10000,
+      "ties": 0,
+      "losses": 0
+    },
+    "2": {
+      "rootbit_mean": 233.6341,
+      "crust_mean": 138.8227,
+      "wins": 10000,
+      "ties": 0,
+      "losses": 0
+    },
+    "3": {
+      "rootbit_mean": 416.4177,
+      "crust_mean": 243.175,
+      "wins": 10000,
+      "ties": 0,
+      "losses": 0
+    },
+    "4": {
+      "rootbit_mean": 418.7695,
+      "crust_mean": 245.1509,
+      "wins": 10000,
+      "ties": 0,
+      "losses": 0
+    },
+    "5": {
+      "rootbit_mean": 471.7976,
+      "crust_mean": 478.9021,
+      "wins": 5044,
+      "ties": 77,
+      "losses": 4879
+    },
+    "6": {
+      "rootbit_mean": 251.8807,
+      "crust_mean": 251.6633,
+      "wins": 5512,
+      "ties": 453,
+      "losses": 4035
+    },
+    "7": {
+      "rootbit_mean": 465.6921,
+      "crust_mean": 406.1121,
+      "wins": 10000,
+      "ties": 0,
+      "losses": 0
+    },
+    "8": {
+      "rootbit_mean": 468.6756,
+      "crust_mean": 520.664,
+      "wins": 7430,
+      "ties": 0,
+      "losses": 2570
+    },
+    "9": {
+      "rootbit_mean": 68.0066,
+      "crust_mean": 53.5744,
+      "wins": 10000,
+      "ties": 0,
+      "losses": 0
+    },
+    "10": {
+      "rootbit_mean": 53,
+      "crust_mean": 56,
+      "wins": 0,
+      "ties": 0,
+      "losses": 10000
+    },
+    "11": {
+      "rootbit_mean": 73.7206,
+      "crust_mean": 61.6266,
+      "wins": 10000,
+      "ties": 0,
+      "losses": 0
+    },
+    "12": {
+      "rootbit_mean": 95.2113,
+      "crust_mean": 67.3826,
+      "wins": 10000,
+      "ties": 0,
+      "losses": 0
+    },
+    "13": {
+      "rootbit_mean": 120.5,
+      "crust_mean": 95,
+      "wins": 10000,
+      "ties": 0,
+      "losses": 0
+    },
+    "14": {
+      "rootbit_mean": 71.8511,
+      "crust_mean": 55.4029,
+      "wins": 10000,
+      "ties": 0,
+      "losses": 0
+    }
+  }
+}

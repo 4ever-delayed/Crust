@@ -14,6 +14,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("elf", type=Path)
     p.add_argument("oracle_repo", type=Path)
+    p.add_argument("--full", action="store_true", help="test integrated operations 1–14")
     args = p.parse_args()
     def git(*parts):
         return subprocess.check_output(["git","-C",str(args.oracle_repo),*parts], text=True).strip()
@@ -42,7 +43,9 @@ def main():
     origin = Account(10_000_000,bytes([255])*48,pid)
     rng = random.Random(804216)
     results = {}
-    for op in range(3,9):
+    operations = range(1,15) if args.full else range(3,9)
+    count = len(operations)*2000
+    for op in operations:
         hits = misses = 0
         for i in range(2000):
             payload = list(candidate(op,rng))
@@ -66,8 +69,8 @@ def main():
             if accepted != bool(expected[0]) or after != want:
                 raise RuntimeError((op,i,payload,expected,accepted,after))
         results[op] = dict(accepted=hits,rejected=misses)
-    print(json.dumps(dict(schema="crust/finance-heavy-fresh/v1", case_count=12000,
-                          matched=12000, oracle_commit=PIN, solders=__version__,
+    print(json.dumps(dict(schema="crust/finance-full-fresh/v1" if args.full else "crust/finance-heavy-fresh/v1",
+                          case_count=count, matched=count, oracle_commit=PIN, solders=__version__,
                           elf_sha256=hashlib.sha256(raw).hexdigest(), operations=results),indent=2))
 
 if __name__ == "__main__":
