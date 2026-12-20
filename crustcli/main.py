@@ -121,7 +121,7 @@ def _cmd_compact(args) -> int:
 
 
 def _cmd_compile(args) -> int:
-    if args.target in ("sbpf-canary", "sbpf-hello", "sbpf-counter", "sbpf-anton", "sbpf-token", "sbpf-token-supply", "sbpf-pda-cpi", "sbpf-finance", "sbpf-ctc1-vault"):
+    if args.target in ("sbpf-canary", "sbpf-hello", "sbpf-counter", "sbpf-anton", "sbpf-token", "sbpf-token-supply", "sbpf-pda-cpi", "sbpf-finance", "sbpf-payment", "sbpf-ctc1-vault"):
         from compiler.sbpf_canary import compile_sbpf
         from compiler.sbpf_hello import compile_hello
         from compiler.sbpf_counter import compile_counter
@@ -131,10 +131,11 @@ def _cmd_compile(args) -> int:
         from compiler.sbpf_pda_cpi import compile_pda_cpi
         from compiler.sbpf_finance import compile_finance
         from compiler.sbpf_vault import compile_vault
+        from compiler.sbpf_payment import compile_payment
         emit = {"sbpf-canary": compile_sbpf, "sbpf-hello": compile_hello,
                 "sbpf-counter": compile_counter, "sbpf-anton": compile_anton,
                 "sbpf-token": compile_token, "sbpf-token-supply": compile_supply,
-                "sbpf-pda-cpi": compile_pda_cpi, "sbpf-finance": compile_finance, "sbpf-ctc1-vault": compile_vault}[args.target]
+                "sbpf-pda-cpi": compile_pda_cpi, "sbpf-finance": compile_finance, "sbpf-payment": compile_payment, "sbpf-ctc1-vault": compile_vault}[args.target]
         try:
             artifact = emit(args.source.read_text(encoding="utf-8"))
             # Exclusive creation avoids replacing input or an existing build.
@@ -146,6 +147,8 @@ def _cmd_compile(args) -> int:
         except (OSError, UnicodeError) as exc:
             print(f"crust: {exc}", file=sys.stderr)
             return 3
+        if args.target in ("sbpf-payment", "sbpf-ctc1-vault"):
+            print("Local fixture only. Do not deploy or fund.", file=sys.stderr)
         print(f"{args.out}: {len(artifact)} bytes (experimental sBPF v3: {args.target})")
         return 0
     import compiler.__main__ as compiler_cli
@@ -265,7 +268,7 @@ def main(argv=None) -> int:
     p.set_defaults(func=_cmd_compact)
     p = sub.add_parser("compile", help="compile a .crust file")
     p.add_argument("source", type=Path)
-    p.add_argument("--target", choices=["python", "ir-json", "sbpf-canary", "sbpf-hello", "sbpf-counter", "sbpf-anton", "sbpf-token", "sbpf-token-supply", "sbpf-pda-cpi", "sbpf-finance", "sbpf-ctc1-vault"])
+    p.add_argument("--target", choices=["python", "ir-json", "sbpf-canary", "sbpf-hello", "sbpf-counter", "sbpf-anton", "sbpf-token", "sbpf-token-supply", "sbpf-pda-cpi", "sbpf-finance", "sbpf-payment", "sbpf-ctc1-vault"])
     p.add_argument("--out", type=Path)
     p.add_argument("--chain",
                    choices=["solana", "bitcoin", "ethereum", "zcash"])

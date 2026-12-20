@@ -58,7 +58,7 @@ function download(text, filename, type) {
   const a = document.createElement("a"); a.href = url; a.download = filename;
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-const operations = ["check","run","prove","shield","edge-connect","reset"];
+const operations = ["payment","check","run","prove","shield","edge-connect","reset"];
 async function action(fn) {
   if (busy) return;
   busy = true; operations.forEach(id => $(id).disabled = true);
@@ -148,3 +148,48 @@ $("download-receipt").addEventListener("click", () => download(artifacts.receipt
 $("download-proof").addEventListener("click", () => download(artifacts.proof,"Generated.lean","text/plain"));
 (async () => {try {snippets=await api("/api/examples"); source.value=snippets.policy; count();message("Ready.");}
 catch(error){message(failure(error,"Backend unavailable"),true);}})();
+
+let paymentReceipt;
+const picker = $("payment-case");
+function showPayment() {
+  if (!paymentReceipt) return;
+  const row = paymentReceipt.cases[picker.selectedIndex];
+  $("payment-ix").textContent = JSON.stringify({...paymentReceipt.instruction, keys:row.keys, data:row.data_hex}, null, 2);
+  const change = key => row.before[key] + " → " + row.after[key];
+  $("payment-state").textContent = [
+    (row.accepted ? "Accepted" : "Rejected") + " · " + row.cu + " CU",
+    row.cpi ? "Token CPI invoked" : "Stopped before CPI",
+    "Vault balance     " + change("source"),
+    "Recipient         " + change("destination"),
+    "Remaining limit   " + change("remaining"),
+    "Vault nonce       " + change("vault_nonce"),
+    "Source nonce      " + change("source_nonce"),
+    row.accounts_unchanged ? "All three accounts unchanged" : "Payout committed locally"
+  ].join("\n");
+  $("payment-log").textContent = ["Case data (hex) " + row.data_hex,
+    "Controller " + row.controller, "Signer " + row.signed, ...row.logs].join("\n");
+}
+picker.addEventListener("change", showPayment);
+$("payment").addEventListener("click", () => action(async () => {
+  paymentReceipt = null;
+  picker.disabled = $("payment-save").disabled = true;
+  picker.replaceChildren();
+  for (const id of ["payment-state","payment-log","payment-ix"]) $(id).textContent = "";
+  $("payment-status").textContent = "Replaying locally…";
+  try {
+    paymentReceipt = await api("/api/payment", {});
+    for (const row of paymentReceipt.cases) picker.add(new Option(row.case, row.case));
+    picker.value = "payout";
+    showPayment();
+    $("payment-status").textContent = paymentReceipt.cases.length +
+      " cases matched · Local runtime only · Lean unchecked";
+    picker.disabled = $("payment-save").disabled = false;
+  } catch (error) {
+    $("payment-status").textContent = error.message;
+    throw error;
+  }
+}));
+$("payment-save").addEventListener("click", () => {
+  if (paymentReceipt) download(JSON.stringify(paymentReceipt, null, 2) + "\n",
+    "crust-payment.json", "application/json");
+});

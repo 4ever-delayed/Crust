@@ -51,6 +51,9 @@ jobs:
           cmp native/receipts/ctc1-quickstart.json "$RUNNER_TEMP/ctc1-sdk.json"
           python -m native.vault_replay > "$RUNNER_TEMP/ctc1-vault.json"
           cmp native/receipts/ctc1-vault-litesvm.json "$RUNNER_TEMP/ctc1-vault.json"
+          python -m unittest test_native_payment
+          python -m crustcli compile native/examples/vault.crust --target sbpf-payment --out "$RUNNER_TEMP/payment.so"
+          python -m native.payment_preflight "$RUNNER_TEMP/payment.so" --cluster local > "$RUNNER_TEMP/payment.json"
           python -m native.reference_differential | tee "$RUNNER_TEMP/checked-debit.json"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -58,8 +61,26 @@ jobs:
           path: |
             ${{ runner.temp }}/ctc1/receipt.json
             ${{ runner.temp }}/ctc1-vault.json
+            ${{ runner.temp }}/payment.json
             ${{ runner.temp }}/hello.json
             ${{ runner.temp }}/counter.json
             ${{ runner.temp }}/checked-debit.json
           if-no-files-found: error
           retention-days: 7
+
+  payment-model:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check standalone policy with the repository Lean toolchain
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y elan
+          elan toolchain install "$(cat lean-toolchain)"
+          lean --version
+          lean -DwarningAsError=true native/PaymentPolicy.lean | tee "$RUNNER_TEMP/payment-model.log"
+          if grep -Eq 'sorryAx|native_decide|ofReduceBool' "$RUNNER_TEMP/payment-model.log"; then exit 1; fi
