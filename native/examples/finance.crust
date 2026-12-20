@@ -1,0 +1,7 @@
+fn available(gross: u64, reserved: u64, owed: u64, pending: u64) -> u64 {
+    gross - reserved - owed - pending
+}
+
+fn block_fit(block: u64, allocated: u64, hottest: u64, units: u64, space: u64) -> bool {
+    block + units <= 50000000 && allocated + space <= 50000000 && hottest + units <= 20000000
+}
