@@ -36,6 +36,8 @@ python3 -m studio
 
 The fixture run accepts the matching receipt and rejects a replay. Open the loopback URL printed by **Crust Studio** to edit the policy, inspect typed IR, and download an unsigned fixture result. Studio can generate a Lean artifact, but it does not run the kernel. See the [pinned Lean replay instructions](P0.md).
 
+[Run the compiler, prover, and client workflow](docs/verification-workflow.md).
+
 ## What ships today
 
 | Target | In this preview |
