@@ -1,0 +1,203 @@
+"""Score the native Crust 14-op finance ELF against Rootbit v2.5.0.
+
+score: pair an unmodified ``decisions --full rootbit`` CSV for the Crust ELF
+       with the pinned Rootbit baseline CSV, case by case, on the full
+       140,000-case official corpus.
+fresh: replay fresh seeded cases for all 14 opcodes, including rejections and
+       boundary values, on Solders LiteSVM against ``native.finance_reference``
+       (Python big integers).  A rejection must fail with the account unchanged.
+"""
+import argparse
+import csv
+import hashlib
+import json
+import random
+import struct
+from pathlib import Path
+
+from native.finance_reference import reference
+
+ROOTBIT = "e582f7d8cfd868076718add547b241a0d04b6fce"
+BASELINE = "a3f6d6fb04983ab88253ec1c2a7359cb64a1fc14ae21d6c890c40980aa96f832"
+CORPUS = "9efd6a62061d39bcda875181901b6516611bc8c7f90e9a1c9c04f7196245d0db"
+ROOTBIT_ELF_BYTES = 10248
+U = (1 << 64) - 1
+NAMES = {1: "Wallet", 2: "Claim", 3: "Swap (input fee)", 4: "Swap (output fee)", 5: "Add Liquidity",
+         6: "Remove Liquidity", 7: "Pump Curve", 8: "Fee Schedule", 9: "Vesting", 10: "Vault Coverage",
+         11: "Rent Transition", 12: "Compute Budget", 13: "Priority Cost", 14: "Block Fit"}
+
+
+def digest(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def stats(values):
+    s = sorted(values)
+    return dict(mean=round(sum(s) / len(s), 4), min=s[0], p95=s[(len(s) * 95 + 99) // 100 - 1], max=s[-1])
+
+
+def rows(path):
+    with open(path) as f:
+        return {(int(r["operation"]), int(r["case"])): (int(r["cu"]), int(r["bytes"])) for r in csv.DictReader(f)}
+
+
+def score(a):
+    if digest(a.baseline) != BASELINE:
+        raise SystemExit("baseline differs from the pinned Rootbit Rust CSV")
+    if digest(a.corpus) != CORPUS:
+        raise SystemExit("corpus differs from the pinned official 140,000-case corpus")
+    base, native = rows(a.baseline), rows(a.candidate)
+    if base.keys() != native.keys() or len(base) != 140_000:
+        raise SystemExit("paired keys or counts differ")
+    size = a.elf.stat().st_size
+    if {b for _, b in native.values()} != {size}:
+        raise SystemExit("harness ELF size differs from the scored ELF")
+    per_op, wins, ties, losses = {}, 0, 0, 0
+    for op in range(1, 15):
+        pairs = [(base[k][0], native[k][0]) for k in sorted(base) if k[0] == op]
+        w, t, l = (sum(y < x for x, y in pairs), sum(y == x for x, y in pairs), sum(y > x for x, y in pairs))
+        wins, ties, losses = wins + w, ties + t, losses + l
+        per_op[NAMES[op]] = dict(opcode=op, count=len(pairs), rootbit=stats(x for x, _ in pairs),
+                                 crust=stats(y for _, y in pairs), wins=w, ties=t, losses=l)
+    every = [(base[k][0], native[k][0]) for k in base]
+    print(json.dumps(dict(
+        schema="crust/native-finance-full/v1",
+        scope="one native Crust ELF for all 14 opcodes vs the full 14-op Rootbit v2.5.0 reference ELF",
+        harness="unmodified decisions --full rootbit (Rust 1.100.1, LiteSVM 0.18.1); output account asserted by the harness",
+        rootbit_commit=ROOTBIT, corpus_sha256=CORPUS, baseline_csv_sha256=BASELINE,
+        native_csv_sha256=digest(a.candidate), case_count=len(every),
+        elf_bytes=size, rootbit_elf_bytes=ROOTBIT_ELF_BYTES, elf_sha256=digest(a.elf),
+        aggregate=dict(rootbit=stats(x for x, _ in every), crust=stats(y for _, y in every),
+                       wins=wins, ties=ties, losses=losses),
+        per_operation=per_op,
+    ), indent=2))
+    if losses or ties:
+        raise SystemExit(1)
+
+
+# Boundary palette: kernel thresholds and word-size edges, each with +-1.
+EDGES = sorted({e + d for e in (0, 2, 10, 12, 20, 64, 128, 1000, 1024, 10_000, 10_225, 16_320, 32_768, 65_535,
+                                262_144, 500_000, 1_400_000, 5_000_000, 10_000_000, 16_777_215, 20_000_000,
+                                50_000_000, 67_108_864, 890_000_000, 10**9, 1 << 32, 91_492_610_144, 1 << 42,
+                                10**11, 30_000_000_000, 793_100_000_000_000, 1_073_000_000_000_000, 10**18,
+                                1 << 63, U)
+                for d in (-1, 0, 1) if 0 <= e + d <= U})
+
+
+def _word(rng):
+    pick = rng.random()
+    if pick < 0.3:
+        return rng.choice(EDGES)
+    if pick < 0.6:
+        return rng.getrandbits(rng.randint(1, 64))
+    return rng.randint(0, 10 ** rng.randint(1, 19)) & U
+
+
+def _realistic(rng, op):
+    """Mostly-valid inputs per opcode, so accepts and rejects both occur."""
+    r, b = rng.randint, lambda n: rng.getrandbits(n)
+    w = [_word(rng) for _ in range(9)]
+    if op in (3, 4):
+        w[:7] = [b(r(20, 64)), b(r(20, 64)), b(r(0, 40)), b(r(0, 40)), b(r(1, 60)), r(400_000, 900_000_000), r(0, 10_001)]
+    elif op == 5:
+        w[:6] = [b(r(1, 64)), b(r(1, 64)), b(r(0, 64)), b(r(0, 64)), b(r(0, 64)), b(r(0, 20))]
+    elif op == 6:
+        d = b(r(1, 64)); w[:6] = [r(0, d), b(r(0, 64)), b(r(0, 64)), d, b(r(0, 30)), b(r(0, 30))]
+    elif op == 7:
+        w[:2] = [r(9_000_000, 10**12), r(9_000_000, 10**11)]
+    elif op == 8:
+        w[:9] = [r(0, 3), r(400_000, 900_000_000), r(0, 70_000), r(0, 5_000), r(0, 12_000),
+                 b(r(1, 40)), b(r(1, 40)), r(0, 17_000_000), r(0, 17_000_000)]
+    elif op == 1:
+        w[:5] = [r(9_000_000, 10**12), b(r(1, 64)), r(0, 10_001), b(r(1, 64)), b(r(1, 64))]
+    elif op == 2:
+        t = b(r(1, 64)); w[:4] = [r(0, t), t, r(0, t), b(r(1, 64))]
+    elif op == 9:
+        w[:6] = [b(r(1, 40)), b(r(0, 20)), b(r(1, 60)), b(r(1, 40)), b(r(1, 20)), b(r(1, 40))]
+    elif op == 10:
+        w[:8] = [b(64), b(61), b(61), b(61), b(64), b(61), b(61), b(61)]
+    elif op == 11:
+        size = r(0, 10_485_761)
+        w[:6] = [b(r(0, 40)), size, b(r(0, 40)), rng.choice([size, r(0, 10_485_761)]), r(0, 1 << 32), r(0, 3)]
+    elif op == 12:
+        w[:6] = [r(0, 2), r(0, 1 << 32), r(0, 1 << 32), 1024 * r(31, 257), b(r(0, 64)), r(0, 65_536)]
+    elif op == 13:
+        w[:9] = [r(0, 13), r(0, 16_321), r(0, 16_321), r(0, 16_321), r(0, 65), b(r(0, 20)),
+                 r(0, 1_400_001), r(0, 67_108_865), b(r(0, 64))]
+    elif op == 14:
+        w[:5] = [r(0, 50_000_001), r(0, 50_000_001), r(0, 20_000_001), b(r(0, 32)), b(r(0, 32))]
+    return w
+
+
+def fresh(a):
+    from solders.account import Account
+    from solders.instruction import AccountMeta, Instruction
+    from solders.keypair import Keypair
+    from solders.litesvm import LiteSVM
+    from solders.pubkey import Pubkey
+    from solders.transaction import Transaction
+    from solders.transaction_metadata import TransactionMetadata
+    vm = LiteSVM()
+    payer = Keypair.from_seed(bytes(range(32)))
+    vm.airdrop(payer.pubkey(), 10**12)
+    pid, key = Pubkey.from_bytes(bytes([42]) * 32), Pubkey.from_bytes(bytes([43]) * 32)
+    vm.add_program(pid, a.elf.read_bytes())
+    origin = Account(10_000_000, b"\xff" * 48, pid)
+    rng = random.Random(a.seed)
+    h, mismatches = hashlib.sha256(), 0
+    tally = {NAMES[op]: dict(accepted=0, rejected=0) for op in NAMES}
+    cu = {NAMES[op]: [] for op in NAMES}
+    extra = [0, 15, U]                                       # unknown opcodes reject
+    for n in range(a.count):
+        op = 1 + n % 14 if n % 50 else rng.choice(extra)
+        w = _realistic(rng, op) if rng.random() < 0.7 else [_word(rng) for _ in range(9)]
+        v = [op, *w]
+        vm.expire_blockhash()
+        vm.set_account(key, origin)
+        ix = Instruction(pid, struct.pack("<10Q", *v), [AccountMeta(key, False, True)])
+        result = vm.send_transaction(Transaction.new_signed_with_payer([ix], payer.pubkey(), [payer], vm.latest_blockhash()))
+        ok = isinstance(result, TransactionMetadata)
+        out = struct.unpack("<6Q", bytes(vm.get_account(key).data))
+        expected = reference(v)
+        name = NAMES.get(op)
+        if expected is None:
+            if name:
+                tally[name]["rejected"] += 1
+            mismatches += ok or out != (U,) * 6
+        else:
+            tally[name]["accepted"] += 1
+            mismatches += not ok or out != expected
+            if ok:
+                units = result.compute_units_consumed
+                cu[name].append(units() if callable(units) else units)
+        h.update(struct.pack("<10Q?6Q", *v, ok, *out))
+    print(json.dumps(dict(
+        schema="crust/native-finance-full-fresh/v1",
+        scope="fresh seeded cases for all 14 opcodes (plus unknown opcodes) on Solders LiteSVM vs Python big integers; includes rejections and boundary values",
+        seed=a.seed, case_count=a.count, by_operation=tally,
+        mismatches=mismatches, rejection_account_unchanged=mismatches == 0,
+        elf_bytes=a.elf.stat().st_size, elf_sha256=digest(a.elf), results_sha256=h.hexdigest(),
+        success_cu={k: stats(v) for k, v in cu.items() if v},
+    ), indent=2))
+    if mismatches:
+        raise SystemExit(1)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest="cmd", required=True)
+    s = sub.add_parser("score")
+    for name in ("baseline", "candidate", "corpus", "elf"):
+        s.add_argument(name, type=Path)
+    s.set_defaults(fn=score)
+    f = sub.add_parser("fresh")
+    f.add_argument("elf", type=Path)
+    f.add_argument("--seed", type=int, required=True)
+    f.add_argument("--count", type=int, default=28_000)
+    f.set_defaults(fn=fresh)
+    a = parser.parse_args()
+    a.fn(a)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,298 @@
+{
+  "schema": "crust/native-finance-full/v1",
+  "scope": "one native Crust ELF for all 14 opcodes vs the full 14-op Rootbit v2.5.0 reference ELF",
+  "harness": "unmodified decisions --full rootbit (Rust 1.100.1, LiteSVM 0.18.1); output account asserted by the harness",
+  "rootbit_commit": "e582f7d8cfd868076718add547b241a0d04b6fce",
+  "corpus_sha256": "9efd6a62061d39bcda875181901b6516611bc8c7f90e9a1c9c04f7196245d0db",
+  "baseline_csv_sha256": "a3f6d6fb04983ab88253ec1c2a7359cb64a1fc14ae21d6c890c40980aa96f832",
+  "native_csv_sha256": "c9c6cf60a4e81c792a8c52930b3fc493d4499948fdca384ad48adae6fb576080",
+  "case_count": 140000,
+  "elf_bytes": 10200,
+  "rootbit_elf_bytes": 10248,
+  "elf_sha256": "01551180cde0929acf8454001f86a141ed6d66b13eb6baad9bdc50fd4e325d5d",
+  "aggregate": {
+    "rootbit": {
+      "mean": 237.2446,
+      "min": 50,
+      "p95": 488,
+      "max": 2367
+    },
+    "crust": {
+      "mean": 162.5373,
+      "min": 37,
+      "p95": 410,
+      "max": 700
+    },
+    "wins": 140000,
+    "ties": 0,
+    "losses": 0
+  },
+  "per_operation": {
+    "Wallet": {
+      "opcode": 1,
+      "count": 10000,
+      "rootbit": {
+        "mean": 112.2676,
+        "min": 103,
+        "p95": 120,
+        "max": 122
+      },
+      "crust": {
+        "mean": 58.1388,
+        "min": 56,
+        "p95": 60,
+        "max": 60
+      },
+      "wins": 10000,
+      "ties": 0,
+      "losses": 0
+    },
+    "Claim": {
+      "opcode": 2,
+      "count": 10000,
+      "rootbit": {
+        "mean": 233.6341,
+        "min": 153,
+        "p95": 262,
+        "max": 271
+      },
+      "crust": {
+        "mean": 150.3227,
+        "min": 92,
+        "p95": 223,
+        "max": 248
+      },
+      "wins": 10000,
+      "ties": 0,
+      "losses": 0
+    },
+    "Swap (input fee)": {
+      "opcode": 3,
+      "count": 10000,
+      "rootbit": {
+        "mean": 416.4177,
+        "min": 381,
+        "p95": 436,
+        "max": 449
+      },
+      "crust": {
+        "mean": 260.175,
+        "min": 253,
+        "p95": 270,
+        "max": 283
+      },
+      "wins": 10000,
+      "ties": 0,
+      "losses": 0
+    },
+    "Swap (output fee)": {
+      "opcode": 4,
+      "count": 10000,
+      "rootbit": {
+        "mean": 418.7695,
+        "min": 384,
+        "p95": 439,
+        "max": 455
+      },
+      "crust": {
+        "mean": 259.1509,
+        "min": 252,
+        "p95": 269,
+        "max": 291
+      },
+      "wins": 10000,
+      "ties": 0,
+      "losses": 0
+    },
+    "Add Liquidity": {
+      "opcode": 5,
+      "count": 10000,
+      "rootbit": {
+        "mean": 471.7976,
+        "min": 323,
+        "p95": 500,
+        "max": 515
+      },
+      "crust": {
+        "mean": 400.6686,
+        "min": 229,
+        "p95": 429,
+        "max": 469
+      },
+      "wins": 10000,
+      "ties": 0,
+      "losses": 0
+    },
+    "Remove Liquidity": {
+      "opcode": 6,
+      "count": 10000,
+      "rootbit": {
+        "mean": 251.8807,
+        "min": 172,
+        "p95": 266,
+        "max": 278
+      },
+      "crust": {
+        "mean": 209.0287,
+        "min": 93,
+        "p95": 232,
+        "max": 259
+      },
+      "wins": 10000,
+      "ties": 0,
+      "losses": 0
+    },
+    "Pump Curve": {
+      "opcode": 7,
+      "count": 10000,
+      "rootbit": {
+        "mean": 465.6921,
+        "min": 456,
+        "p95": 473,
+        "max": 478
+      },
+      "crust": {
+        "mean": 402.9957,
+        "min": 391,
+        "p95": 416,
+        "max": 421
+      },
+      "wins": 10000,
+      "ties": 0,
+      "losses": 0
+    },
+    "Fee Schedule": {
+      "opcode": 8,
+      "count": 10000,
+      "rootbit": {
+        "mean": 468.6756,
+        "min": 136,
+        "p95": 1479,
+        "max": 2367
+      },
+      "crust": {
+        "mean": 177.055,
+        "min": 89,
+        "p95": 448,
+        "max": 700
+      },
+      "wins": 10000,
+      "ties": 0,
+      "losses": 0
+    },
+    "Vesting": {
+      "opcode": 9,
+      "count": 10000,
+      "rootbit": {
+        "mean": 68.0066,
+        "min": 50,
+        "p95": 77,
+        "max": 77
+      },
+      "crust": {
+        "mean": 48.5744,
+        "min": 37,
+        "p95": 53,
+        "max": 53
+      },
+      "wins": 10000,
+      "ties": 0,
+      "losses": 0
+    },
+    "Vault Coverage": {
+      "opcode": 10,
+      "count": 10000,
+      "rootbit": {
+        "mean": 53.0,
+        "min": 53,
+        "p95": 53,
+        "max": 53
+      },
+      "crust": {
+        "mean": 50.0,
+        "min": 50,
+        "p95": 50,
+        "max": 50
+      },
+      "wins": 10000,
+      "ties": 0,
+      "losses": 0
+    },
+    "Rent Transition": {
+      "opcode": 11,
+      "count": 10000,
+      "rootbit": {
+        "mean": 73.7206,
+        "min": 72,
+        "p95": 74,
+        "max": 76
+      },
+      "crust": {
+        "mean": 56.6266,
+        "min": 55,
+        "p95": 61,
+        "max": 62
+      },
+      "wins": 10000,
+      "ties": 0,
+      "losses": 0
+    },
+    "Compute Budget": {
+      "opcode": 12,
+      "count": 10000,
+      "rootbit": {
+        "mean": 95.2113,
+        "min": 86,
+        "p95": 109,
+        "max": 111
+      },
+      "crust": {
+        "mean": 62.3826,
+        "min": 58,
+        "p95": 66,
+        "max": 67
+      },
+      "wins": 10000,
+      "ties": 0,
+      "losses": 0
+    },
+    "Priority Cost": {
+      "opcode": 13,
+      "count": 10000,
+      "rootbit": {
+        "mean": 120.5,
+        "min": 119,
+        "p95": 122,
+        "max": 122
+      },
+      "crust": {
+        "mean": 90.0,
+        "min": 89,
+        "p95": 91,
+        "max": 91
+      },
+      "wins": 10000,
+      "ties": 0,
+      "losses": 0
+    },
+    "Block Fit": {
+      "opcode": 14,
+      "count": 10000,
+      "rootbit": {
+        "mean": 71.8511,
+        "min": 70,
+        "p95": 74,
+        "max": 74
+      },
+      "crust": {
+        "mean": 50.4029,
+        "min": 49,
+        "p95": 52,
+        "max": 52
+      },
+      "wins": 10000,
+      "ties": 0,
+      "losses": 0
+    }
+  }
+}
