@@ -121,6 +121,25 @@ def _cmd_compact(args) -> int:
 
 
 def _cmd_compile(args) -> int:
+    if args.target in ("sbpf-canary", "sbpf-hello", "sbpf-counter"):
+        from compiler.sbpf_canary import compile_sbpf
+        from compiler.sbpf_hello import compile_hello
+        from compiler.sbpf_counter import compile_counter
+        emit = {"sbpf-canary": compile_sbpf, "sbpf-hello": compile_hello,
+                "sbpf-counter": compile_counter}[args.target]
+        try:
+            artifact = emit(args.source.read_text(encoding="utf-8"))
+            # Exclusive creation avoids replacing input or an existing build.
+            with args.out.open("xb") as dest:
+                dest.write(artifact)
+        except CompileError as exc:
+            print(exc.format(str(args.source)), file=sys.stderr)
+            return 2
+        except (OSError, UnicodeError) as exc:
+            print(f"crust: {exc}", file=sys.stderr)
+            return 3
+        print(f"{args.out}: {len(artifact)} bytes (experimental sBPF v3: {args.target})")
+        return 0
     import compiler.__main__ as compiler_cli
     argv = ["compile", str(args.source)]
     if args.with_compact:
@@ -207,7 +226,7 @@ def main(argv=None) -> int:
     p.set_defaults(func=_cmd_compact)
     p = sub.add_parser("compile", help="compile a .crust file")
     p.add_argument("source", type=Path)
-    p.add_argument("--target", choices=["python", "ir-json"])
+    p.add_argument("--target", choices=["python", "ir-json", "sbpf-canary", "sbpf-hello", "sbpf-counter"])
     p.add_argument("--out", type=Path)
     p.add_argument("--chain",
                    choices=["solana", "bitcoin", "ethereum", "zcash"])

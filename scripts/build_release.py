@@ -44,6 +44,11 @@ def main():
         subprocess.run([cli, "compile", str(src), "--chain", "solana",
                         "--out-dir", str(job / "compiled"), "--with-compact"], cwd=job, check=True)
         subprocess.run([cli, "compact", str(src), "--json"], cwd=job, check=True, stdout=subprocess.DEVNULL)
+        for name in ("hello", "counter"):
+            fixture = ROOT / f"native/examples/{name}.crust"
+            if fixture.is_file():
+                subprocess.run([cli, "compile", str(fixture), "--target", f"sbpf-{name}",
+                                "--out", str(job / f"{name}.so")], cwd=job, check=True)
         malformed = job / "invalid.crust"
         malformed.write_text("spec bad { chain nonsense; }", encoding="utf-8")
         bad = subprocess.run([cli, "check", str(malformed)], cwd=job, capture_output=True)
