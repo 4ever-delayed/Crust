@@ -146,4 +146,8 @@ def dispatch(path, body):
         exact_fields(body, ())
         # Fixed official endpoint and read-only getGenesisHash, no user URLs.
         return check_edgenet()
+    from studio.playground import dispatch_extended
+    extended = dispatch_extended(path, body)
+    if extended is not None:
+        return extended
     raise ValueError("Unknown operation.")
