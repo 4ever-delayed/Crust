@@ -133,7 +133,7 @@ def _realistic(rng, op):
     return w
 
 
-def fresh_report(a, *, include_margins=False):
+def _fresh(a):
     from solders.account import Account
     from solders.instruction import AccountMeta, Instruction
     from solders.keypair import Keypair
@@ -156,7 +156,7 @@ def fresh_report(a, *, include_margins=False):
     head = {NAMES[op]: dict(accepted=0, wins=0, ties=0, losses=0, rejected=0, reject_wins=0,
                             reject_ties=0, reject_losses=0) for op in NAMES}
     disagreements = 0
-    margins = {name: {} for name in NAMES.values()}
+    margin = {NAMES[op]: dict(accepted=None, rejected=None) for op in NAMES}
 
     def units(meta):
         u = meta.compute_units_consumed
@@ -186,11 +186,10 @@ def fresh_report(a, *, include_margins=False):
             if name := NAMES.get(op):
                 row, tag = head[name], "" if ok else "reject_"
                 row["accepted" if ok else "rejected"] += 1
-                if include_margins:
-                    lane = "accepted" if ok else "rejected"
-                    delta = rb_spent - spent
-                    margins[name][lane] = min(delta, margins[name].get(lane, delta))
                 row[tag + ("wins" if spent < rb_spent else "ties" if spent == rb_spent else "losses")] += 1
+                kind = "accepted" if ok else "rejected"
+                m = margin[name]
+                m[kind] = rb_spent - spent if m[kind] is None else min(m[kind], rb_spent - spent)
         name = NAMES.get(op)
         if expected is None:
             if name:
@@ -202,7 +201,7 @@ def fresh_report(a, *, include_margins=False):
             if ok:
                 cu[name].append(spent)
         h.update(struct.pack("<10Q?6Q", *v, ok, *out))
-    report = dict(
+    result = dict(
         schema="crust/native-finance-full-fresh/v1",
         scope="fresh seeded cases for all 14 opcodes (plus unknown opcodes) on Solders LiteSVM vs Python big integers; includes rejections and boundary values",
         seed=a.seed, case_count=a.count, by_operation=tally,
@@ -212,17 +211,48 @@ def fresh_report(a, *, include_margins=False):
         **(dict(rootbit_head_to_head=dict(
             rootbit_elf_sha256=ROOTBIT_ELF_SHA256, disagreements=disagreements,
             note="same inputs on both binaries in one LiteSVM; outputs, accept/reject and CU compared case by case",
-            by_operation=head)) if a.rootbit else {}),
+            by_operation=head, min_margin_cu=margin)) if a.rootbit else {}),
     )
-    if include_margins and a.rootbit:
-        report["rootbit_head_to_head"]["minimum_cu_lead_by_operation"] = margins
-    return report
+    return result
 
 
 def fresh(a):
-    report = fresh_report(a)
-    print(json.dumps(report, indent=2))
-    if report["mismatches"] or report.get("rootbit_head_to_head", {}).get("disagreements"):
+    result = _fresh(a)
+    print(json.dumps(result, indent=2))
+    if result["mismatches"] or result.get("rootbit_head_to_head", {}).get("disagreements"):
+        raise SystemExit(1)
+
+
+def sweep(a):
+    """Head to head over several seeds; one receipt with per-seed rows and totals."""
+    if not a.rootbit:
+        raise SystemExit("sweep needs --rootbit")
+    rows, tot = [], dict(accepted=0, wins=0, ties=0, losses=0, rejected=0, reject_wins=0, reject_ties=0, reject_losses=0)
+    mism = dis = 0
+    narrow = None
+    for seed in a.seeds:
+        r = _fresh(argparse.Namespace(elf=a.elf, seed=seed, count=a.count, rootbit=a.rootbit))
+        h = r["rootbit_head_to_head"]
+        sums = {k: sum(v[k] for v in h["by_operation"].values()) for k in tot}
+        for k in tot:
+            tot[k] += sums[k]
+        mism += r["mismatches"]; dis += h["disagreements"]
+        for name, m in h["min_margin_cu"].items():
+            for kind, v in m.items():
+                if v is not None and (narrow is None or v < narrow[0]):
+                    narrow = (v, name, kind)
+        rows.append(dict(seed=seed, case_count=a.count, mismatches=r["mismatches"],
+                         disagreements=h["disagreements"], results_sha256=r["results_sha256"], **sums))
+    print(json.dumps(dict(
+        schema="crust/native-finance-full-sweep/v1",
+        scope="same seeded inputs on Crust's ELF and Rootbit's pinned ELF in one LiteSVM; outputs, accept/reject and CU compared case by case",
+        elf_bytes=a.elf.stat().st_size, elf_sha256=digest(a.elf),
+        rootbit_elf_bytes=a.rootbit.stat().st_size, rootbit_elf_sha256=ROOTBIT_ELF_SHA256,
+        seeds=rows, totals=dict(tot, mismatches=mism, disagreements=dis),
+        narrowest_margin=dict(cu=narrow[0], operation=narrow[1], kind=narrow[2]) if narrow else None,
+        note="sampling, not a proof: it supports 'cheaper on every case tried', not 'on every possible input'",
+    ), indent=2))
+    if mism or dis or tot["ties"] or tot["losses"] or tot["reject_ties"] or tot["reject_losses"]:
         raise SystemExit(1)
 
 
@@ -239,6 +269,12 @@ def main():
     f.add_argument("--count", type=int, default=28_000)
     f.add_argument("--rootbit", type=Path, help="pinned Rootbit reference ELF for a head-to-head lane")
     f.set_defaults(fn=fresh)
+    w = sub.add_parser("sweep")
+    w.add_argument("elf", type=Path)
+    w.add_argument("--rootbit", type=Path, required=True)
+    w.add_argument("--seeds", type=int, nargs="+", required=True)
+    w.add_argument("--count", type=int, default=28_000)
+    w.set_defaults(fn=sweep)
     a = parser.parse_args()
     a.fn(a)
 

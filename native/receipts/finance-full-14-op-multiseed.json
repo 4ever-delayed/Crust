@@ -310,7 +310,7 @@
             "reject_losses": 0
           }
         },
-        "minimum_cu_lead_by_operation": {
+        "min_margin_cu": {
           "Wallet": {
             "accepted": 47,
             "rejected": 11
@@ -320,12 +320,12 @@
             "rejected": 13
           },
           "Swap (input fee)": {
-            "rejected": 10,
-            "accepted": 152
+            "accepted": 152,
+            "rejected": 10
           },
           "Swap (output fee)": {
-            "rejected": 9,
-            "accepted": 159
+            "accepted": 159,
+            "rejected": 9
           },
           "Add Liquidity": {
             "accepted": 38,
@@ -336,32 +336,32 @@
             "rejected": 14
           },
           "Pump Curve": {
-            "rejected": 9,
-            "accepted": 58
+            "accepted": 58,
+            "rejected": 9
           },
           "Fee Schedule": {
-            "rejected": 10,
-            "accepted": 59
+            "accepted": 59,
+            "rejected": 10
           },
           "Vesting": {
             "accepted": 9,
             "rejected": 13
           },
           "Vault Coverage": {
-            "rejected": 7,
-            "accepted": 3
+            "accepted": 3,
+            "rejected": 7
           },
           "Rent Transition": {
-            "rejected": 13,
-            "accepted": 9
+            "accepted": 9,
+            "rejected": 13
           },
           "Compute Budget": {
             "accepted": 25,
             "rejected": 12
           },
           "Priority Cost": {
-            "rejected": 4,
-            "accepted": 32
+            "accepted": 32,
+            "rejected": 4
           },
           "Block Fit": {
             "accepted": 17,
@@ -671,14 +671,14 @@
             "reject_losses": 0
           }
         },
-        "minimum_cu_lead_by_operation": {
+        "min_margin_cu": {
           "Wallet": {
             "accepted": 47,
             "rejected": 11
           },
           "Claim": {
-            "rejected": 13,
-            "accepted": 23
+            "accepted": 23,
+            "rejected": 13
           },
           "Swap (input fee)": {
             "accepted": 158,
@@ -689,40 +689,40 @@
             "rejected": 11
           },
           "Add Liquidity": {
-            "rejected": 5,
-            "accepted": 36
+            "accepted": 36,
+            "rejected": 5
           },
           "Remove Liquidity": {
-            "rejected": 14,
-            "accepted": 23
+            "accepted": 23,
+            "rejected": 14
           },
           "Pump Curve": {
-            "rejected": 9,
-            "accepted": 58
+            "accepted": 58,
+            "rejected": 9
           },
           "Fee Schedule": {
-            "rejected": 10,
-            "accepted": 59
+            "accepted": 59,
+            "rejected": 10
           },
           "Vesting": {
             "accepted": 9,
             "rejected": 15
           },
           "Vault Coverage": {
-            "rejected": 7,
-            "accepted": 3
+            "accepted": 3,
+            "rejected": 7
           },
           "Rent Transition": {
-            "rejected": 13,
-            "accepted": 9
+            "accepted": 9,
+            "rejected": 13
           },
           "Compute Budget": {
             "accepted": 25,
             "rejected": 12
           },
           "Priority Cost": {
-            "rejected": 4,
-            "accepted": 32
+            "accepted": 32,
+            "rejected": 4
           },
           "Block Fit": {
             "accepted": 17,
@@ -1032,34 +1032,34 @@
             "reject_losses": 0
           }
         },
-        "minimum_cu_lead_by_operation": {
+        "min_margin_cu": {
           "Wallet": {
             "accepted": 47,
             "rejected": 11
           },
           "Claim": {
-            "rejected": 13,
-            "accepted": 23
+            "accepted": 23,
+            "rejected": 13
           },
           "Swap (input fee)": {
-            "rejected": 12,
-            "accepted": 149
+            "accepted": 149,
+            "rejected": 12
           },
           "Swap (output fee)": {
             "accepted": 162,
             "rejected": 9
           },
           "Add Liquidity": {
-            "rejected": 5,
-            "accepted": 31
+            "accepted": 31,
+            "rejected": 5
           },
           "Remove Liquidity": {
-            "rejected": 14,
-            "accepted": 29
+            "accepted": 29,
+            "rejected": 14
           },
           "Pump Curve": {
-            "rejected": 9,
-            "accepted": 58
+            "accepted": 58,
+            "rejected": 9
           },
           "Fee Schedule": {
             "accepted": 59,
@@ -1070,20 +1070,20 @@
             "rejected": 13
           },
           "Vault Coverage": {
-            "rejected": 7,
-            "accepted": 3
+            "accepted": 3,
+            "rejected": 7
           },
           "Rent Transition": {
             "accepted": 9,
             "rejected": 13
           },
           "Compute Budget": {
-            "rejected": 12,
-            "accepted": 25
+            "accepted": 25,
+            "rejected": 12
           },
           "Priority Cost": {
-            "rejected": 4,
-            "accepted": 32
+            "accepted": 32,
+            "rejected": 4
           },
           "Block Fit": {
             "accepted": 17,

@@ -19,7 +19,7 @@ class FinanceRegression(unittest.TestCase):
 
     def test_three_cu_floor_catches_still_winning_regression(self):
         run = copy.deepcopy(self.receipt["runs"][0])
-        run["rootbit_head_to_head"]["minimum_cu_lead_by_operation"]["Vault Coverage"]["accepted"] = 2
+        run["rootbit_head_to_head"]["min_margin_cu"]["Vault Coverage"]["accepted"] = 2
         self.assertIn("Vault Coverage accepted lead fell below 3 CU", check_report(run)[1])
 
     def test_detects_tie(self):
@@ -28,3 +28,15 @@ class FinanceRegression(unittest.TestCase):
         op["wins"] -= 1
         op["ties"] += 1
         self.assertIn("Wallet: tie or loss", check_report(run)[1])
+
+    def test_known_nightly_loss_is_bounded(self):
+        run = copy.deepcopy(self.receipt["runs"][0])
+        h = run["rootbit_head_to_head"]
+        op = h["by_operation"]["Add Liquidity"]
+        op["reject_wins"] -= 1
+        op["reject_losses"] += 1
+        h["min_margin_cu"]["Add Liquidity"]["rejected"] = -1
+        self.assertTrue(check_report(run)[1])
+        self.assertEqual(check_report(run, known_nightly_loss=True)[1], [])
+        h["min_margin_cu"]["Add Liquidity"]["rejected"] = -2
+        self.assertTrue(check_report(run, known_nightly_loss=True)[1])

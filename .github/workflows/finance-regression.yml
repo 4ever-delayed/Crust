@@ -51,6 +51,7 @@ jobs:
           cmp native/receipts/finance-full-14-op-multiseed.json "$RUNNER_TEMP/crust-finance/locked.json"
           if [ "$EVENT" = schedule ] || [ "$EVENT" = workflow_dispatch ]; then
             python -m native.finance_regression "$RUNNER_TEMP/crust.so" --rootbit "$RUNNER_TEMP/rootbit.so" --suite nightly > "$RUNNER_TEMP/crust-finance/nightly.json"
+            cmp native/receipts/finance-full-14-op-nightly.json "$RUNNER_TEMP/crust-finance/nightly.json"
           fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()

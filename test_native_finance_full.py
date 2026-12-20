@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parent
 SRC = ROOT.joinpath("native/examples/finance_amm.crust").read_text()
 RECEIPT = json.loads(ROOT.joinpath("native/receipts/finance-full-14-op.json").read_text())
 FRESH = json.loads(ROOT.joinpath("native/receipts/finance-full-14-op-fresh.json").read_text())
+SWEEP = json.loads(ROOT.joinpath("native/receipts/finance-full-14-op-sweep.json").read_text())
 ELF_SHA256 = "b7cb6b158144b1ee0d9aa1c3425e6343d69e56125fb53b55f61df22e529cd3d1"
 U = 2**64 - 1
 
@@ -35,6 +36,21 @@ class Build(unittest.TestCase):
         for name, row in RECEIPT["per_operation"].items():
             self.assertEqual((row["wins"], row["losses"]), (10_000, 0), name)
         self.assertEqual(FRESH["mismatches"], 0)
+
+    def test_sweep_receipt_shows_no_tie_or_loss(self):
+        """The head-to-head against Rootbit's ELF cannot run in CI (the binary is
+        not redistributed), so check its saved receipt: same image, no loss."""
+        self.assertEqual(SWEEP["elf_sha256"], ELF_SHA256)
+        self.assertEqual(SWEEP["rootbit_elf_sha256"], "f30f6284959c2b461a8ddfed26ab3fc23017a3353d6d3ceda5aad2ae65c7f0fc")
+        t = SWEEP["totals"]
+        self.assertEqual((t["mismatches"], t["disagreements"]), (0, 0))
+        for k in ("ties", "losses", "reject_ties", "reject_losses"):
+            self.assertEqual(t[k], 0, k)
+        self.assertEqual((t["wins"], t["reject_wins"]), (t["accepted"], t["rejected"]))
+        self.assertGreaterEqual(len(SWEEP["seeds"]), 5)
+        self.assertEqual(sum(r["accepted"] + r["rejected"] for r in SWEEP["seeds"]),
+                         t["accepted"] + t["rejected"])
+        self.assertGreaterEqual(SWEEP["narrowest_margin"]["cu"], 1)
 
     def test_six_op_code_is_unchanged_but_one_jump(self):
         six = compile_finance(SIX_OP_SOURCE.read_text())
