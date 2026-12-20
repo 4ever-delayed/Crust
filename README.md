@@ -12,7 +12,10 @@ Dionysus will have its own grammar, type system, semantics, compiler and standar
 
 ## Start here
 
+For authorized repository users: run `python3 -m studio` (Python 3.10+) and open the printed loopback URL. The Studio is an offline developer preview, with an explicit read-only EdgeNet connection and a separate optional Shield demo.
+
 - [Developer preview and four target demos](DEVELOPER-PREVIEW.md)
+- [Contribution guide](CONTRIBUTING.md) · [Security reporting](SECURITY.md) · [Public release checklist](RELEASE-CHECKLIST.md)
 - [Dionysus Shield: ML-DSA-44 and read-only EdgeNet](DEVELOPER-PREVIEW.md#shield-ml-dsa-44-and-edgenet)
 - [Portable policy core](P1.md)
 
