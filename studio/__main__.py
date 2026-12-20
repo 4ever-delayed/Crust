@@ -21,14 +21,19 @@ from crustcli.github_app import (
     list_installed_repositories,
     oauth_config,
 )
-from studio.playground import studio_health
+import secrets
+from studio.playground import crust_reference, studio_health
 from studio.service import dispatch, examples
+from studio.workbench import load_benchmarks
 
 BASE = Path(__file__).resolve().parent
 MAX_BODY = 24576
 LARGE_BODY_ROUTES = {
     "/api/solana/deploy", "/api/github/push", "/api/github/scaffold",
-    "/api/github/webhook", "/api/compile-native", "/api/e2b/run", "/api/e2b/computer/push",
+    "/api/github/webhook", "/api/compile-native", "/api/e2b/run",
+    "/api/e2b/computer/push", "/api/e2b/interpreter", "/api/pipeline",
+    "/api/sbpf/disassemble", "/api/clawd/prove", "/api/solana/multisig-proposal",
+    "/api/pq/attest",
 }
 MAX_LARGE_BODY = 524288
 STATIC = {
@@ -46,18 +51,30 @@ POSTS = {
     "/api/edgenet",
     "/api/generate",
     "/api/compile-native",
+    "/api/pipeline",
+    "/api/sbpf/disassemble",
     "/api/e2b/run",
+    "/api/e2b/test-template",
+    "/api/e2b/interpreter",
     "/api/e2b/computer/start",
     "/api/e2b/computer/exec",
+    "/api/e2b/computer/files",
     "/api/e2b/computer/open",
     "/api/e2b/computer/push",
     "/api/e2b/computer/screenshot",
     "/api/e2b/computer/stop",
     "/api/solana/info",
+    "/api/solana/rpc",
+    "/api/solana/probe-all",
+    "/api/solana/rehearsal",
+    "/api/solana/readback",
+    "/api/solana/multisig-proposal",
     "/api/solana/keygen",
     "/api/solana/balance",
     "/api/solana/airdrop",
     "/api/solana/deploy",
+    "/api/clawd/prove",
+    "/api/pq/attest",
     "/api/github/scaffold",
     "/api/github/push",
     "/api/github/webhook",
@@ -80,6 +97,14 @@ class LocalHandler(BaseHTTPRequestHandler):
         c = SimpleCookie()
         c.load(raw)
         return c[name].value if name in c else None
+
+    def _user_id(self) -> tuple[str, list[tuple[str, str]]]:
+        uid = self._cookie("crust_uid")
+        if uid and len(uid) >= 8:
+            return uid, []
+        new_uid = secrets.token_urlsafe(16)
+        sec = "; Secure" if self._public_mode() else ""
+        return new_uid, [("Set-Cookie", f"crust_uid={new_uid}; HttpOnly; SameSite=Lax; Path=/; Max-Age=604800{sec}")]
 
     def _redirect(self, location: str, cookies: list[str] | None = None):
         self.send_response(302)
@@ -140,6 +165,10 @@ class LocalHandler(BaseHTTPRequestHandler):
             return self.json(200, examples())
         if path == "/api/templates":
             return self.json(200, {"templates": list_templates()})
+        if path == "/api/reference":
+            return self.json(200, crust_reference())
+        if path == "/api/benchmarks":
+            return self.json(200, load_benchmarks())
         if path == "/api/github/app":
             try:
                 info = get_app_info()
@@ -194,7 +223,10 @@ class LocalHandler(BaseHTTPRequestHandler):
         if path not in STATIC:
             return self.json(404, {"error": "Unknown route."})
         file, media = STATIC[path]
-        self.reply(200, (BASE / file).read_bytes(), media)
+        extra = []
+        if path == "/":
+            _, extra = self._user_id()
+        self.reply(200, (BASE / file).read_bytes(), media, extra)
 
     def do_POST(self):
         path = self.path.split("?", 1)[0]
@@ -214,6 +246,7 @@ class LocalHandler(BaseHTTPRequestHandler):
         if not 1 <= length <= limit:
             return self.json(413, {"error": "Request too large or empty."})
         raw_bytes = self.rfile.read(length)
+        uid, uid_headers = self._user_id()
         try:
             body = json.loads(raw_bytes)
             if path == "/api/github/logout":
@@ -230,6 +263,8 @@ class LocalHandler(BaseHTTPRequestHandler):
                     sess = get_oauth_session(self._cookie("crust_gh_session"))
                     if sess and sess.get("access_token"):
                         body = dict(body, github_token=sess["access_token"])
+                if path.startswith("/api/e2b/computer/") and isinstance(body, dict):
+                    body = dict(body, _owner_id=uid)
                 result = dispatch(path, body)
         except PermissionError as exc:
             return self.json(401, {"error": str(exc)})
@@ -245,7 +280,7 @@ class LocalHandler(BaseHTTPRequestHandler):
             return self.json(503, {"error": "Upstream network or probe unavailable."})
         except Exception:
             return self.json(500, {"error": "Studio operation failed; no verdict produced."})
-        self.json(200, result)
+        self.json(200, result, uid_headers)
 
     def log_message(self, format, *args):
         # Do not log source text or request bodies.

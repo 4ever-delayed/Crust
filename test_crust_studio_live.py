@@ -163,6 +163,75 @@ class StudioExtendedHTTPTests(unittest.TestCase):
         self.assertEqual(code, 200)
         self.assertTrue(json.loads(body)["ok"])
 
+        # Reference & real AST/pipeline inspection
+        code, body, _ = self.call("GET", "/api/reference")
+        self.assertEqual(code, 200)
+        ref = json.loads(body)
+        self.assertGreaterEqual(len(ref["sections"]), 5)
+        self.assertIn("getSlot", ref["allowed_rpc_methods"])
+
+        code, body, _ = self.call("POST", "/api/pipeline", json.dumps({"source": src}), headers)
+        self.assertEqual(code, 200)
+        pipe = json.loads(body)
+        self.assertEqual(pipe["mode"], "module")
+        self.assertEqual(len(pipe["stages"]), 4)
+        self.assertGreater(pipe["token_count"], 5)
+
+        # Disallowed RPC method must be rejected with 422
+        code, _, _ = self.call(
+            "POST",
+            "/api/solana/rpc",
+            json.dumps({"cluster": "edgenet", "method": "sendTransaction", "params": []}),
+            headers,
+        )
+        self.assertEqual(code, 422)
+
+        # PR #2: Benchmarks & sBPF Disassembler
+        code, body, _ = self.call("GET", "/api/benchmarks")
+        self.assertEqual(code, 200)
+        bm = json.loads(body)
+        self.assertEqual(bm["pinocchio"]["crust_elf_bytes"], 880)
+        self.assertEqual(len(bm["rootbit"]), 8)
+
+        code, body, _ = self.call("POST", "/api/sbpf/disassemble", comp_body, headers)
+        self.assertEqual(code, 200)
+        dis = json.loads(body)
+        self.assertGreater(dis["total_instructions"], 0)
+
+        # PR #3: CLAWD Prover generate receipt
+        pol = generate_code("solana-policy")["source"]
+        code, body, _ = self.call("POST", "/api/clawd/prove", json.dumps({"source": pol, "mode": "generate"}), headers)
+        self.assertEqual(code, 200)
+        rec = json.loads(body)
+        self.assertEqual(rec["schema"], "crust/clawd-prover-receipt/v1")
+        self.assertEqual(len(rec["receipt_sha256"]), 64)
+
+        # PR #4: Multisig proposal & Separate ML-DSA-44 PQ attestation
+        kp = generate_keypair()
+        code, body, _ = self.call(
+            "POST",
+            "/api/solana/multisig-proposal",
+            json.dumps({
+                "source": src, "target": "sbpf-hello", "cluster": "devnet",
+                "authority": kp["pubkey"], "signers": [kp["pubkey"]], "threshold": 1,
+            }),
+            headers,
+        )
+        self.assertEqual(code, 200)
+        ms = json.loads(body)
+        self.assertTrue(ms["pq_authorization_separate"])
+        self.assertEqual(len(ms["proposal_digest_sha256"]), 64)
+
+        code, body, _ = self.call(
+            "POST",
+            "/api/pq/attest",
+            json.dumps({"source": src, "target": "sbpf-hello", "network": "solana.edgenet", "sign_ephemeral": True}),
+            headers,
+        )
+        self.assertEqual(code, 200)
+        pq = json.loads(body)
+        self.assertTrue(pq["verification"]["signature_verified"])
+
 
 if __name__ == "__main__":
     unittest.main()

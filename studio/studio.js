@@ -3,14 +3,32 @@ const $ = (id) => document.getElementById(id);
 const source = $("source");
 const status = $("operation");
 
+const STORAGE_FILES = "crust_studio_workspace_v2";
+const STORAGE_THEME = "crust_studio_theme_v2";
+
 let snippets = {};
 let templatesList = [];
 let target = "solana.edgenet";
 let artifacts = { ir: "", receipt: "", proof: "", compiled: null };
 let computerSession = null;
+let termHistory = [];
+let termIdx = -1;
 let ghFiles = {};
 let busy = false;
-let edited = false;
+let workspaceFiles = [];
+let activeFileId = null;
+
+// --- Theme Toggle ---
+function applyTheme(mode) {
+  document.documentElement.classList.toggle("light", mode === "light");
+  try { localStorage.setItem(STORAGE_THEME, mode); } catch {}
+}
+try {
+  if (localStorage.getItem(STORAGE_THEME) === "light") applyTheme("light");
+} catch {}
+$("theme-toggle").addEventListener("click", () => {
+  applyTheme(document.documentElement.classList.contains("light") ? "dark" : "light");
+});
 
 async function api(path, body) {
   const options = body === undefined ? {} : {
@@ -54,7 +72,7 @@ function switchSection(name) {
     btn.classList.toggle("active", active);
     btn.setAttribute("aria-selected", String(active));
   });
-  ["ide", "computer", "playground", "github"].forEach((s) => {
+  ["ide", "computer", "playground", "github", "reference"].forEach((s) => {
     const el = $("section-" + s);
     if (el) el.hidden = s !== name;
   });
@@ -73,9 +91,7 @@ function tab(name) {
   });
 }
 
-function verdict(text, style = "") {
-  setBadge("verdict", text, style);
-}
+function verdict(text, style = "") { setBadge("verdict", text, style); }
 
 function resetResults() {
   artifacts = { ir: "", receipt: "", proof: "", compiled: artifacts.compiled };
@@ -88,18 +104,13 @@ function resetResults() {
   ["download-ir", "download-receipt", "download-proof"].forEach((id) => ($(id).disabled = true));
 }
 
-function count() {
-  $("source-count").textContent = source.value.length + " / 16384";
-}
+function count() { $("source-count").textContent = source.value.length + " / 16384"; }
 
 function download(text, filename, type) {
   const url = URL.createObjectURL(new Blob([text], { type }));
   const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
@@ -109,25 +120,96 @@ function downloadBase64(b64, filename) {
   for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
   const url = URL.createObjectURL(new Blob([arr], { type: "application/octet-stream" }));
   const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 async function runAction(fn) {
   if (busy) return;
   busy = true;
-  try {
-    await fn();
-  } catch (error) {
-    message(error.handled || failure(error), true);
-  } finally {
-    busy = false;
-  }
+  try { await fn(); }
+  catch (error) { message(error.handled || failure(error), true); }
+  finally { busy = false; }
 }
+
+// --- Multi-File Local Workspace (persisted to localStorage) ---
+function saveWorkspace() {
+  try { localStorage.setItem(STORAGE_FILES, JSON.stringify({ files: workspaceFiles, activeFileId })); } catch {}
+}
+
+function getActiveFile() {
+  return workspaceFiles.find((f) => f.id === activeFileId) || workspaceFiles[0];
+}
+
+function renderFileTabs() {
+  const container = $("file-tabs");
+  container.replaceChildren();
+  for (const f of workspaceFiles) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "file-tab" + (f.id === activeFileId ? " active" : "");
+    b.textContent = f.name;
+    b.addEventListener("click", () => selectFile(f.id));
+    container.appendChild(b);
+  }
+  const active = getActiveFile();
+  if (active) {
+    $("editor-filename").textContent = active.name;
+    if (active.target && Array.from($("compile-target").options).some((o) => o.value === active.target)) {
+      $("compile-target").value = active.target;
+    }
+  }
+  $("delete-file-btn").disabled = workspaceFiles.length <= 1;
+}
+
+function selectFile(id) {
+  activeFileId = id;
+  const f = getActiveFile();
+  if (f) {
+    source.value = f.code;
+    count();
+  }
+  renderFileTabs();
+  saveWorkspace();
+}
+
+function upsertWorkspaceFile(name, code, compileTarget) {
+  const existing = workspaceFiles.find((f) => f.name === name);
+  if (existing) {
+    existing.code = code;
+    if (compileTarget) existing.target = compileTarget;
+    selectFile(existing.id);
+    return;
+  }
+  const id = "f-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6);
+  workspaceFiles.push({ id, name, code, target: compileTarget || $("compile-target").value });
+  selectFile(id);
+}
+
+$("new-file-btn").addEventListener("click", () => {
+  const raw = window.prompt("New Crust filename (e.g. token_custom.crust):", "program.crust");
+  if (!raw) return;
+  const clean = raw.trim().replace(/[^a-zA-Z0-9._-]/g, "_");
+  const fname = clean.endsWith(".crust") ? clean : clean + ".crust";
+  upsertWorkspaceFile(fname, 'fn hello() -> str {\n  "Hello from ' + fname + '"\n}\n', "sbpf-hello");
+  message("Created " + fname, false, "good");
+});
+
+$("delete-file-btn").addEventListener("click", () => {
+  if (workspaceFiles.length <= 1) return;
+  const active = getActiveFile();
+  if (!window.confirm(`Delete ${active.name}?`)) return;
+  workspaceFiles = workspaceFiles.filter((f) => f.id !== active.id);
+  selectFile(workspaceFiles[0].id);
+  message("Deleted " + active.name);
+});
+
+source.addEventListener("input", () => {
+  const active = getActiveFile();
+  if (active) { active.code = source.value; saveWorkspace(); }
+  count();
+});
 
 // --- Code Generator ---
 function renderGenParams() {
@@ -135,19 +217,14 @@ function renderGenParams() {
   const tpl = templatesList.find((t) => t.id === tplId);
   const bar = $("gen-params");
   bar.replaceChildren();
-  if (!tpl || !tpl.params || tpl.params.length === 0) {
-    bar.hidden = true;
-    return;
-  }
+  if (!tpl || !tpl.params || tpl.params.length === 0) { bar.hidden = true; return; }
   bar.hidden = false;
   for (const p of tpl.params) {
     const lbl = document.createElement("label");
     lbl.textContent = p.label;
     const inp = document.createElement("input");
-    inp.type = "text";
-    inp.className = "text-input mono";
-    inp.dataset.param = p.name;
-    inp.value = p.default || "";
+    inp.type = "text"; inp.className = "text-input mono";
+    inp.dataset.param = p.name; inp.value = p.default || "";
     bar.append(lbl, inp);
   }
 }
@@ -162,36 +239,24 @@ $("generate-btn").addEventListener("click", () => runAction(async () => {
   });
   message("Generating Crust code…", false, "busy");
   const data = await api("/api/generate", { template_id: tplId, params });
-  source.value = data.source;
-  edited = false;
-  count();
-  $("editor-filename").textContent = data.filename || "playground.crust";
-  if (data.target && Array.from($("compile-target").options).some((o) => o.value === data.target)) {
-    $("compile-target").value = data.target;
-  }
+  upsertWorkspaceFile(data.filename || "generated.crust", data.source, data.target);
   message(`Generated ${data.title} (${data.target}). Ready to compile.`, false, "good");
 }));
 
 $("reset").addEventListener("click", () => {
-  if (edited && !window.confirm("Replace your edited source with the example?")) return;
-  source.value = snippets[$("example").value] || "";
-  edited = false;
-  count();
-  resetResults();
+  const key = $("example").value;
+  const code = snippets[key] || "";
+  const active = getActiveFile();
+  if (active) { active.code = code; saveWorkspace(); }
+  source.value = code; count(); resetResults();
   message("Ready. Example loaded.");
-});
-
-source.addEventListener("input", () => {
-  edited = true;
-  count();
 });
 
 document.querySelectorAll(".vbtn").forEach((b) => b.addEventListener("click", () => {
   document.querySelector(".workspace").dataset.view = b.dataset.view;
   document.querySelectorAll(".vbtn").forEach((v) => {
     const on = v.dataset.view === b.dataset.view;
-    v.classList.toggle("active", on);
-    v.setAttribute("aria-pressed", String(on));
+    v.classList.toggle("active", on); v.setAttribute("aria-pressed", String(on));
   });
 }));
 
@@ -201,8 +266,7 @@ document.querySelectorAll(".target").forEach((b) => b.addEventListener("click", 
   target = b.dataset.target;
   document.querySelectorAll(".target").forEach((t) => {
     const active = t === b;
-    t.classList.toggle("active", active);
-    t.setAttribute("aria-pressed", String(active));
+    t.classList.toggle("active", active); t.setAttribute("aria-pressed", String(active));
   });
   const mapTarget = {
     "solana.edgenet": "sbpf-token",
@@ -212,6 +276,33 @@ document.querySelectorAll(".target").forEach((b) => b.addEventListener("click", 
   };
   if (mapTarget[target]) $("compile-target").value = mapTarget[target];
   message("Target switched to " + target + ".");
+}));
+
+// --- Live AST & Compiler Pipeline Inspector ---
+$("inspect-pipeline-btn").addEventListener("click", () => runAction(async () => {
+  tab("pipeline");
+  message("Inspecting compiler pipeline & AST…", false, "busy");
+  const data = await api("/api/pipeline", { source: source.value });
+  const box = $("pipeline-stages");
+  box.replaceChildren();
+  for (const s of data.stages || []) {
+    const card = document.createElement("div");
+    card.className = "stage-card good";
+    const h = document.createElement("strong");
+    h.textContent = `${s.title} (${s.duration_ms} ms)`;
+    const d = document.createElement("small");
+    d.textContent = s.summary;
+    card.append(h, d);
+    box.appendChild(card);
+  }
+  $("pipeline-ast").textContent = JSON.stringify({
+    mode: data.mode,
+    token_count: data.token_count,
+    tokens_preview: data.tokens_preview,
+    ast: data.ast,
+  }, null, 2);
+  verdict(`AST · ${data.token_count} tokens`, "good");
+  message(`Pipeline verified (${data.stages.length} stages, ${data.token_count} tokens).`, false, "good");
 }));
 
 // --- Native & Multi-Chain Compiler ---
@@ -237,19 +328,13 @@ $("compile-native").addEventListener("click", () => runAction(async () => {
   if (data.status === "compiled_sbpf") {
     verdict(`sBPF ELF · ${data.size_bytes} B`, "good");
     $("artifact-output").textContent = JSON.stringify({
-      status: data.status,
-      target: data.target,
-      filename: data.filename,
-      size_bytes: data.size_bytes,
-      sha256: data.sha256,
-      elf: data.elf,
-      warning: data.warning,
+      status: data.status, target: data.target, filename: data.filename,
+      size_bytes: data.size_bytes, sha256: data.sha256, elf: data.elf, warning: data.warning,
     }, null, 2);
     message(`Compiled ${data.filename} (${data.size_bytes} bytes, valid sBPF ELF).`, false, "good");
   } else if (data.status === "compiled_chain_package" || data.status === "compiled_omni") {
     verdict(`Compiled · ${data.chain}`, "good");
-    const preview = Object.entries(data.files).map(([k, v]) => `=== ${k} ===\n${v}`).join("\n\n");
-    $("artifact-output").textContent = preview;
+    $("artifact-output").textContent = Object.entries(data.files).map(([k, v]) => `=== ${k} ===\n${v}`).join("\n\n");
     message(`Compiled ${data.chain} package (${Object.keys(data.files).length} files).`, false, "good");
   } else {
     verdict(`Compiled · ${data.target}`, "good");
@@ -261,13 +346,9 @@ $("compile-native").addEventListener("click", () => runAction(async () => {
 $("download-so").addEventListener("click", () => {
   const c = artifacts.compiled;
   if (!c) return;
-  if (c.binary_b64) {
-    downloadBase64(c.binary_b64, c.filename || "program.so");
-  } else if (c.output_text) {
-    download(c.output_text, c.filename || "artifact.txt", "text/plain");
-  } else if (c.files) {
-    download(JSON.stringify(c.files, null, 2), `crust-${c.chain}-package.json`, "application/json");
-  }
+  if (c.binary_b64) downloadBase64(c.binary_b64, c.filename || "program.so");
+  else if (c.output_text) download(c.output_text, c.filename || "artifact.txt", "text/plain");
+  else if (c.files) download(JSON.stringify(c.files, null, 2), `crust-${c.chain}-package.json`, "application/json");
 });
 
 $("send-to-playground").addEventListener("click", () => {
@@ -275,7 +356,7 @@ $("send-to-playground").addEventListener("click", () => {
   switchSection("playground");
 });
 
-// --- Existing Type Check / Policy Fixture / Prover / Shield / EdgeNet / Vault ---
+// --- Existing Policy / Fixture / Prover / Shield / EdgeNet / Vault ---
 $("check").addEventListener("click", () => runAction(async () => {
   resetResults();
   message("Checking source…", false, "busy");
@@ -289,9 +370,7 @@ $("check").addEventListener("click", () => runAction(async () => {
 }));
 
 $("run").addEventListener("click", () => runAction(async () => {
-  resetResults();
-  tab("trace");
-  message("Running fixture…", false, "busy");
+  resetResults(); tab("trace"); message("Running fixture…", false, "busy");
   const data = await api("/api/run", { source: source.value, target, scenario: $("scenario").value });
   const accepted = data.verdict === "accepted", shapeOnly = data.verdict === "interface_only";
   verdict(accepted ? "Fixture accepted" : shapeOnly ? "Interface only" : "Fixture rejected · " + data.verdict,
@@ -303,15 +382,11 @@ $("run").addEventListener("click", () => runAction(async () => {
   for (const step of data.steps) {
     const el = document.createElement("div");
     el.className = "step " + (step.verdict === "accepted" ? "good" : step.verdict === "interface_only" ? "" : "reject");
-    const heading = document.createElement("strong");
-    heading.textContent = "Step " + step.step + " · " + step.verdict;
-    const detail = document.createElement("small");
-    detail.textContent = (step.state_changed ? "State changed" : "State unchanged") + " · Receipt reconstructed";
-    el.append(heading, detail);
-    $("steps").appendChild(el);
+    const h = document.createElement("strong"); h.textContent = "Step " + step.step + " · " + step.verdict;
+    const d = document.createElement("small"); d.textContent = (step.state_changed ? "State changed" : "State unchanged") + " · Receipt reconstructed";
+    el.append(h, d); $("steps").appendChild(el);
   }
-  artifacts.receipt = data.receipt_text;
-  $("receipt-output").textContent = data.receipt_text;
+  artifacts.receipt = data.receipt_text; $("receipt-output").textContent = data.receipt_text;
   $("download-receipt").disabled = false;
   message(accepted ? "Fixture accepted." : shapeOnly ? "Interface fixture only." : "Fixture rejected.", false, accepted ? "good" : "");
 }));
@@ -319,8 +394,7 @@ $("run").addEventListener("click", () => runAction(async () => {
 $("prove").addEventListener("click", () => runAction(async () => {
   message("Generating Lean obligations…", false, "busy");
   const data = await api("/api/prover", { source: source.value });
-  artifacts.proof = data.lean_source;
-  $("proof-output").textContent = data.lean_source;
+  artifacts.proof = data.lean_source; $("proof-output").textContent = data.lean_source;
   $("proof-meta").textContent = `Generated, not checked · ${data.checker} · SHA-256 ${data.artifact_sha256}`;
   $("download-proof").disabled = false;
   message("Generated Lean obligations.", false, "busy");
@@ -334,8 +408,7 @@ $("shield").addEventListener("click", () => runAction(async () => {
 }));
 
 $("edge-connect").addEventListener("click", () => runAction(async () => {
-  $("edge-state").textContent = "Checking…";
-  $("edge-detail").textContent = "Read-only genesis request";
+  $("edge-state").textContent = "Checking…"; $("edge-detail").textContent = "Read-only genesis request";
   const data = await api("/api/edgenet", {});
   $("edge-state").textContent = data.genesis_matches ? "Genesis matched" : "Not verified";
   $("edge-detail").textContent = `Pinned: ${data.genesis || "wnK3YuJP..."}`;
@@ -373,8 +446,7 @@ $("payment").addEventListener("click", () => runAction(async () => {
   paymentReceipt = await api("/api/payment", {});
   picker.replaceChildren();
   for (const row of paymentReceipt.cases) picker.add(new Option(row.case, row.case));
-  picker.value = "payout";
-  showPayment();
+  picker.value = "payout"; showPayment();
   $("payment-status").textContent = paymentReceipt.cases.length + " cases matched";
   picker.disabled = $("payment-save").disabled = false;
 }));
@@ -382,16 +454,31 @@ $("payment-save").addEventListener("click", () => {
   if (paymentReceipt) download(JSON.stringify(paymentReceipt, null, 2) + "\n", "crust-payment.json", "application/json");
 });
 
-// --- E2B Crust Computer & Verified Sandbox Jobs ---
+// --- E2B Crust Computer, File Explorer, Verifier & Code Interpreter ---
 function setComputerControls(active) {
-  $("computer-stop").disabled = !active;
-  $("computer-push").disabled = !active;
-  $("computer-browse").disabled = !active;
-  $("computer-exec").disabled = !active;
+  ["computer-stop", "computer-push", "computer-files-btn", "computer-browse", "computer-exec"].forEach((id) => ($(id).disabled = !active));
   $("computer-start").disabled = active;
   $("vnc-placeholder").hidden = active;
   $("vnc-frame").hidden = !active;
   $("computer-open-tab").hidden = !active;
+  $("computer-sysinfo").hidden = !active;
+}
+
+async function refreshComputerFiles() {
+  if (!computerSession) return;
+  const data = await api("/api/e2b/computer/files", { sandbox_id: computerSession.sandbox_id });
+  const box = $("computer-files");
+  box.replaceChildren();
+  if (!data.files || data.files.length === 0) {
+    box.textContent = "Workspace is empty. Click 'Push Editor .crust → Computer' to upload files.";
+    return;
+  }
+  for (const f of data.files) {
+    const row = document.createElement("div");
+    row.className = "file-row";
+    row.innerHTML = `<span>${f.name}</span><span>${f.type} · ${f.size} B</span>`;
+    box.appendChild(row);
+  }
 }
 
 $("computer-start").addEventListener("click", () => runAction(async () => {
@@ -399,16 +486,18 @@ $("computer-start").addEventListener("click", () => runAction(async () => {
   $("computer-log").textContent = "Starting E2B XFCE Linux Desktop sandbox with VNC stream…";
   message("Booting E2B Crust Computer…", false, "busy");
   const data = await api("/api/e2b/computer/start", {
-    resolution: [1280, 720],
-    timeout: 600,
+    resolution: [1280, 720], timeout: 600,
     initial_url: $("computer-url").value.trim() || "https://edgenet.solana.com/info.json",
   });
   computerSession = data;
   $("vnc-frame").src = data.stream_url;
   $("computer-open-tab").href = data.stream_url;
+  const si = data.system_info || {};
+  $("computer-sysinfo").textContent = `VM ${data.sandbox_id} · ${si.kernel || "Linux"} · ${si.cpu_arch || "x86_64"} · ${si.cpu_cores || "?"} vCPU · ${si.memory_mb || "?"} MB RAM · ${si.python_version || ""}`;
   setComputerControls(true);
   setBadge("computer-badge", "Live · " + data.sandbox_id.slice(0, 10), "good");
   $("computer-log").textContent = JSON.stringify(data, null, 2);
+  await refreshComputerFiles();
   message("Crust Computer online with live VNC desktop.", false, "good");
 }));
 
@@ -424,31 +513,86 @@ $("computer-stop").addEventListener("click", () => runAction(async () => {
   message("Crust Computer stopped.");
 }));
 
+$("computer-files-btn").addEventListener("click", () => runAction(refreshComputerFiles));
+
 $("computer-browse").addEventListener("click", () => runAction(async () => {
   if (!computerSession) return;
-  const url = $("computer-url").value.trim();
-  const data = await api("/api/e2b/computer/open", { sandbox_id: computerSession.sandbox_id, url });
+  const data = await api("/api/e2b/computer/open", { sandbox_id: computerSession.sandbox_id, url: $("computer-url").value.trim() });
   $("computer-log").textContent = "Opened in Computer Browser: " + data.opened_url;
 }));
 
 $("computer-push").addEventListener("click", () => runAction(async () => {
   if (!computerSession) return;
   const filename = $("editor-filename").textContent || "program.crust";
-  const data = await api("/api/e2b/computer/push", {
-    sandbox_id: computerSession.sandbox_id,
-    filename,
-    source: source.value,
-  });
+  const data = await api("/api/e2b/computer/push", { sandbox_id: computerSession.sandbox_id, filename, source: source.value });
   $("computer-log").textContent = JSON.stringify(data, null, 2);
+  await refreshComputerFiles();
   message("Pushed " + filename + " into Crust Computer workspace.", false, "good");
 }));
 
-$("computer-exec").addEventListener("click", () => runAction(async () => {
+async function execComputerCmd() {
   if (!computerSession) return;
   const command = $("computer-cmd").value.trim();
+  if (!command) return;
+  termHistory.unshift(command);
+  termIdx = -1;
   $("computer-log").textContent = "$ " + command + "\nRunning…";
   const data = await api("/api/e2b/computer/exec", { sandbox_id: computerSession.sandbox_id, command });
-  $("computer-log").textContent = `$ ${command}\n[exit ${data.exit_code}]\n${data.stdout || ""}${data.stderr ? "\nSTDERR:\n" + data.stderr : ""}`;
+  $("computer-log").textContent = `$ ${command}\n[exit ${data.exit_code} · ${data.duration_ms || 0} ms]\n${data.stdout || ""}${data.stderr ? "\nSTDERR:\n" + data.stderr : ""}`;
+}
+$("computer-exec").addEventListener("click", () => runAction(execComputerCmd));
+$("computer-cmd").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") { e.preventDefault(); runAction(execComputerCmd); }
+  else if (e.key === "ArrowUp" && termHistory.length > 0) {
+    e.preventDefault();
+    termIdx = Math.min(termIdx + 1, termHistory.length - 1);
+    $("computer-cmd").value = termHistory[termIdx];
+  } else if (e.key === "ArrowDown") {
+    e.preventDefault();
+    termIdx = Math.max(termIdx - 1, -1);
+    $("computer-cmd").value = termIdx >= 0 ? termHistory[termIdx] : "";
+  }
+});
+
+// 4-Stage E2B Template Verification Suite
+$("e2b-verify-btn").addEventListener("click", () => runAction(async () => {
+  setBadge("e2b-verify-badge", "Verifying 4 stages…", "caution");
+  $("e2b-verify-cards").replaceChildren();
+  $("e2b-verify-raw").textContent = "Booting private E2B template and running 4 diagnostic stages…";
+  const data = await api("/api/e2b/test-template", {});
+  setBadge("e2b-verify-badge", data.success ? "4/4 Passed" : "Issues Detected", data.success ? "good" : "reject");
+  for (const c of data.checks || []) {
+    const card = document.createElement("div");
+    card.className = "stage-card " + (c.passed ? "good" : "reject");
+    const h = document.createElement("strong");
+    h.textContent = `${c.passed ? "✓" : "✕"} ${c.name} (${c.duration_ms} ms)`;
+    const d = document.createElement("small");
+    d.textContent = c.detail;
+    card.append(h, d);
+    $("e2b-verify-cards").appendChild(card);
+  }
+  $("e2b-verify-raw").textContent = JSON.stringify(data, null, 2);
+  message(data.success ? "4-stage E2B template verification passed." : "Template verification reported errors.", !data.success, "good");
+}));
+
+// E2B Multi-Language Code Interpreter + Chart Gallery
+$("interp-run-btn").addEventListener("click", () => runAction(async () => {
+  const language = $("interp-lang").value;
+  setBadge("interp-badge", `Running ${language}…`, "caution");
+  $("interp-output").textContent = `Executing ${language} inside E2B sandbox…`;
+  $("interp-charts").replaceChildren();
+  const data = await api("/api/e2b/interpreter", { language, code: $("interp-code").value });
+  setBadge("interp-badge", `exit ${data.exit_code} · ${data.duration_ms} ms`, data.exit_code === 0 ? "good" : "reject");
+  $("interp-output").textContent = `[sandbox ${data.sandbox_id} · ${data.language} · ${data.duration_ms} ms]\n${data.stdout || ""}${data.stderr ? "\nSTDERR:\n" + data.stderr : ""}`;
+  for (const b64 of data.charts || []) {
+    if (/^[A-Za-z0-9+/=\s]+$/.test(b64)) {
+      const img = document.createElement("img");
+      img.alt = "E2B Matplotlib chart";
+      img.src = "data:image/png;base64," + b64;
+      $("interp-charts").appendChild(img);
+    }
+  }
+  message(`E2B ${language} run complete (${(data.charts || []).length} chart(s)).`, data.exit_code !== 0, "good");
 }));
 
 async function runE2BJob(op, extra = {}) {
@@ -465,34 +609,60 @@ async function runE2BJob(op, extra = {}) {
   if (op === "compile-source" && data.artifacts && data.artifacts["program.so"]) {
     const so = data.artifacts["program.so"];
     artifacts.compiled = {
-      status: "compiled_sbpf",
-      target: extra.target,
+      status: "compiled_sbpf", target: extra.target,
       filename: `${(extra.target || "program").replace(/-/g, "_")}.so`,
-      size_bytes: so.size_bytes,
-      sha256: so.sha256,
-      binary_b64: so.base64,
+      size_bytes: so.size_bytes, sha256: so.sha256, binary_b64: so.base64,
     };
-    $("download-so").disabled = false;
-    $("send-to-playground").disabled = false;
+    $("download-so").disabled = false; $("send-to-playground").disabled = false;
     updatePlaygroundArtifactSummary();
   }
   message(`E2B job '${op}' verified in sandbox ${data.sandbox_id}.`, false, "good");
 }
 
-document.querySelectorAll(".e2b-job-btn").forEach((btn) => {
-  btn.addEventListener("click", () => runAction(() => runE2BJob(btn.dataset.op)));
-});
-$("e2b-custom-compile").addEventListener("click", () => runAction(() => runE2BJob("compile-source", {
-  source: source.value,
-  target: $("compile-target").value,
-})));
+document.querySelectorAll(".e2b-job-btn").forEach((btn) => btn.addEventListener("click", () => runAction(() => runE2BJob(btn.dataset.op))));
+$("e2b-custom-compile").addEventListener("click", () => runAction(() => runE2BJob("compile-source", { source: source.value, target: $("compile-target").value })));
 $("e2b-compile-btn").addEventListener("click", () => runAction(async () => {
   switchSection("computer");
   await runE2BJob("compile-source", { source: source.value, target: $("compile-target").value });
 }));
 $("e2b-lean-btn").addEventListener("click", () => runAction(() => runE2BJob("lean-model")));
 
-// --- Custom Solana Playground ---
+// --- Custom Solana Playground + Multi-Cluster Probe + JSON-RPC Console ---
+$("pg-probe-all").addEventListener("click", () => runAction(async () => {
+  const box = $("pg-probe-cards");
+  box.textContent = "Probing EdgeNet, Tatum Devnet, and Mainnet-beta…";
+  const data = await api("/api/solana/probe-all", {});
+  box.replaceChildren();
+  for (const [name, c] of Object.entries(data.clusters || {})) {
+    const card = document.createElement("div");
+    card.className = "probe-card " + (c.online ? "good" : "reject");
+    const h = document.createElement("strong");
+    h.textContent = `${name} · ${c.online ? "ONLINE" : "ERROR"} (${c.duration_ms} ms)`;
+    const d = document.createElement("small");
+    d.textContent = c.online
+      ? `provider: ${c.provider} · slot: ${c.slot} · core: ${(c.version && c.version["solana-core"]) || "?"}`
+      : `${c.provider}: ${c.error || "unreachable"}`;
+    card.append(h, d);
+    box.appendChild(card);
+  }
+  message("Multi-cluster Solana RPC probe completed.", false, "good");
+}));
+
+$("rpc-call-btn").addEventListener("click", () => runAction(async () => {
+  const cluster = $("pg-cluster").value;
+  const method = $("rpc-method").value;
+  let params = [];
+  const rawParams = $("rpc-params").value.trim();
+  if (rawParams) params = JSON.parse(rawParams);
+  setBadge("rpc-console-badge", `Calling ${method}…`, "caution");
+  const data = await api("/api/solana/rpc", {
+    cluster, method, params,
+    rpc_url: $("pg-rpc-override").value.trim() || undefined,
+  });
+  setBadge("rpc-console-badge", data.ok ? `${data.duration_ms} ms · OK` : "RPC error", data.ok ? "good" : "reject");
+  $("rpc-console-output").textContent = JSON.stringify(data, null, 2);
+}));
+
 $("pg-cluster").addEventListener("change", () => {
   const c = $("pg-cluster").value;
   $("pg-mainnet-guard").hidden = c !== "mainnet-beta";
@@ -500,16 +670,14 @@ $("pg-cluster").addEventListener("change", () => {
   if (c !== "mainnet-beta") $("pg-confirm-mainnet").checked = false;
 });
 
-async function refreshClusterInfo() {
+$("pg-refresh-cluster").addEventListener("click", () => runAction(async () => {
   const cluster = $("pg-cluster").value;
   const rpc_url = $("pg-rpc-override").value.trim() || undefined;
   setBadge("pg-cluster-badge", "Querying…", "caution");
   const data = await api("/api/solana/info", { cluster, rpc_url });
   setBadge("pg-cluster-badge", data.online ? `${data.provider} · slot ${data.slot}` : "RPC error", data.online ? "good" : "reject");
   $("pg-cluster-output").textContent = JSON.stringify(data, null, 2);
-}
-
-$("pg-refresh-cluster").addEventListener("click", () => runAction(refreshClusterInfo));
+}));
 
 $("pg-keygen").addEventListener("click", () => runAction(async () => {
   const data = await api("/api/solana/keygen", {});
@@ -520,21 +688,22 @@ $("pg-keygen").addEventListener("click", () => runAction(async () => {
 }));
 
 $("pg-balance").addEventListener("click", () => runAction(async () => {
-  const cluster = $("pg-cluster").value;
-  const pubkey = $("pg-pubkey").value.trim();
-  const rpc_url = $("pg-rpc-override").value.trim() || undefined;
-  const data = await api("/api/solana/balance", { cluster, pubkey, rpc_url });
+  const data = await api("/api/solana/balance", {
+    cluster: $("pg-cluster").value, pubkey: $("pg-pubkey").value.trim(),
+    rpc_url: $("pg-rpc-override").value.trim() || undefined,
+  });
   setBadge("pg-balance-badge", `${data.sol} SOL`, data.sol > 0 ? "good" : "");
   $("pg-wallet-log").textContent = JSON.stringify(data, null, 2);
 }));
 
 $("pg-airdrop").addEventListener("click", () => runAction(async () => {
   const cluster = $("pg-cluster").value;
-  const pubkey = $("pg-pubkey").value.trim();
   const sol = parseFloat($("pg-airdrop-sol").value || "2");
-  const rpc_url = $("pg-rpc-override").value.trim() || undefined;
   $("pg-wallet-log").textContent = `Requesting ${sol} SOL airdrop on ${cluster}…`;
-  const data = await api("/api/solana/airdrop", { cluster, pubkey, sol, rpc_url });
+  const data = await api("/api/solana/airdrop", {
+    cluster, pubkey: $("pg-pubkey").value.trim(), sol,
+    rpc_url: $("pg-rpc-override").value.trim() || undefined,
+  });
   $("pg-wallet-log").textContent = JSON.stringify(data, null, 2);
   message(`Airdropped ${sol} SOL on ${cluster}.`, false, "good");
 }));
@@ -542,23 +711,16 @@ $("pg-airdrop").addEventListener("click", () => runAction(async () => {
 $("pg-deploy-btn").addEventListener("click", () => runAction(async () => {
   const cluster = $("pg-cluster").value;
   const confirm_mainnet = $("pg-confirm-mainnet").checked;
-  if (cluster === "mainnet-beta" && !confirm_mainnet) {
-    throw Error("Check the Mainnet confirmation box before deploying to mainnet-beta.");
-  }
+  if (cluster === "mainnet-beta" && !confirm_mainnet) throw Error("Check the Mainnet confirmation box before deploying to mainnet-beta.");
   setBadge("pg-deploy-badge", `Deploying to ${cluster}…`, "caution");
   $("pg-deploy-output").textContent = `Deploying native sBPF program to Solana ${cluster}…`;
-  const payload = {
-    cluster,
-    confirm_mainnet,
-    rpc_url: $("pg-rpc-override").value.trim() || undefined,
-  };
+  const payload = { cluster, confirm_mainnet, rpc_url: $("pg-rpc-override").value.trim() || undefined };
   const kpText = $("pg-keypair").value.trim();
   if (kpText) payload.keypair = kpText;
   if (artifacts.compiled && artifacts.compiled.status === "compiled_sbpf" && artifacts.compiled.binary_b64) {
     payload.binary_b64 = artifacts.compiled.binary_b64;
   } else {
-    payload.source = source.value;
-    payload.target = $("compile-target").value;
+    payload.source = source.value; payload.target = $("compile-target").value;
   }
   const data = await api("/api/solana/deploy", payload);
   setBadge("pg-deploy-badge", data.status === "deployed" ? `Deployed · ${(data.program_id || "").slice(0, 10)}` : data.status, data.status === "deployed" ? "good" : "caution");
@@ -566,20 +728,15 @@ $("pg-deploy-btn").addEventListener("click", () => runAction(async () => {
   message(data.status === "deployed" ? `Deployed to Solana ${cluster}: ${data.program_id}` : `Deploy status: ${data.status}`, false, "good");
 }));
 
-// --- GitHub & Actions CI/CD ---
+// --- GitHub App & Actions CI/CD ---
 function renderGhFiles(files) {
   ghFiles = files;
   const bar = $("gh-file-tabs");
   bar.replaceChildren();
-  const names = Object.keys(files);
-  names.forEach((fname, idx) => {
+  Object.keys(files).forEach((fname, idx) => {
     const b = document.createElement("button");
-    b.type = "button";
-    b.className = "outline";
-    b.textContent = fname;
-    b.addEventListener("click", () => {
-      $("gh-output").textContent = `// ${fname}\n\n${ghFiles[fname]}`;
-    });
+    b.type = "button"; b.className = "outline"; b.textContent = fname;
+    b.addEventListener("click", () => { $("gh-output").textContent = `// ${fname}\n\n${ghFiles[fname]}`; });
     bar.appendChild(b);
     if (idx === 0) $("gh-output").textContent = `// ${fname}\n\n${ghFiles[fname]}`;
   });
@@ -588,10 +745,8 @@ function renderGhFiles(files) {
 $("gh-preview-btn").addEventListener("click", () => runAction(async () => {
   const data = await api("/api/github/scaffold", {
     name: $("gh-project").value.trim() || "crust-solana-app",
-    source: source.value,
-    target: $("compile-target").value,
-    chain: target.split(".")[0],
-    cluster: $("gh-cluster").value,
+    source: source.value, target: $("compile-target").value,
+    chain: target.split(".")[0], cluster: $("gh-cluster").value,
   });
   setBadge("gh-badge", `${data.file_count} files ready`, "good");
   renderGhFiles(data.files);
@@ -603,12 +758,9 @@ $("gh-push-btn").addEventListener("click", () => runAction(async () => {
   if (!repo) throw Error("Enter target GitHub repo (owner/repo).");
   setBadge("gh-badge", "Pushing to GitHub…", "caution");
   const data = await api("/api/github/push", {
-    repo,
-    name: $("gh-project").value.trim() || "crust-solana-app",
-    source: source.value,
-    target: $("compile-target").value,
-    chain: target.split(".")[0],
-    cluster: $("gh-cluster").value,
+    repo, name: $("gh-project").value.trim() || "crust-solana-app",
+    source: source.value, target: $("compile-target").value,
+    chain: target.split(".")[0], cluster: $("gh-cluster").value,
     github_token: $("gh-token").value.trim() || undefined,
     private: $("gh-private").checked,
     trigger_workflow: $("gh-trigger").checked ? "crust-e2b-ci.yml" : undefined,
@@ -651,27 +803,166 @@ $("gh-installed-select").addEventListener("change", () => {
   if (v) $("gh-repo").value = v;
 });
 
+// --- PR #2, #3, #4 Handlers (Disassembler, CLAWD Prover, Benchmarks, Rehearsals, Readback, Multisig, PQ) ---
+let clawdReceipt = null;
+
+$("sbpf-disasm-btn").addEventListener("click", () => runAction(async () => {
+  tab("artifact");
+  message("Disassembling sBPF instructions…", false, "busy");
+  const payload = (artifacts.compiled && artifacts.compiled.binary_b64)
+    ? { binary_b64: artifacts.compiled.binary_b64 }
+    : { source: source.value, target: $("compile-target").value };
+  const data = await api("/api/sbpf/disassemble", payload);
+  verdict(`sBPF · ${data.total_instructions} insns`, "good");
+  const lines = [
+    `ELF: ${data.elf.size_bytes} B · ${data.elf.machine} · SHA-256 ${data.elf.sha256}`,
+    `Instructions: ${data.total_instructions} · branches=${data.stats.branches} · mem=${data.stats.memory_ops} · calls=${data.stats.calls} · est_min_cu=${data.stats.estimated_min_cu}`,
+    "------------------------------------------------------------",
+    ...(data.instructions || []).map((i) => i.text),
+  ];
+  $("artifact-output").textContent = lines.join("\n");
+  message(`Disassembled ${data.total_instructions} sBPF instructions.`, false, "good");
+}));
+
+$("clawd-prove-btn").addEventListener("click", () => runAction(async () => {
+  tab("prover");
+  const model = $("clawd-model").value;
+  message(`Running ${model} + independent Lean 4.36 kernel…`, false, "busy");
+  const data = await api("/api/clawd/prove", { source: source.value, mode: "auto", model });
+  clawdReceipt = data;
+  artifacts.proof = data.lean_source || "";
+  $("proof-output").textContent = JSON.stringify({
+    schema: data.schema,
+    selected_model: data.selected_model,
+    verified: data.verified,
+    receipt_sha256: data.receipt_sha256,
+    lean_toolchain: data.lean_toolchain,
+    clawd_candidate: data.clawd_candidate,
+    independent_lean_kernel: data.independent_lean_kernel,
+  }, null, 2);
+  $("proof-meta").textContent = `Model: ${data.selected_model} · Receipt SHA-256: ${data.receipt_sha256} · kernel_verified=${data.verified}`;
+  $("download-clawd-receipt").disabled = false;
+  $("download-proof").disabled = !artifacts.proof;
+  message(data.verified ? "CLAWD Prover + Lean kernel verified." : "CLAWD candidate drafted; receipt ready.", false, data.verified ? "good" : "busy");
+}));
+
+$("download-clawd-receipt").addEventListener("click", () => {
+  if (clawdReceipt) download(JSON.stringify(clawdReceipt, null, 2) + "\n", "crust-clawd-receipt.json", "application/json");
+});
+
+$("wb-readback-btn").addEventListener("click", () => runAction(async () => {
+  const pid = $("wb-program-id").value.trim();
+  setBadge("wb-badge", "Reading on-chain…", "caution");
+  const data = await api("/api/solana/readback", {
+    cluster: $("pg-cluster").value,
+    program_id: pid,
+    rpc_url: $("pg-rpc-override").value.trim() || undefined,
+  });
+  setBadge("wb-badge", data.verified_executable ? "Verified Executable" : "Not Executable", data.verified_executable ? "good" : "reject");
+  $("wb-output").textContent = JSON.stringify(data, null, 2);
+}));
+
+$("wb-pq-btn").addEventListener("click", () => runAction(async () => {
+  setBadge("wb-badge", "Signing ML-DSA-44…", "caution");
+  const payload = (artifacts.compiled && artifacts.compiled.binary_b64)
+    ? { binary_b64: artifacts.compiled.binary_b64, network: $("wb-pq-net").value, sign_ephemeral: true }
+    : { source: source.value, target: $("compile-target").value, network: $("wb-pq-net").value, sign_ephemeral: true };
+  const data = await api("/api/pq/attest", payload);
+  const ok = data.verification && data.verification.signature_verified;
+  setBadge("wb-badge", ok ? "ML-DSA-44 Verified" : "PQ Failed", ok ? "good" : "reject");
+  $("wb-output").textContent = JSON.stringify(data, null, 2);
+}));
+
+$("ms-build-btn").addEventListener("click", () => runAction(async () => {
+  const auth = $("ms-authority").value.trim() || $("pg-pubkey").value.trim();
+  if (!auth) throw Error("Enter a Multisig Authority pubkey (or generate a Playground keypair first).");
+  const threshold = parseInt($("ms-threshold").value || "1", 10);
+  const payload = {
+    cluster: $("pg-cluster").value,
+    authority: auth,
+    signers: [auth],
+    threshold: Math.min(threshold, 1),
+    program_id: $("wb-program-id").value.trim() || undefined,
+  };
+  if (artifacts.compiled && artifacts.compiled.binary_b64) payload.binary_b64 = artifacts.compiled.binary_b64;
+  else { payload.source = source.value; payload.target = $("compile-target").value; }
+  const data = await api("/api/solana/multisig-proposal", payload);
+  setBadge("ms-badge", `Proposal · ${data.proposal_digest_sha256.slice(0, 10)}`, "good");
+  $("ms-output").textContent = JSON.stringify(data, null, 2);
+}));
+
+document.querySelectorAll(".rehearsal-btn").forEach((btn) => {
+  btn.addEventListener("click", () => runAction(async () => {
+    const kind = btn.dataset.kind;
+    setBadge("ms-badge", `Rehearsing ${kind}…`, "caution");
+    const data = await api("/api/solana/rehearsal", { kind, use_e2b: false });
+    setBadge("ms-badge", `Rehearsal OK · ${kind}`, "good");
+    $("ms-output").textContent = JSON.stringify(data, null, 2);
+  }));
+});
+
+$("bench-load-btn").addEventListener("click", () => runAction(async () => {
+  const data = await api("/api/benchmarks");
+  setBadge("ms-badge", "Rootbit & Pinocchio Loaded", "good");
+  $("ms-output").textContent = JSON.stringify({ pinocchio: data.pinocchio, rootbit: data.rootbit, receipts: data.receipts_available }, null, 2);
+}));
+
+// --- Interactive Language Reference ---
+function renderReference(refData) {
+  const box = $("reference-list");
+  box.replaceChildren();
+  for (const sec of refData.sections || []) {
+    const card = document.createElement("div");
+    card.className = "ref-card";
+    const h = document.createElement("strong"); h.textContent = sec.title;
+    const p = document.createElement("p"); p.textContent = sec.summary;
+    const pre = document.createElement("pre"); pre.textContent = sec.code;
+    const btn = document.createElement("button");
+    btn.type = "button"; btn.className = "primary"; btn.textContent = `Load into Editor (${sec.target})`;
+    btn.addEventListener("click", () => {
+      upsertWorkspaceFile(`${sec.id}.crust`, sec.code, sec.target);
+      switchSection("ide");
+      message(`Loaded ${sec.title} into editor.`, false, "good");
+    });
+    card.append(h, p, pre, btn);
+    box.appendChild(card);
+  }
+}
+
 // --- Bootstrap ---
 (async () => {
   try {
-    const [ex, tpls, health] = await Promise.all([
+    const [ex, tpls, health, refData] = await Promise.all([
       api("/api/examples"),
       api("/api/templates"),
       api("/api/health"),
+      api("/api/reference"),
     ]);
     snippets = ex;
     templatesList = tpls.templates || [];
     const sel = $("template-select");
     sel.replaceChildren();
-    for (const t of templatesList) {
-      sel.add(new Option(`[${t.chain}] ${t.title}`, t.id));
-    }
+    for (const t of templatesList) sel.add(new Option(`[${t.chain}] ${t.title}`, t.id));
     renderGenParams();
-    source.value = snippets.policy;
-    count();
+    renderReference(refData);
+
+    // Restore saved multi-file workspace or initialize with policy + Solana token
+    let restored = null;
+    try { restored = JSON.parse(localStorage.getItem(STORAGE_FILES) || "null"); } catch {}
+    if (restored && Array.isArray(restored.files) && restored.files.length > 0) {
+      workspaceFiles = restored.files;
+      activeFileId = restored.activeFileId || workspaceFiles[0].id;
+    } else {
+      workspaceFiles = [
+        { id: "default-policy", name: "unlock.crust", code: snippets.policy, target: "ir-json" },
+        { id: "default-hello", name: "hello.crust", code: 'fn hello() -> str {\n  "Hello, Crust on Solana!"\n}\n', target: "sbpf-hello" },
+      ];
+      activeFileId = workspaceFiles[0].id;
+    }
+    selectFile(activeFileId);
+
     const e2bOk = health.e2b && health.e2b.e2b_configured;
-    const modePill = $("runtime-mode");
-    modePill.innerHTML = `<span class="dot" aria-hidden="true"></span>${e2bOk ? "E2B Live · " + health.e2b.default_template : "Local Compiler Mode"}`;
+    $("runtime-mode").innerHTML = `<span class="dot" aria-hidden="true"></span>${e2bOk ? "E2B Live · " + health.e2b.default_template : "Local Compiler Mode"}`;
     loadGitHubAppStatus();
     message("Ready.");
   } catch (error) {

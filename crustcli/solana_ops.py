@@ -315,6 +315,76 @@ def get_balance(cluster: str, pubkey: str, rpc_url_override: str | None = None) 
     }
 
 
+ALLOWED_RPC_METHODS = (
+    "getHealth",
+    "getVersion",
+    "getSlot",
+    "getBlockHeight",
+    "getEpochInfo",
+    "getLatestBlockhash",
+    "getBalance",
+    "getAccountInfo",
+    "getMinimumBalanceForRentExemption",
+)
+
+
+def execute_rpc_method(cluster: str, method: str, params: list | None = None,
+                       rpc_url_override: str | None = None) -> dict:
+    import time as _time
+    if method not in ALLOWED_RPC_METHODS:
+        raise ValueError(f"Disallowed RPC method '{method}'. Allowed: {', '.join(ALLOWED_RPC_METHODS)}")
+    safe_params = params[:4] if isinstance(params, list) else []
+    cfg = cluster_config(cluster, rpc_url_override)
+    t0 = _time.time()
+    try:
+        res = rpc_call(cluster, method, safe_params, rpc_url_override=rpc_url_override)
+        return {
+            "ok": True,
+            "cluster": cluster,
+            "provider": cfg["provider"],
+            "rpc_url": cfg["rpc_url"],
+            "method": method,
+            "duration_ms": int((_time.time() - t0) * 1000),
+            "result": res,
+        }
+    except Exception as exc:
+        return {
+            "ok": False,
+            "cluster": cluster,
+            "provider": cfg["provider"],
+            "rpc_url": cfg["rpc_url"],
+            "method": method,
+            "duration_ms": int((_time.time() - t0) * 1000),
+            "error": str(exc),
+        }
+
+
+def probe_all_clusters() -> dict:
+    import concurrent.futures
+    import time as _time
+
+    def _probe(c: str) -> tuple[str, dict]:
+        t0 = _time.time()
+        info = cluster_info(c)
+        return c, {
+            "cluster": c,
+            "provider": info.get("provider"),
+            "rpc_url": info.get("rpc_url"),
+            "online": bool(info.get("online")),
+            "duration_ms": int((_time.time() - t0) * 1000),
+            "slot": info.get("slot"),
+            "version": info.get("version"),
+            "genesis_matches_pin": info.get("genesis_matches_pin"),
+            "error": info.get("rpc_error"),
+        }
+
+    results = {}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+        for c, data in pool.map(_probe, CLUSTERS):
+            results[c] = data
+    return {"clusters": results}
+
+
 def request_airdrop(cluster: str, pubkey: str, sol: float = 2.0, rpc_url_override: str | None = None) -> dict:
     pubkey = _validate_pubkey(pubkey)
     if cluster == "mainnet-beta":
@@ -368,6 +438,150 @@ def inspect_elf(elf_bytes: bytes) -> dict:
         "program_headers": e_phnum,
         "section_headers": e_shnum,
     }
+
+
+_SBPF_OPCODES = {
+    0x05: "ja", 0x07: "add64_imm", 0x0f: "add64_reg", 0x15: "jeq_imm", 0x17: "sub64_imm",
+    0x18: "lddw", 0x1d: "jeq_reg", 0x1f: "sub64_reg", 0x25: "jgt_imm", 0x27: "mul64_imm",
+    0x2d: "jgt_reg", 0x2f: "mul64_reg", 0x35: "jge_imm", 0x37: "div64_imm", 0x3d: "jge_reg",
+    0x3f: "div64_reg", 0x47: "or64_imm", 0x4f: "or64_reg", 0x55: "jne_imm", 0x57: "and64_imm",
+    0x5d: "jne_reg", 0x5f: "and64_reg", 0x61: "ldxw", 0x63: "stxw", 0x67: "lsh64_imm",
+    0x69: "ldxh", 0x6b: "stxh", 0x71: "ldxb", 0x73: "stxb", 0x77: "rsh64_imm",
+    0x79: "ldxdw", 0x7b: "stxdw", 0x85: "call", 0x87: "neg64", 0x95: "exit",
+    0xa5: "jlt_imm", 0xad: "jlt_reg", 0xb4: "mov32_imm", 0xb5: "jle_imm", 0xb7: "mov64_imm",
+    0xbc: "mov32_reg", 0xbd: "jle_reg", 0xbf: "mov64_reg",
+}
+
+
+def disassemble_sbpf(elf_bytes: bytes, max_instructions: int = 128) -> dict:
+    """Decode sBPF 8-byte instructions from an ELF64 executable segment for inspection and CU estimation."""
+    info = inspect_elf(elf_bytes)
+    e_phoff = struct.unpack_from("<Q", elf_bytes, 32)[0]
+    e_phentsize, e_phnum = struct.unpack_from("<HH", elf_bytes, 54)
+    code_offset, code_size = 120, max(0, len(elf_bytes) - 120)
+    for i in range(e_phnum):
+        off = e_phoff + i * e_phentsize
+        if off + 56 > len(elf_bytes):
+            break
+        p_type, p_flags, p_offset, _p_vaddr, _p_paddr, p_filesz = struct.unpack_from("<IIQQQQ", elf_bytes, off)
+        # PT_LOAD (1) with PF_X (1)
+        if p_type == 1 and (p_flags & 1) and p_filesz >= 8:
+            code_offset = p_offset
+            code_size = p_filesz
+            break
+
+    raw_code = elf_bytes[code_offset: code_offset + code_size]
+    total_insns = len(raw_code) // 8
+    decoded = []
+    syscalls = 0
+    branches = 0
+    mem_ops = 0
+    for idx in range(min(total_insns, max_instructions)):
+        op, regs, off16, imm32 = struct.unpack_from("<BBhi", raw_code, idx * 8)
+        dst = regs & 0x0F
+        src = (regs >> 4) & 0x0F
+        mnem = _SBPF_OPCODES.get(op, f"op_0x{op:02x}")
+        if op == 0x85:
+            syscalls += 1
+        elif (op & 0x07) == 0x05 and op != 0x95:
+            branches += 1
+        elif op in (0x61, 0x63, 0x69, 0x6b, 0x71, 0x73, 0x79, 0x7b):
+            mem_ops += 1
+        decoded.append({
+            "pc": idx,
+            "offset": hex(code_offset + idx * 8),
+            "opcode": f"0x{op:02x}",
+            "mnemonic": mnem,
+            "dst": f"r{dst}",
+            "src": f"r{src}",
+            "off": off16,
+            "imm": imm32,
+            "text": f"{idx:03d}: {mnem:10s} r{dst}, r{src}, {off16:+d}, {imm32}",
+        })
+
+    return {
+        "elf": info,
+        "code_offset": code_offset,
+        "code_bytes": code_size,
+        "total_instructions": total_insns,
+        "stats": {
+            "branches": branches,
+            "memory_ops": mem_ops,
+            "calls": syscalls,
+            "estimated_min_cu": max(1, total_insns + syscalls * 100),
+        },
+        "instructions": decoded,
+        "truncated": total_insns > max_instructions,
+    }
+
+
+def readback_program(cluster: str, program_id: str, rpc_url_override: str | None = None) -> dict:
+    """Verify an on-chain deployed Solana program account (executable flag, BPF loader owner, size)."""
+    bal = get_balance(cluster, program_id, rpc_url_override=rpc_url_override)
+    owner = bal.get("owner") or ""
+    is_bpf_loader = owner in (
+        "BPFLoaderUpgradeab1e11111111111111111111111",
+        "BPFLoader2111111111111111111111111111111111",
+        "BPFLoader1111111111111111111111111111111111",
+        "LoaderV411111111111111111111111111111111111",
+    )
+    return {
+        "cluster": cluster,
+        "program_id": bal["pubkey"],
+        "exists": bal["exists"],
+        "executable": bal["executable"],
+        "is_bpf_loader_owned": is_bpf_loader,
+        "verified_executable": bool(bal["exists"] and bal["executable"] and is_bpf_loader),
+        "owner": owner or None,
+        "lamports": bal["lamports"],
+        "sol": bal["sol"],
+        "data_bytes": bal["space"],
+        "explorer_url": explorer_address_url(cluster, bal["pubkey"]),
+    }
+
+
+def build_multisig_proposal(
+    elf_bytes: bytes,
+    cluster: str,
+    authority: str,
+    signers: list[str],
+    threshold: int,
+    program_id: str | None = None,
+    pq_attestation_sha256: str | None = None,
+) -> dict:
+    """Create a deterministic wallet/multisig deployment approval packet (e.g. Squads / CLI offline sign)."""
+    info = inspect_elf(elf_bytes)
+    authority = _validate_pubkey(authority)
+    clean_signers = [_validate_pubkey(s) for s in signers]
+    if not clean_signers or not (1 <= int(threshold) <= len(clean_signers)):
+        raise ValueError("threshold must be between 1 and the number of signers.")
+    if program_id:
+        program_id = _validate_pubkey(program_id)
+    cfg = cluster_config(cluster)
+    proposal = {
+        "schema": "crust/solana-multisig-deploy/v1",
+        "cluster": cluster,
+        "rpc_url": cfg["rpc_url"],
+        "expected_genesis_hash": cfg["expected_genesis_hash"],
+        "authority": authority,
+        "program_id": program_id or "NEW_PROGRAM_KEYPAIR",
+        "threshold": int(threshold),
+        "signers": clean_signers,
+        "artifact_sha256": info["sha256"],
+        "artifact_bytes": info["size_bytes"],
+        "valid_sbpf": info["valid_sbpf"],
+        "pq_authorization_separate": True,
+        "pq_attestation_sha256": pq_attestation_sha256,
+        "mainnet_release_gate": cluster == "mainnet-beta",
+        "cli_workflow": [
+            f"solana program write-buffer program.so --url {cfg['rpc_url']}",
+            f"solana program set-buffer-authority <BUFFER_PUBKEY> --new-buffer-authority {authority} --url {cfg['rpc_url']}",
+            f"# Submit {threshold}-of-{len(clean_signers)} multisig approval over artifact sha256:{info['sha256']}",
+        ],
+    }
+    canonical = json.dumps(proposal, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    proposal["proposal_digest_sha256"] = hashlib.sha256(canonical).hexdigest()
+    return proposal
 
 
 def explorer_tx_url(cluster: str, signature: str) -> str:

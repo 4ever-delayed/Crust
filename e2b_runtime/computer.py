@@ -17,6 +17,7 @@ class CrustComputerSession:
     created_at: float
     timeout_s: int
     workspace_dir: str = "/home/user/crust-workspace"
+    system_info: dict = field(default_factory=dict)
     _sandbox: object = field(default=None, repr=False)
 
     def to_dict(self) -> dict:
@@ -28,7 +29,33 @@ class CrustComputerSession:
             "created_at": self.created_at,
             "timeout_s": self.timeout_s,
             "workspace_dir": self.workspace_dir,
+            "system_info": self.system_info,
         }
+
+
+def _probe_system_info(sb) -> dict:
+    try:
+        res = sb.commands.run(
+            'echo "KERNEL=$(uname -sr)"; echo "ARCH=$(uname -m)"; '
+            'echo "CORES=$(nproc 2>/dev/null || echo ?)"; '
+            'echo "MEM=$(free -m 2>/dev/null | awk \'/^Mem:/{print $2}\' || echo ?)"; '
+            'echo "PY=$(python3 --version 2>/dev/null || echo missing)"',
+            timeout=15,
+        )
+        kv = {}
+        for line in (res.stdout or "").splitlines():
+            if "=" in line:
+                k, v = line.split("=", 1)
+                kv[k.strip()] = v.strip()
+        return {
+            "kernel": kv.get("KERNEL", "unknown"),
+            "cpu_arch": kv.get("ARCH", "unknown"),
+            "cpu_cores": kv.get("CORES", "?"),
+            "memory_mb": kv.get("MEM", "?"),
+            "python_version": kv.get("PY", "unknown"),
+        }
+    except Exception:
+        return {}
 
 
 def launch_crust_computer(
@@ -50,13 +77,13 @@ def launch_crust_computer(
         stream_url = sb.stream.get_url(auto_connect=True, view_only=False, auth_key=auth_key, resize="scale")
         view_only_url = sb.stream.get_url(auto_connect=True, view_only=True, auth_key=auth_key, resize="scale")
 
-        # Prepare workspace folder and bootstrap Crust repo for in-computer CLI/browser use
         setup_parts = ["mkdir -p /home/user/crust-workspace"]
         if bootstrap_crust:
             setup_parts.append(
                 "(test -d /home/user/crust || git clone --depth 1 https://github.com/Solizardking/Crust.git /home/user/crust) >/tmp/crust-setup.log 2>&1 &"
             )
         sb.commands.run(" && ".join(setup_parts), timeout=20)
+        sys_info = _probe_system_info(sb)
 
         if initial_url:
             try:
@@ -74,6 +101,7 @@ def launch_crust_computer(
             resolution=resolution,
             created_at=time.time(),
             timeout_s=timeout,
+            system_info=sys_info,
             _sandbox=sb,
         )
     except Exception:
@@ -84,14 +112,31 @@ def launch_crust_computer(
         raise
 
 
+def list_computer_files(session: CrustComputerSession) -> dict:
+    if not session._sandbox:
+        raise RuntimeError("Crust Computer session is no longer active.")
+    entries = session._sandbox.files.list(session.workspace_dir)
+    files = []
+    for e in entries:
+        files.append({
+            "name": getattr(e, "name", ""),
+            "path": getattr(e, "path", ""),
+            "type": str(getattr(e, "type", "file")),
+            "size": int(getattr(e, "size", 0) or 0),
+        })
+    return {"sandbox_id": session.sandbox_id, "workspace_dir": session.workspace_dir, "files": files}
+
+
 def exec_computer_command(session: CrustComputerSession, command: str, timeout: int = 60) -> dict:
     if not session._sandbox:
         raise RuntimeError("Crust Computer session is no longer active.")
     sb = session._sandbox
+    t0 = time.time()
     res = sb.commands.run(command, timeout=timeout)
     return {
         "sandbox_id": session.sandbox_id,
         "exit_code": res.exit_code,
+        "duration_ms": int((time.time() - t0) * 1000),
         "stdout": res.stdout,
         "stderr": res.stderr,
     }
