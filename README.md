@@ -1,1 +1,22 @@
 # Dionysus
+
+A new proof-oriented, Rust-inspired programming language and standard library for blockchain and finance.
+
+Dionysus combines three design philosophies:
+
+1. **Rust-inspired programming.** Familiar syntax, explicit types and predictable behavior. Financial quantities, network identity and finality should be visible in the code rather than hidden in implicit conversions.
+2. **Proof-oriented design.** Put important properties beside the code they describe. An independent checker decides whether a proof satisfies the stated property. Lean serves as that checker; Rattle is a research reference, not the implementation.
+3. **Solana-first, portable by design.** Start with Solana and x402-compatible payment policies. Keep the policy and receipt interfaces separate from settlement so Bitcoin, Ethereum and Zcash can have their own adapters without pretending the chains share a runtime or finality model.
+
+Dionysus will have its own grammar, type system, semantics, compiler and standard library. Users write Dionysus, not Lean or Rattle. Dionysus Prover checks obligations generated from the language; an accepted policy proof is not by itself a proof about deployed bytecode.
+
+## Where P0 stands
+
+The first slice is an original `.dio` payment-policy grammar, a compiler that emits a small Lean model, and a deterministic proof that a receipt accepted for one request cannot unlock a different request in that model. The policy runs against abstract Solana EdgeNet fixtures only. The full type system, standard library, live settlement adapters and deployed-code correspondence remain future work.
+
+The four-chain capability interface rejects unsupported requests. Dionysus Shield is an interface plan for separately negotiated post-quantum authorization and encrypted application payloads. It does not implement encryption, ship a cipher or make public-ledger activity private.
+
+- [First policy](unlock.dio)
+- [Run the P0 checks](P0.md)
+- [Interoperability and Shield boundaries](INTEROP.md)
+- [Apache-2.0 license](LICENSE)
