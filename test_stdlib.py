@@ -1,4 +1,4 @@
-"""Tests for the Crust standard library (stdlib/*.dio).
+"""Tests for the Crust standard library (stdlib/*.crust).
 
 Every case runs through BOTH backends — the reference interpreter
 (compiler.interp) and the compiled Python — and the two must agree.
@@ -23,7 +23,7 @@ MAX = 2 ** 64 - 1
 
 
 def load_stdlib(name):
-    src = (ROOT / "stdlib" / f"{name}.dio").read_text()
+    src = (ROOT / "stdlib" / f"{name}.crust").read_text()
     return interp.load_module(src), compile_py(src)
 
 
@@ -136,8 +136,8 @@ class ReceiptStdlibTests(unittest.TestCase):
 
     def test_constants_match_core_schema(self):
         b = self.both
-        self.assertEqual(b("receipt_schema"), ("ok", "dionysus/verification-receipt/v1"))
-        self.assertEqual(b("receipt_claim"), ("ok", "dionysus-fixture-transition/v1"))
+        self.assertEqual(b("receipt_schema"), ("ok", "crust/verification-receipt/v1"))
+        self.assertEqual(b("receipt_claim"), ("ok", "crust-fixture-transition/v1"))
         self.assertEqual(b("receipt_mode"), ("ok", "fixture"))
 
     def test_predicates(self):

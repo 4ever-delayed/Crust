@@ -1,4 +1,4 @@
-namespace Dionysus.P1
+namespace Crust.P1
 def step (seen : List Nat) (receipt : Nat) (eligible : Bool) : List Nat × Bool :=
   if eligible = true ∧ receipt ∉ seen then (receipt :: seen, true)
   else (seen, false)
@@ -14,4 +14,4 @@ theorem ineligible_does_not_change_state (seen : List Nat) (r : Nat) :
 
 #print axioms consume_once
 #print axioms ineligible_does_not_change_state
-end Dionysus.P1
+end Crust.P1

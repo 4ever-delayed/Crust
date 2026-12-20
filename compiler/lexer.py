@@ -5,7 +5,7 @@ from .errors import CompileError
 
 KEYWORDS = {"policy", "fn", "let", "return", "if", "else", "match", "true", "false"}
 
-# Reserved words from the P0 grammar (dionysus.KEYWORDS): a policy may not
+# Reserved words from the P0 grammar (crust.KEYWORDS): a policy may not
 # be named with any of these.
 P0_RESERVED = {"policy", "chain", "asset", "amount", "recipient", "finality", "bind",
                "solana", "edgenet", "sol", "lamports", "quote", "finalized", "request",

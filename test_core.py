@@ -6,7 +6,7 @@ from core import (Amount,Evidence,Policy,PROFILES,Quote,State,Target,
 
 class CoreTests(unittest.TestCase):
     def setUp(self):
-        self.p,self.target=lower(Path(__file__).with_name("unlock.dio").read_text())
+        self.p,self.target=lower(Path(__file__).with_name("unlock.crust").read_text())
         self.q=Quote("request:1","recipient:1")
         self.e=Evidence(self.target,"receipt:1",self.q.request,self.q.recipient,
                         "sol",self.p.amount,"finalized")

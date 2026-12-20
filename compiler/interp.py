@@ -10,7 +10,7 @@ from .parser import parse_source
 from .typecheck import U64_MAX, check_module
 
 
-class DionysusTrap(Exception):
+class CrustTrap(Exception):
     """A Crust runtime trap (checked arithmetic, trap(), assert())."""
 
 
@@ -58,7 +58,7 @@ def _block(fns, block, env):
 
 def _checked(value):
     if not (0 <= value <= U64_MAX):
-        raise DionysusTrap("u64 overflow/underflow")
+        raise CrustTrap("u64 overflow/underflow")
     return value
 
 
@@ -88,11 +88,11 @@ def _expr(fns, node, env):
             return _checked(left * right)
         if node.op == "/":
             if right == 0:
-                raise DionysusTrap("division by zero")
+                raise CrustTrap("division by zero")
             return left // right
         if node.op == "%":
             if right == 0:
-                raise DionysusTrap("division by zero")
+                raise CrustTrap("division by zero")
             return left % right
         raise AssertionError(node.op)  # pragma: no cover
     if isinstance(node, A.Compare):
@@ -124,13 +124,13 @@ def _expr(fns, node, env):
                 return _expr(fns, arm_expr, inner)
             if type(pat.value) is type(scrut) and pat.value == scrut:
                 return _expr(fns, arm_expr, env)
-        raise DionysusTrap("non-exhaustive match at runtime")  # unreachable post-check
+        raise CrustTrap("non-exhaustive match at runtime")  # unreachable post-check
     if isinstance(node, A.Call):
         if node.name == "trap":
-            raise DionysusTrap(_expr(fns, node.args[0], env))
+            raise CrustTrap(_expr(fns, node.args[0], env))
         if node.name == "assert":
             if not _expr(fns, node.args[0], env):
-                raise DionysusTrap("assertion failed")
+                raise CrustTrap("assertion failed")
             return True
         args = [_expr(fns, a, env) for a in node.args]
         return _call_fn(fns, fns[node.name], args)

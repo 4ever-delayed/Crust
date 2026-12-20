@@ -38,7 +38,7 @@ def lower_module(module: A.Module, protections: dict) -> dict:
                 "returns": item.ret_type,
                 "body": _block(item.body),
             })
-    return {"schema": "dionysus/ir/v1", "policies": policies, "functions": functions}
+    return {"schema": "crust/ir/v1", "policies": policies, "functions": functions}
 
 
 def dumps(ir: dict) -> str:

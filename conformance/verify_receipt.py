@@ -26,8 +26,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from core import evaluate, step
 from conformance.inputs import FIXTURE_MODE, InputError, parse_inputs
 
-RECEIPT_SCHEMA = "dionysus/verification-receipt/v1"
-RECEIPT_CLAIM = "dionysus-fixture-transition/v1"
+RECEIPT_SCHEMA = "crust/verification-receipt/v1"
+RECEIPT_CLAIM = "crust-fixture-transition/v1"
 RECEIPT_KEYS = {"schema", "mode", "target", "verdict", "claim",
                 "policy_sha256", "quote_sha256", "evidence_sha256",
                 "pre_state_sha256", "post_state_sha256",

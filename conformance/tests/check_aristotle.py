@@ -28,7 +28,7 @@ from conformance.proof_request import (
 
 SOURCE_TEXT = (ROOT / "Transition.lean").read_text()
 REQUEST = build_proof_request(
-    "synthetic:proof-request:1", "Dionysus.P1.consume_once",
+    "synthetic:proof-request:1", "Crust.P1.consume_once",
     "Transition.lean", SOURCE_TEXT.encode(), b"synthetic-artifact-bytes")
 PROP = "consume_once"
 
@@ -63,10 +63,10 @@ class BundleTests(unittest.TestCase):
             self.assertEqual(on_disk, manifest)
 
     def test_property_name_rules(self):
-        self.assertEqual(property_name("Dionysus.P1.consume_once"), "consume_once")
+        self.assertEqual(property_name("Crust.P1.consume_once"), "consume_once")
         self.assertEqual(property_name("consume_once"), "consume_once")
         with self.assertRaises(ProofRequestError):
-            property_name("Dionysus.P1.9lives")
+            property_name("Crust.P1.9lives")
 
     def test_secret_scan_blocks_staging(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -156,7 +156,7 @@ class BackendTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             write_bundle(REQUEST, SOURCE_TEXT, tmp)
             with self.assertRaises(RuntimeError):
-                backend.submit(tmp, "prompt", "dionysus/test")
+                backend.submit(tmp, "prompt", "crust/test")
         self.assertEqual(calls, [])  # nothing was invoked, nothing submitted
 
     def test_cli_backend_parses_verify_report_and_props(self):
@@ -170,10 +170,10 @@ class BackendTests(unittest.TestCase):
             return 0, props_out, ""
 
         backend = CliAristotleBackend(
-            runner=runner, environ={"DIONYSUS_ARISTOTLE_LIVE": "1"})
+            runner=runner, environ={"CRUST_ARISTOTLE_LIVE": "1"})
         with tempfile.TemporaryDirectory() as tmp:
             write_bundle(REQUEST, SOURCE_TEXT, tmp)
-            submission = backend.submit(tmp, "prompt", "dionysus/test")
+            submission = backend.submit(tmp, "prompt", "crust/test")
             self.assertEqual(submission["project_id"], "proj-123")
             result = backend.result("proj-123", {"property_name": PROP})
             intake = evidence_from_result(REQUEST, result)
@@ -183,7 +183,7 @@ class BackendTests(unittest.TestCase):
     def test_cli_props_without_task_status_cannot_mint_evidence(self):
         backend = CliAristotleBackend(
             runner=lambda cmd: (0, "PROVED      consume_once\n", ""),
-            environ={"DIONYSUS_ARISTOTLE_LIVE": "1"})
+            environ={"CRUST_ARISTOTLE_LIVE": "1"})
         result = backend.result("proj-unknown", {"property_name": PROP})
         with self.assertRaises(NoVerdictError):
             evidence_from_result(REQUEST, result)

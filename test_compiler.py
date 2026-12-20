@@ -22,7 +22,7 @@ from compiler.parser import parse_source
 from compiler.typecheck import check_module
 import core as core_mod
 
-SOURCE = (ROOT / "unlock.dio").read_text()
+SOURCE = (ROOT / "unlock.crust").read_text()
 
 
 def load(source):
@@ -37,7 +37,7 @@ def compile_py(source):
     tmp = tempfile.NamedTemporaryFile("w", suffix=".py", delete=False)
     tmp.write(text)
     tmp.close()
-    spec = importlib.util.spec_from_file_location("dio_gen", tmp.name)
+    spec = importlib.util.spec_from_file_location("crust_gen", tmp.name)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
@@ -46,11 +46,11 @@ def compile_py(source):
 def outcome(fn, *args):
     """('ok', value) or ('trap',) — traps compare by kind, not class,
     because the interpreter and generated code define separate
-    DionysusTrap classes with identical semantics."""
+    CrustTrap classes with identical semantics."""
     try:
         return ("ok", fn(*args))
     except Exception as exc:  # noqa: BLE001 - comparing trap behavior
-        if type(exc).__name__ == "DionysusTrap":
+        if type(exc).__name__ == "CrustTrap":
             return ("trap", str(exc))
         raise
 
@@ -59,7 +59,7 @@ class PolicyCompileTests(unittest.TestCase):
     def test_check_and_ir(self):
         module, protections = load(SOURCE)
         ir = lower_module(module, protections)
-        self.assertEqual(ir["schema"], "dionysus/ir/v1")
+        self.assertEqual(ir["schema"], "crust/ir/v1")
         self.assertEqual(ir["policies"][0]["name"], "unlock")
         self.assertEqual(ir["policies"][0]["amount"], {"atoms": 1000000})
         self.assertEqual(ir["policies"][0]["profile"], "solana.edgenet.fixture")
@@ -254,14 +254,14 @@ class CliTests(unittest.TestCase):
                               cwd=ROOT, capture_output=True, text=True)
 
     def test_check_ok(self):
-        r = self.run_cli("check", "unlock.dio")
+        r = self.run_cli("check", "unlock.crust")
         self.assertEqual(r.returncode, 0, r.stderr)
 
     def test_compile_targets(self):
         with tempfile.TemporaryDirectory() as td:
             for target, name in [("ir-json", "u.json"), ("python", "u.py")]:
                 out = Path(td) / name
-                r = self.run_cli("compile", "unlock.dio", "--target", target,
+                r = self.run_cli("compile", "unlock.crust", "--target", target,
                                  "--out", str(out))
                 self.assertEqual(r.returncode, 0, r.stderr)
                 self.assertTrue(out.exists())
@@ -270,7 +270,7 @@ class CliTests(unittest.TestCase):
 
     def test_check_bad_file(self):
         with tempfile.TemporaryDirectory() as td:
-            bad = Path(td) / "bad.dio"
+            bad = Path(td) / "bad.crust"
             bad.write_text("policy unlock { chain solana.mainnet; }")
             r = self.run_cli("check", str(bad))
             self.assertEqual(r.returncode, 1)

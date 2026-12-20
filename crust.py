@@ -63,13 +63,13 @@ def emit(source):
     negotiate(policy.protections)
     name, amount = policy.name, policy.lamports
     return (f"import Receipt\nimport Protection\n\n"
-            f"def protection_{name} : Dionysus.Interop.Request := "
+            f"def protection_{name} : Crust.Interop.Request := "
             f"⟨.solanaEdgeNet, .fixture, .solanaFinalized, .none, .none, .publicFixture⟩\n"
-            f"example : Dionysus.Interop.selectable protection_{name} := by decide\n"
-            f"def policy_{name} : Dionysus.Policy := ⟨{amount}⟩\n"
-            f"example : Dionysus.permits policy_{name} 41 5 "
+            f"example : Crust.Interop.selectable protection_{name} := by decide\n"
+            f"def policy_{name} : Crust.Policy := ⟨{amount}⟩\n"
+            f"example : Crust.permits policy_{name} 41 5 "
             f"⟨.edgeNet, 41, 5, {amount}, true⟩ := by decide\n"
-            f"example : ¬ Dionysus.permits policy_{name} 42 5 "
+            f"example : ¬ Crust.permits policy_{name} 42 5 "
             f"⟨.edgeNet, 41, 5, {amount}, true⟩ := by decide\n")
 
 

@@ -1,18 +1,18 @@
 # Crust language and compiler
 
-Crust is its own language: authors write `.dio` source, the compiler
+Crust is its own language: authors write `.crust` source, the compiler
 (`compiler/`, pure Python stdlib) checks it and emits typed IR, Python,
-or — via the original P0 path in `dionysus.py` — Lean declarations for
+or — via the original P0 path in `crust.py` — Lean declarations for
 the independent checker. Lean is not the language runtime, and a
 compiled policy is not a proof about deployed bytecode.
 
 ## Source grammar
 
-A `.dio` file is a sequence of items of two kinds.
+A `.crust` file is a sequence of items of two kinds.
 
 ### Policy declarations (the P0 grammar, unchanged)
 
-Fixed field order, every field mandatory, exactly as `unlock.dio`:
+Fixed field order, every field mandatory, exactly as `unlock.crust`:
 
 ```
 policy <name> {
@@ -28,7 +28,7 @@ policy <name> {
 }
 ```
 
-The compiler validates a policy exactly the way `dionysus.parse()` and
+The compiler validates a policy exactly the way `crust.parse()` and
 `core.lower()` do: the grammar admits only `solana.edgenet` / `sol` /
 `quote` / `finalized` / `request`, and the protection request must pass
 the `adapters.negotiate()` selection gate — only the combination
@@ -70,13 +70,13 @@ Semantics that matter:
 From the repository root (Python 3.10+, no dependencies):
 
 ```
-python3 -m compiler check unlock.dio
-python3 -m compiler compile unlock.dio --target ir-json --out unlock.ir.json
-python3 -m compiler compile unlock.dio --target python  --out unlock.py
+python3 -m compiler check unlock.crust
+python3 -m compiler compile unlock.crust --target ir-json --out unlock.ir.json
+python3 -m compiler compile unlock.crust --target python  --out unlock.py
 ```
 
 Exit status is 0 on success, 1 on any compile error (diagnostic on
-stderr). The IR is `dionysus/ir/v1`: policies in `core.py`'s shapes
+stderr). The IR is `crust/ir/v1`: policies in `core.py`'s shapes
 (`{"name", "amount": {"atoms"}}` plus the target profile and the full
 protection request) and functions as typed expression trees.
 
@@ -103,22 +103,22 @@ the Python backend must agree with it on every input, and
 
 | Module | Contents |
 | --- | --- |
-| `amounts.dio` | `checked_add/sub/mul`, `add_within`, `in_range` (chained comparison), `saturating_add/sub`, `min_u64`, `max_u64` |
-| `policy.dio` | `selectable` (the `adapters.negotiate` decision as Crust code — tested against the full 96-combination matrix), `finality_for`, `permits`, `live_permitted`, `fixture_mode` |
-| `receipt.dio` | Receipt-v1 constants (`receipt_schema`, `receipt_claim`, `receipt_mode`), `kernel_proof_attached`, `chain_anchor_attached`, `verdict_accepted`, `verdict_class` |
-| `chains.dio` | `profile_asset`, `profile_evidence`, `profile_executes`, `validate_fixture` (tested against `core.validate_fixture`), `require_fixture` |
+| `amounts.crust` | `checked_add/sub/mul`, `add_within`, `in_range` (chained comparison), `saturating_add/sub`, `min_u64`, `max_u64` |
+| `policy.crust` | `selectable` (the `adapters.negotiate` decision as Crust code — tested against the full 96-combination matrix), `finality_for`, `permits`, `live_permitted`, `fixture_mode` |
+| `receipt.crust` | Receipt-v1 constants (`receipt_schema`, `receipt_claim`, `receipt_mode`), `kernel_proof_attached`, `chain_anchor_attached`, `verdict_accepted`, `verdict_class` |
+| `chains.crust` | `profile_asset`, `profile_evidence`, `profile_executes`, `validate_fixture` (tested against `core.validate_fixture`), `require_fixture` |
 
 ## NOT yet supported (honest list)
 
 - No other policy grammar: no other chains/assets/finality kinds in
-  policy declarations, no policy composition, no imports between `.dio`
+  policy declarations, no policy composition, no imports between `.crust`
   files (stdlib modules are standalone; consumers vendor copies).
 - No aggregates: no records, tuples, lists, enums or generics in the
   function layer; no string operations beyond equality; no loops
   (recursion only); no closures; no shadowing.
 - No new backends: no sBPF, EVM, Wasm or native code generation, and
   no self-hosting claim. The Lean emission path remains the original
-  P0 `dionysus.py`, not this compiler.
+  P0 `crust.py`, not this compiler.
 - No correspondence proof between the compiler/interpreter and the
   Lean models — agreement is established by differential testing only.
 - `if` without `else` is accepted only in statement position when the

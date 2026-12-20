@@ -1,7 +1,7 @@
-"""Recursive-descent parser for Dionysus.
+"""Recursive-descent parser for Crust.
 
 Two item kinds:
-  * policy declarations — exactly the P0 fixed-order grammar of dionysus.py
+  * policy declarations — exactly the P0 fixed-order grammar of crust.py
   * fn declarations — the additive core-language layer (stdlib, SDK)
 
 Every failure raises CompileError with the offending token's position.

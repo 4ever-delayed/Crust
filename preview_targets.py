@@ -20,7 +20,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("target", choices=[target.value for target in Target])
     args = parser.parse_args()
-    source = Path(__file__).with_name("unlock.dio").read_text(encoding="utf-8")
+    source = Path(__file__).with_name("unlock.crust").read_text(encoding="utf-8")
     print(json.dumps(preview(Target(args.target), source), indent=2))
 
 if __name__ == "__main__":
