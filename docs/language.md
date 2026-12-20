@@ -116,9 +116,13 @@ the Python backend must agree with it on every input, and
 - No aggregates: no records, tuples, lists, enums or generics in the
   function layer; no string operations beyond equality; no loops
   (recursion only); no closures; no shadowing.
-- No new backends: no sBPF, EVM, Wasm or native code generation, and
-  no self-hosting claim. The Lean emission path remains the original
-  P0 `crust.py`, not this compiler.
+- No new backends for policy/function modules: no sBPF, EVM, Wasm or
+  native code generation, and no self-hosting claim. The Lean emission
+  path for policies remains the original P0 `crust.py`, not this
+  compiler. (Chain *specs* are a separate declaration kind with
+  their own Lean verification-package backend — see
+  `docs/crust-toolchain.md`; that backend emits models and
+  obligations, never program code.)
 - No correspondence proof between the compiler/interpreter and the
   Lean models — agreement is established by differential testing only.
 - `if` without `else` is accepted only in statement position when the
