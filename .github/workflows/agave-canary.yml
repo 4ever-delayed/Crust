@@ -31,7 +31,9 @@ jobs:
             -o agave.tar.bz2
           printf '%s  %s\n' 5439bd2a42c9e8b39923377361a14c9267f6ce699308f9255fb71c3017af76fd agave.tar.bz2 | shasum -a 256 -c -
           tar -xjf agave.tar.bz2 solana-release/bin/solana-test-validator
-      - run: python -m pip install --only-binary=:all: -r native/requirements-replay.txt
+      - name: Install pinned replay dependency
+        run: |
+          python -m pip install --only-binary=:all: -r native/requirements-replay.txt
       - name: Compile and replay using unsigned loopback simulation
         shell: bash
         run: |
