@@ -1,17 +1,17 @@
 // Crust standard library: verification-receipt v1 helpers.
 //
 // Construction helpers for the constant fields of the receipt schema
-// (core.py: dionysus/verification-receipt/v1) plus verdict predicates.
+// (core.py: crust/verification-receipt/v1) plus verdict predicates.
 // Digest fields are produced by core.evaluate / the compiled policy
 // runtime; a receipt is evidence only when the WHOLE receipt rechecks
 // against the transition — a verdict string alone proves nothing.
 
 fn receipt_schema() -> str {
-    "dionysus/verification-receipt/v1"
+    "crust/verification-receipt/v1"
 }
 
 fn receipt_claim() -> str {
-    "dionysus-fixture-transition/v1"
+    "crust-fixture-transition/v1"
 }
 
 fn receipt_mode() -> str {

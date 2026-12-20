@@ -69,7 +69,7 @@ class LocalHandler(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(length))
             result = dispatch(self.path, body)
         except CompileError as exc:
-            return self.json(422, {"error": exc.format("playground.dio")})
+            return self.json(422, {"error": exc.format("playground.crust")})
         except (ValueError, NotImplementedError, RecursionError) as exc:
             return self.json(422, {"error": str(exc)})
         except ImportError:

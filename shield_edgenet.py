@@ -5,7 +5,7 @@ from urllib.request import Request, HTTPRedirectHandler, build_opener
 
 ENDPOINT = "https://edgenet.solana.com"
 GENESIS = "wnK3YuJPu95kQmNkCsSNZVphQBANPDxqXVrwBQndFWk"
-DOMAIN = b"dionysus/shield/edgenet/detached-demo/v1\x00"
+DOMAIN = b"crust/shield/edgenet/detached-demo/v1\x00"
 MAX_INTENT = 4096
 
 def signing_bytes(intent):

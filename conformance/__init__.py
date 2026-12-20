@@ -1,4 +1,4 @@
-"""Offline receipt conformance and prover intake for Dionysus.
+"""Offline receipt conformance and prover intake for Crust.
 
 Additive lane: nothing here edits or replaces the core transition in
 ``core.py``. Fixture receipts, kernel-check evidence and chain anchors are

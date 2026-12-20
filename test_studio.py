@@ -20,12 +20,12 @@ class StudioServiceTests(unittest.TestCase):
         result = compile_source(self.source)
         self.assertEqual(result["policy_count"], 1)
         self.assertEqual(result["kernel_proof"], "not_attached")
-        self.assertEqual(json.loads(result["ir_text"])["schema"], "dionysus/ir/v1")
+        self.assertEqual(json.loads(result["ir_text"])["schema"], "crust/ir/v1")
         fn = compile_source(examples()["function"])
         self.assertEqual(fn["function_count"], 1)
         proof = proof_artifact(self.source)
         self.assertEqual(proof["status"], "generated_not_checked")
-        self.assertIn("Dionysus.Interop.selectable", proof["lean_source"])
+        self.assertIn("Crust.Interop.selectable", proof["lean_source"])
         self.assertEqual(len(proof["artifact_sha256"]), 64)
 
     def test_all_target_and_scenario_paths(self):

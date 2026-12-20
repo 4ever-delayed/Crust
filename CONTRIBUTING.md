@@ -1,12 +1,25 @@
 # Contributing to Crust
 
-Welcome. Crust is an independent, Solana-first programming language. The
-repository is publicly viewable and proprietary. Public visibility does not
-grant permission to contribute. This guide does not
-grant use, redistribution, modification, or contribution rights beyond the
-owner's separate written authorization. Do not fork or publish private content
-outside authorized channels. A future public contribution channel and its terms
-must be approved separately.
+**Welcome, Crustaceans. 🦞** Crust is an independent, Solana-first
+programming language. Proposals and public feedback are welcome from builders
+everywhere, regardless of their preferred chain or experience level.
+
+## Everyone can participate
+
+- Use [public issues](https://github.com/Solizardking/Crust/issues/new/choose)
+  to share ideas, non-sensitive bug reports, documentation suggestions, or
+  proposed synthetic fixtures.
+- Describe the expected behavior and why it matters. Small, actionable ideas
+  help maintainers review changes.
+- Do not include credentials, real payment intents, private source, or
+  sensitive vulnerability details in a public issue. Use SECURITY.md for
+  private reporting.
+
+The repository is publicly viewable and proprietary. This community invitation
+does not grant rights to copy, modify, redistribute, or submit source code.
+For code contributions, request the owner's separate written authorization and
+agree on the applicable contribution terms before preparing or submitting a patch.
+The existing LICENSE remains unchanged.
 
 Follow the [community conduct guide](CODE_OF_CONDUCT.md).
 
@@ -45,5 +58,4 @@ Keep external network actions opt-in. A successful fixture, hash, RPC identity
 response, or generated Lean artifact is not a deployed-code correctness claim.
 
 Security-sensitive findings should follow [SECURITY.md](SECURITY.md), not an
-ordinary issue. Review the [release gates](RELEASE-CHECKLIST.md) before exposing
-any source or preview to a public audience.
+ordinary issue. Review the [release gates](RELEASE-CHECKLIST.md) before publishing additional source, downloads, or a hosted preview.

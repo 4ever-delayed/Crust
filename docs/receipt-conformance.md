@@ -10,9 +10,9 @@ Three record types are kept strictly separate throughout:
 
 | Record | Schema | What it is |
 | --- | --- | --- |
-| Fixture execution receipt | `dionysus/verification-receipt/v1` | The deterministic output of the local fixture transition (`core.evaluate`) over synthetic inputs. |
-| Kernel-check evidence | `dionysus/kernel-check-evidence/v1` | A record that a named checker at a named version exited with a named code over an exact artifact digest. |
-| Chain anchor | `dionysus/chain-anchor/v1` | A record that a digest was anchored on a chain. **No anchor is produced in this lane**; receipts carry `"chain_anchor": "none"`. |
+| Fixture execution receipt | `crust/verification-receipt/v1` | The deterministic output of the local fixture transition (`core.evaluate`) over synthetic inputs. |
+| Kernel-check evidence | `crust/kernel-check-evidence/v1` | A record that a named checker at a named version exited with a named code over an exact artifact digest. |
+| Chain anchor | `crust/chain-anchor/v1` | A record that a digest was anchored on a chain. **No anchor is produced in this lane**; receipts carry `"chain_anchor": "none"`. |
 
 A fixture receipt is not a kernel proof, a kernel-check record is not a
 chain anchor, and a digest alone is never proof of anything.
@@ -28,7 +28,7 @@ State`) over explicitly synthetic identifiers (`synthetic:...`) by:
 Regeneration is deterministic: running it twice with unchanged core
 semantics produces byte-identical files, and the test suite asserts the
 committed files match regeneration. Each case stores the original typed
-inputs (schema `dionysus/conformance-inputs/v1`) and the **entire**
+inputs (schema `crust/conformance-inputs/v1`) and the **entire**
 expected receipt, not just a digest.
 
 | Case | Target | Expected |
@@ -65,8 +65,8 @@ fields, wrong JSON types — including a boolean where an amount belongs —
 unsorted or duplicated state entries, and unknown targets are all
 rejected), reconstructs the expected receipt with the existing
 `core.evaluate`, and compares the **entire** receipt field by field.
-The receipt's `schema` (`dionysus/verification-receipt/v1`), `mode`
-(`fixture`) and `claim` (`dionysus-fixture-transition/v1`) are checked
+The receipt's `schema` (`crust/verification-receipt/v1`), `mode`
+(`fixture`) and `claim` (`crust-fixture-transition/v1`) are checked
 explicitly, and unknown or missing receipt fields are rejected. The
 existing core digest format is preserved unchanged; digests are compared
 only as fields of the reconstructed receipt, never accepted on their own.
@@ -84,7 +84,7 @@ Exit codes:
 ## Prover intake contract
 
 `conformance/proof_request.py` defines a separate, versioned intake
-record, schema `dionysus/proof-request/v1`, with exactly these fields:
+record, schema `crust/proof-request/v1`, with exactly these fields:
 
     schema, request_id, theorem, model_module,
     source_sha256, artifact_sha256, checker, checker_version
@@ -96,7 +96,7 @@ including any `verdict`, `status`, `verified` or `outcome` field. **A
 request is not a verdict**, and nothing in this lane marks anything
 verified from model text or from a supplied status flag.
 
-Kernel-check evidence (`dionysus/kernel-check-evidence/v1`) is built
+Kernel-check evidence (`crust/kernel-check-evidence/v1`) is built
 only by `record_kernel_check`, which takes a checker exit code, the
 axioms reported by the checker, and the raw checker log bytes. Its
 `outcome` is *derived* — `kernel_checked` iff the exit code is 0, else
@@ -119,7 +119,7 @@ subprocess and no model, and its output is test evidence only.
    missing log means `kernel_rejected` or no record at all — never a
    hand-set success flag.
 4. Anchoring the resulting digest on a chain would be a separate
-   operation producing a `dionysus/chain-anchor/v1` record under its own
+   operation producing a `crust/chain-anchor/v1` record under its own
    approval; it is not part of this lane and would not by itself verify
    anything.
 
@@ -134,7 +134,7 @@ interpreter and the Lean models is claimed.
 
     python3 -m unittest -v                                            # existing suite, unmodified
     python3 -m unittest discover -s conformance/tests -p "check_*.py" -v
-    python3 core.py unlock.dio
+    python3 core.py unlock.crust
     ~/.elan/bin/lean Transition.lean
 
 The conformance suite (34 tests) covers determinism (same case built

@@ -1,4 +1,4 @@
-namespace Dionysus
+namespace Crust
 
 structure Policy where
   lamports : Nat
@@ -34,4 +34,4 @@ theorem accepted_receipt_cannot_unlock_another
 
 #print axioms accepted_receipt_cannot_unlock_another
 
-end Dionysus
+end Crust

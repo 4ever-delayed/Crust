@@ -15,7 +15,7 @@
 </header>
 <main>
   <section class="intro">
-    <div><p class="eyebrow">SOLANA-FIRST · PROOF-ORIENTED</p><h1>Build with Crust.</h1><p>Write native .dio, inspect typed IR, and simulate a payment policy before touching a chain.</p></div>
+    <div><p class="eyebrow">SOLANA-FIRST · PROOF-ORIENTED</p><h1>Build with Crust.</h1><p>Write native .crust, inspect typed IR, and simulate a payment policy before touching a chain.</p></div>
     <div class="edge-status" aria-live="polite"><span>EDGENET</span><strong id="edge-state">Not connected</strong><small id="edge-detail">Read-only · no wallet</small></div>
   </section>
   <nav class="targets" aria-label="Preview target">
@@ -26,10 +26,10 @@
   </nav>
   <div class="workspace">
     <section class="panel editor-panel">
-      <div class="panel-top"><h2>Source editor</h2><span class="muted">playground.dio</span></div>
+      <div class="panel-top"><h2>Source editor</h2><span class="muted">playground.crust</span></div>
       <div class="controls"><label for="example">Starter</label><select id="example"><option value="policy">Payment policy</option><option value="function">Typed function</option></select><button id="reset" class="outline">Load example</button></div>
       <textarea id="source" aria-label="Crust source" spellcheck="false" maxlength="4096" wrap="off"></textarea>
-      <div class="editor-footer"><span id="source-count" class="muted">0 / 4096</span><button id="download-source" class="outline">Download .dio</button><button id="check" class="outline">Type check</button></div>
+      <div class="editor-footer"><span id="source-count" class="muted">0 / 4096</span><button id="download-source" class="outline">Download .crust</button><button id="check" class="outline">Type check</button></div>
       <div class="controls scenario"><label for="scenario">Fixture scenario</label><select id="scenario"><option value="exact">Pay exactly the quote</option><option value="wrong_amount">Wrong amount</option><option value="wrong_recipient">Wrong recipient</option><option value="wrong_finality">Wrong finality</option><option value="replay">Replay a used receipt</option></select><button id="run" class="primary">Run fixture</button></div>
       <p class="hint" id="target-hint">The Solana policy executes only against synthetic EdgeNet evidence. Other target cards test their interface shape; they do not compile or settle a native transaction.</p>
       <p id="operation" role="status" class="message">Ready.</p>

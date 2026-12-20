@@ -10,7 +10,7 @@ native record shapes; it changes no shared interface in either repo.
 
 ## Data flow
 
-    Crust proof request (dionysus/proof-request/v1)
+    Crust proof request (crust/proof-request/v1)
       + the Lean model source it names (exact bytes, sha256-bound)
         |  conformance.aristotle.write_bundle
         v
@@ -30,8 +30,8 @@ native record shapes; it changes no shared interface in either repo.
        aristotle_solana.agent.properties / RunResult
         |  conformance.aristotle.evidence_from_result
         v
-    Crust kernel-check evidence (dionysus/kernel-check-evidence/v1)
-      wrapped in dionysus/aristotle-intake-result/v1, which carries the
+    Crust kernel-check evidence (crust/kernel-check-evidence/v1)
+      wrapped in crust/aristotle-intake-result/v1, which carries the
       backend attribution (repo, commit, project id, task status), the
       matched property row verbatim, and the claim caveats below.
 
@@ -43,7 +43,7 @@ mirrors aristotle-agent's upload gate: a hit refuses staging.
 
 | Crust | aristotle-agent |
 | --- | --- |
-| proof request `theorem` (e.g. `Dionysus.P1.consume_once`) | SPEC property name = last dotted segment (`consume_once`); the full name stays in the statement text and the manifest |
+| proof request `theorem` (e.g. `Crust.P1.consume_once`) | SPEC property name = last dotted segment (`consume_once`); the full name stays in the statement text and the manifest |
 | proof request `source_sha256` / `artifact_sha256` | quoted in SPEC.md and `manifest.json`; the staged model file is the exact source bytes |
 | proof request `checker` / `checker_version` (`lean` / `4.36.0`, the `lean-toolchain` pin) | the checker the verdict is ultimately attributed to; Aristotle checks its Lean model with its own hosted toolchain (see caveats) |
 | run result `task_status` + property `status` | kernel-check evidence `checker_exit_code` by derivation only: `0` iff task `COMPLETE` and property `PROVED`; `1` iff task `COMPLETE` and property `REFUTED`; anything else mints **no evidence** (`NoVerdictError`) |
@@ -77,7 +77,7 @@ in `evidence_from_result`:
   CLI: `verify <bundle>` to submit (its report line
   `task: <status>  project: <id>` and the property table are parsed) and
   `props <project>` for property reads. Submission is hard-gated: it
-  raises unless `DIONYSUS_ARISTOTLE_LIVE=1` is set, which an operator
+  raises unless `CRUST_ARISTOTLE_LIVE=1` is set, which an operator
   sets only under aristotle-agent's per-project disclosure approval.
   Note that `props` alone carries no task status, so a result read that
   way can never mint evidence — by design.

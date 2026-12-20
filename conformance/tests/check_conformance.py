@@ -143,9 +143,9 @@ class RecheckTests(unittest.TestCase):
         self.assertEqual(code, 2)
 
     def test_wrong_schema_mode_claim_rejected(self):
-        for field, value in (("schema", "dionysus/verification-receipt/v2"),
+        for field, value in (("schema", "crust/verification-receipt/v2"),
                              ("mode", "live"),
-                             ("claim", "dionysus-other-claim/v1")):
+                             ("claim", "crust-other-claim/v1")):
             code, _ = verify(self.case["inputs"], dict(self.receipt, **{field: value}))
             self.assertEqual(code, 2, field)
 

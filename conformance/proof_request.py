@@ -2,15 +2,15 @@
 
 Three record types are kept strictly separate:
 
-- fixture execution receipts (``dionysus/verification-receipt/v1``,
+- fixture execution receipts (``crust/verification-receipt/v1``,
   produced by ``core.evaluate``) -- a local fixture transition result;
-- kernel-check evidence (``dionysus/kernel-check-evidence/v1``) -- a
+- kernel-check evidence (``crust/kernel-check-evidence/v1``) -- a
   record that a named checker, at a named version, exited with a named
   code over an exact artifact digest;
-- chain anchors (``dionysus/chain-anchor/v1``) -- a record that a digest
+- chain anchors (``crust/chain-anchor/v1``) -- a record that a digest
   was anchored on a chain. No anchor is produced in this lane.
 
-A proof REQUEST (``dionysus/proof-request/v1``) is none of these: it is
+A proof REQUEST (``crust/proof-request/v1``) is none of these: it is
 an intake record naming the theorem, model module, exact source and
 artifact digests, checker and checker version. A request is not a
 verdict. Nothing in this module marks anything verified from model text
@@ -29,9 +29,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from core import digest
 
-PROOF_REQUEST_SCHEMA = "dionysus/proof-request/v1"
-KERNEL_EVIDENCE_SCHEMA = "dionysus/kernel-check-evidence/v1"
-CHAIN_ANCHOR_SCHEMA = "dionysus/chain-anchor/v1"
+PROOF_REQUEST_SCHEMA = "crust/proof-request/v1"
+KERNEL_EVIDENCE_SCHEMA = "crust/kernel-check-evidence/v1"
+CHAIN_ANCHOR_SCHEMA = "crust/chain-anchor/v1"
 
 _REQUEST_KEYS = {"schema", "request_id", "theorem", "model_module",
                  "source_sha256", "artifact_sha256", "checker",

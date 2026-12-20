@@ -5,7 +5,7 @@
     "kind": "receipt",
     "receipt": {
       "chain_anchor": "none",
-      "claim": "dionysus-fixture-transition/v1",
+      "claim": "crust-fixture-transition/v1",
       "evidence_sha256": "37c71c4607c6a0418898fcdd0ca742fb566559f1c28820e723f8df6918eda514",
       "kernel_proof": "not_attached",
       "mode": "fixture",
@@ -13,7 +13,7 @@
       "post_state_sha256": "18173983740a9c7f562be9ee8af0af08dc3e6428f612dfb937f1abeacc5fd1a5",
       "pre_state_sha256": "18173983740a9c7f562be9ee8af0af08dc3e6428f612dfb937f1abeacc5fd1a5",
       "quote_sha256": "0c7df57b8618a007d60c8a21c481723972a9c96838cea0e5fc03535eb658f0e3",
-      "schema": "dionysus/verification-receipt/v1",
+      "schema": "crust/verification-receipt/v1",
       "target": "solana.edgenet",
       "verdict": "already_consumed"
     }
@@ -37,7 +37,7 @@
       "recipient": "synthetic:recipient:edge:1",
       "request": "synthetic:request:edge:1"
     },
-    "schema": "dionysus/conformance-inputs/v1",
+    "schema": "crust/conformance-inputs/v1",
     "state": {
       "used": [
         [
@@ -48,5 +48,5 @@
     },
     "target": "solana.edgenet"
   },
-  "schema": "dionysus/conformance-case/v1"
+  "schema": "crust/conformance-case/v1"
 }
