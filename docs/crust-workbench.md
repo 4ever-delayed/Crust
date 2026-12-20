@@ -49,3 +49,27 @@ Those numbers measure Crust source size only. A comparison with Lean or
 Rattle needs equivalent functionality, explicit formatting and library
 rules, and separate metrics for source bytes, build time, proof time, and
 binary size. Compare only matching targets and proof statements.
+
+## Compile and compact in one command
+
+```sh
+python3 -m crustcli compile chains/examples/solana_transfer.crust --chain solana --out-dir build/solana --with-compact
+```
+
+Use the target declared by your Crust spec: `solana`, `bitcoin`, `ethereum`,
+or `zcash`. The command emits a Lean model, an obligations manifest tied to
+the original source, and a separate compact Crust file. It recompiles the
+compact form before writing any output and refuses to proceed if the generated
+model or obligations change. Compiling the compact copy produces its own
+source identity. This is not a proof run.
+
+| Target | Output today | Not accepted as input or emitted |
+| --- | --- | --- |
+| Solana | Crust spec and Lean model | Arbitrary Rust/Anchor or sBPF program |
+| Bitcoin | Crust spec and Lean UTXO model | Arbitrary Bitcoin Script |
+| Ethereum | Crust spec and Lean account model | Arbitrary Solidity/Vyper or EVM bytecode |
+| Zcash | Crust spec and Lean note model | Arbitrary Script or shielded circuits |
+
+Native targets need separate front ends and target-specific semantics. Start
+with a restricted Solana transfer canary and compare the exact output against
+an independent runtime before making a deployment or bytecode claim.

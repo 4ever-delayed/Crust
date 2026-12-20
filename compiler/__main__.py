@@ -26,9 +26,9 @@ CHAINS = ["solana", "bitcoin", "ethereum", "zcash"]
 
 def _load(path: Path):
     try:
-        source = path.read_text()
-    except OSError as exc:
-        raise CompileError(f"cannot read file: {exc}")
+        source = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeError) as exc:
+        raise CompileError(f"cannot read UTF-8 source: {exc}")
     module = parse_source(source)
     protections = check_module(module)
     return module, protections
@@ -37,9 +37,9 @@ def _load(path: Path):
 def _load_spec(path: Path):
     from .spec import check_spec, is_spec_source, parse_spec_source
     try:
-        source = path.read_text()
-    except OSError as exc:
-        raise CompileError(f"cannot read file: {exc}")
+        source = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeError) as exc:
+        raise CompileError(f"cannot read UTF-8 source: {exc}")
     if not is_spec_source(source):
         raise CompileError(
             "not a chain spec: this path expects a file whose first "
@@ -57,12 +57,39 @@ def _compile_chain(args) -> int:
             f"chain mismatch: --chain {args.chain} but the spec declares "
             f"chain {spec.chain}")
     chain_module = get_chain(spec.chain)
-    args.out_dir.mkdir(parents=True, exist_ok=True)
-    lean_path = args.out_dir / f"{spec.name}.lean"
-    manifest_path = args.out_dir / f"{spec.name}.obligations.json"
-    lean_path.write_text(generate_module(spec, chain_module))
-    manifest_path.write_bytes(
-        canonical_json(obligations_manifest(spec, source)) + b"\n")
+    try:
+        model = generate_module(spec, chain_module)
+        manifest = obligations_manifest(spec, source)
+        compacted = None
+        if args.with_compact:
+            from .compact import compact_source
+            from .spec import check_spec, parse_spec_source
+            compacted = compact_source(source)
+            compact_spec = check_spec(parse_spec_source(compacted))
+            compact_manifest = obligations_manifest(compact_spec, compacted)
+            # Source identity changes; the model and every obligation must not.
+            if (generate_module(compact_spec, chain_module) != model or
+                {k: v for k, v in compact_manifest.items() if k != "source_sha256"} !=
+                {k: v for k, v in manifest.items() if k != "source_sha256"}):
+                raise CompileError("compact source does not compile to the same model and goals")
+
+        lean_path = args.out_dir / f"{spec.name}.lean"
+        manifest_path = args.out_dir / f"{spec.name}.obligations.json"
+        compact_path = args.out_dir / f"{spec.name}.compact.crust"
+        outputs = [(lean_path, model.encode("utf-8")),
+                   (manifest_path, canonical_json(manifest) + b"\n")]
+        if compacted is not None:
+            outputs.append((compact_path, compacted.encode("utf-8")))
+        if any(path.resolve() == args.source.resolve()
+               or (path.exists() and path.samefile(args.source)) for path, _ in outputs):
+            raise CompileError("output would overwrite the input; use a separate output directory")
+        args.out_dir.mkdir(parents=True, exist_ok=True)
+        for path, data in outputs:
+            path.write_bytes(data)
+    except OSError as exc:
+        raise CompileError(f"cannot write verification package: {exc}") from exc
+    if compacted is not None:
+        print(f"compacted -> {compact_path} (same model and proof goals)")
     print(f"{args.source}: compiled -> {lean_path} + {manifest_path} "
           f"(chain {spec.chain}, model-level)")
     return 0
@@ -81,7 +108,11 @@ def main(argv=None) -> int:
                            help="compile a chain spec into a verification "
                                 "package (requires --out-dir)")
     p_compile.add_argument("--out-dir", type=Path)
+    p_compile.add_argument("--with-compact", action="store_true",
+                           help="also emit token-preserving source (chain specs only)")
     args = parser.parse_args(argv)
+    if args.command == "compile" and args.with_compact and not args.chain:
+        parser.error("--with-compact requires --chain")
 
     try:
         if args.command == "compile" and args.chain:
@@ -96,9 +127,9 @@ def main(argv=None) -> int:
         if args.command == "check":
             from .spec import is_spec_source
             try:
-                source = args.source.read_text()
-            except OSError as exc:
-                raise CompileError(f"cannot read file: {exc}")
+                source = args.source.read_text(encoding="utf-8")
+            except (OSError, UnicodeError) as exc:
+                raise CompileError(f"cannot read UTF-8 source: {exc}")
             if is_spec_source(source):
                 _load_spec(args.source)
                 print(f"{args.source}: ok")
