@@ -123,6 +123,8 @@ def _cmd_compact(args) -> int:
 def _cmd_compile(args) -> int:
     import compiler.__main__ as compiler_cli
     argv = ["compile", str(args.source)]
+    if args.with_compact:
+        argv.append("--with-compact")
     if args.chain:
         argv += ["--chain", args.chain]
         if args.out_dir:
@@ -210,6 +212,7 @@ def main(argv=None) -> int:
     p.add_argument("--chain",
                    choices=["solana", "bitcoin", "ethereum", "zcash"])
     p.add_argument("--out-dir", type=Path)
+    p.add_argument("--with-compact", action="store_true", help="also emit compact source for chain specs")
     p.set_defaults(func=_cmd_compile)
     p = sub.add_parser("prove", help="compile and prove a chain spec")
     p.add_argument("source", type=Path)
@@ -223,6 +226,10 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     if args.command == "compile" and not args.chain and not args.target:
         parser.error("compile requires --target or --chain")
+    if args.command == "compile" and args.with_compact and not args.chain:
+        parser.error("--with-compact requires --chain")
+    if args.command == "compile" and args.chain and args.target:
+        parser.error("choose --chain or --target, not both")
     if args.command == "compile" and args.chain and not args.out_dir:
         parser.error("--chain compilation requires --out-dir")
     if args.command == "compile" and not args.chain and not args.out:
