@@ -55,6 +55,8 @@ jobs:
           cmp native/receipts/ctc1-vault-candidate-litesvm.json "$RUNNER_TEMP/ctc1-vault-candidate.json"
           python -O -m native.token_lifecycle > "$RUNNER_TEMP/ctc1-lifecycle.json"
           cmp native/receipts/ctc1-lifecycle-litesvm.json "$RUNNER_TEMP/ctc1-lifecycle.json"
+          python -m native.lifecycle_walk --steps 600 > "$RUNNER_TEMP/ctc1-lifecycle-walk.json"
+          cmp native/receipts/ctc1-lifecycle-walk.json "$RUNNER_TEMP/ctc1-lifecycle-walk.json"
           python -m unittest test_native_payment
           python -m crustcli compile native/examples/vault.crust --target sbpf-payment --out "$RUNNER_TEMP/payment.so"
           python -m native.payment_preflight "$RUNNER_TEMP/payment.so" --cluster local > "$RUNNER_TEMP/payment.json"
@@ -91,4 +93,5 @@ jobs:
           lean -DwarningAsError=true native/PaymentPolicy.lean | tee "$RUNNER_TEMP/payment-model.log"
           lean -DwarningAsError=true native/VaultCandidate.lean | tee -a "$RUNNER_TEMP/payment-model.log"
           lean -DwarningAsError=true native/TokenLifecycle.lean | tee -a "$RUNNER_TEMP/payment-model.log"
+          lean -DwarningAsError=true native/LifecycleSupply.lean | tee -a "$RUNNER_TEMP/payment-model.log"
           if grep -Eq 'sorryAx|native_decide|ofReduceBool' "$RUNNER_TEMP/payment-model.log"; then exit 1; fi
