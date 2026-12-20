@@ -133,7 +133,7 @@ def _realistic(rng, op):
     return w
 
 
-def fresh(a):
+def fresh_report(a, *, include_margins=False):
     from solders.account import Account
     from solders.instruction import AccountMeta, Instruction
     from solders.keypair import Keypair
@@ -156,6 +156,7 @@ def fresh(a):
     head = {NAMES[op]: dict(accepted=0, wins=0, ties=0, losses=0, rejected=0, reject_wins=0,
                             reject_ties=0, reject_losses=0) for op in NAMES}
     disagreements = 0
+    margins = {name: {} for name in NAMES.values()}
 
     def units(meta):
         u = meta.compute_units_consumed
@@ -185,6 +186,10 @@ def fresh(a):
             if name := NAMES.get(op):
                 row, tag = head[name], "" if ok else "reject_"
                 row["accepted" if ok else "rejected"] += 1
+                if include_margins:
+                    lane = "accepted" if ok else "rejected"
+                    delta = rb_spent - spent
+                    margins[name][lane] = min(delta, margins[name].get(lane, delta))
                 row[tag + ("wins" if spent < rb_spent else "ties" if spent == rb_spent else "losses")] += 1
         name = NAMES.get(op)
         if expected is None:
@@ -197,7 +202,7 @@ def fresh(a):
             if ok:
                 cu[name].append(spent)
         h.update(struct.pack("<10Q?6Q", *v, ok, *out))
-    print(json.dumps(dict(
+    report = dict(
         schema="crust/native-finance-full-fresh/v1",
         scope="fresh seeded cases for all 14 opcodes (plus unknown opcodes) on Solders LiteSVM vs Python big integers; includes rejections and boundary values",
         seed=a.seed, case_count=a.count, by_operation=tally,
@@ -208,8 +213,16 @@ def fresh(a):
             rootbit_elf_sha256=ROOTBIT_ELF_SHA256, disagreements=disagreements,
             note="same inputs on both binaries in one LiteSVM; outputs, accept/reject and CU compared case by case",
             by_operation=head)) if a.rootbit else {}),
-    ), indent=2))
-    if mismatches or disagreements:
+    )
+    if include_margins and a.rootbit:
+        report["rootbit_head_to_head"]["minimum_cu_lead_by_operation"] = margins
+    return report
+
+
+def fresh(a):
+    report = fresh_report(a)
+    print(json.dumps(report, indent=2))
+    if report["mismatches"] or report.get("rootbit_head_to_head", {}).get("disagreements"):
         raise SystemExit(1)
 
 

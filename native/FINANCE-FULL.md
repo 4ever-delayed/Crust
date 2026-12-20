@@ -52,12 +52,18 @@ distributed here) next to Crust's in one LiteSVM, on the same seeded inputs
   accept/reject on every case.
 - **Crust is cheaper on every paired case:** all 15,455 accepted cases and
   all 11,985 rejections, with 0 ties and 0 losses.
-- Two more seeds (1 and 777) at 56,000 cases each, and seed 20261220 at
-  56,000, also showed 0 ties and 0 losses during development. Those runs
-  are not receipted.
+- The [multi-seed receipt](receipts/finance-full-14-op-multiseed.json)
+  records 56,000 cases each for seeds 1, 777, and 20261220: 168,000 inputs,
+  164,640 paired comparisons, with unknown-opcode cases checked for
+  rejection but excluded from CU comparison. The 28,000-case seed-20261220
+  run is a prefix of its 56,000-case lane, not additional distinct evidence.
+- CI rebuilds the exact upstream ELF from the pinned Rootbit source and
+  compares the locked receipt byte-for-byte. The nightly run adds four
+  different seeds and 448,000 inputs. Both gates reject any mismatch,
+  tie or loss and enforce at least a 3 CU lead on accepted Vault Coverage.
 
 This is sampling, not a proof. It supports "cheaper on every case tried",
-across the official corpus and about 170,000 fresh cases. It does not
+across the official corpus and the seeded fresh comparisons. It does not
 prove "cheaper on every possible input". The narrowest observed margins
 are 3 CU (Vault Coverage accepted), 4 CU (Priority Cost rejected) and
 5 CU (Add Liquidity rejected).
@@ -159,4 +165,11 @@ python3 -m native.finance_full_score fresh "$out/bin/rootbit/full.so" --seed 202
 # optional head to head, with the pinned Rootbit reference ELF:
 python3 -m native.finance_full_score fresh "$out/bin/rootbit/full.so" --seed 20261220 --count 28000 --rootbit "$ROOTBIT_ELF"
 python3 -m unittest -v test_native_finance_full
+```
+
+Reproduce the locked and nightly gates (Solders 0.29.0 and the same pinned ELF):
+
+```sh
+python3 -m native.finance_regression "$out/bin/rootbit/full.so" --rootbit "$ROOTBIT_ELF"
+python3 -m native.finance_regression "$out/bin/rootbit/full.so" --rootbit "$ROOTBIT_ELF" --suite nightly
 ```
