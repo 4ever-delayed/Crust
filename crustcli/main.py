@@ -121,7 +121,7 @@ def _cmd_compact(args) -> int:
 
 
 def _cmd_compile(args) -> int:
-    if args.target in ("sbpf-canary", "sbpf-hello", "sbpf-counter", "sbpf-anton", "sbpf-token", "sbpf-token-supply", "sbpf-pda-cpi", "sbpf-finance"):
+    if args.target in ("sbpf-canary", "sbpf-hello", "sbpf-counter", "sbpf-anton", "sbpf-token", "sbpf-token-supply", "sbpf-pda-cpi", "sbpf-finance", "sbpf-ctc1-vault"):
         from compiler.sbpf_canary import compile_sbpf
         from compiler.sbpf_hello import compile_hello
         from compiler.sbpf_counter import compile_counter
@@ -130,10 +130,11 @@ def _cmd_compile(args) -> int:
         from compiler.sbpf_supply import compile_supply
         from compiler.sbpf_pda_cpi import compile_pda_cpi
         from compiler.sbpf_finance import compile_finance
+        from compiler.sbpf_vault import compile_vault
         emit = {"sbpf-canary": compile_sbpf, "sbpf-hello": compile_hello,
                 "sbpf-counter": compile_counter, "sbpf-anton": compile_anton,
                 "sbpf-token": compile_token, "sbpf-token-supply": compile_supply,
-                "sbpf-pda-cpi": compile_pda_cpi, "sbpf-finance": compile_finance}[args.target]
+                "sbpf-pda-cpi": compile_pda_cpi, "sbpf-finance": compile_finance, "sbpf-ctc1-vault": compile_vault}[args.target]
         try:
             artifact = emit(args.source.read_text(encoding="utf-8"))
             # Exclusive creation avoids replacing input or an existing build.
@@ -264,7 +265,7 @@ def main(argv=None) -> int:
     p.set_defaults(func=_cmd_compact)
     p = sub.add_parser("compile", help="compile a .crust file")
     p.add_argument("source", type=Path)
-    p.add_argument("--target", choices=["python", "ir-json", "sbpf-canary", "sbpf-hello", "sbpf-counter", "sbpf-anton", "sbpf-token", "sbpf-token-supply", "sbpf-pda-cpi", "sbpf-finance"])
+    p.add_argument("--target", choices=["python", "ir-json", "sbpf-canary", "sbpf-hello", "sbpf-counter", "sbpf-anton", "sbpf-token", "sbpf-token-supply", "sbpf-pda-cpi", "sbpf-finance", "sbpf-ctc1-vault"])
     p.add_argument("--out", type=Path)
     p.add_argument("--chain",
                    choices=["solana", "bitcoin", "ethereum", "zcash"])

@@ -49,12 +49,15 @@ jobs:
           python sdk/ctc1/generate.py --check
           python sdk/ctc1/replay.py > "$RUNNER_TEMP/ctc1-sdk.json"
           cmp native/receipts/ctc1-quickstart.json "$RUNNER_TEMP/ctc1-sdk.json"
+          python -m native.vault_replay > "$RUNNER_TEMP/ctc1-vault.json"
+          cmp native/receipts/ctc1-vault-litesvm.json "$RUNNER_TEMP/ctc1-vault.json"
           python -m native.reference_differential | tee "$RUNNER_TEMP/checked-debit.json"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: crust-native-replay-${{ matrix.runner }}
           path: |
             ${{ runner.temp }}/ctc1/receipt.json
+            ${{ runner.temp }}/ctc1-vault.json
             ${{ runner.temp }}/hello.json
             ${{ runner.temp }}/counter.json
             ${{ runner.temp }}/checked-debit.json
