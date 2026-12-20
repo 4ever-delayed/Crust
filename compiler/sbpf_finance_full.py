@@ -60,8 +60,7 @@ def tail_code():
     asm = CallAsm()
     op, jmp = asm.op, asm.jmp
     k = K(asm, "reject")
-    for code, label in ((5, "op5"), (6, "op6"), (2, "op2"), (1, "op1"), (3, "op3"), (4, "op3"),
-                        (7, "op7"), (8, "op8")):
+    for code, label in ((1, "op1"), (6, "op6"), (3, "op3"), (4, "op3"), (7, "op7"), (8, "op8")):
         jmp(JEQI, 2, 0, label, code)
     jmp(JA, 0, 0, "reject")
     for label, emit in (("op3", lambda: emit_swap(k)), ("op5", lambda: emit_add_liquidity(k)),
@@ -73,14 +72,22 @@ def tail_code():
     asm.label("reject")
     op(MOVI, 0, i=1); op(EXIT)
     emit_muldiv_fn(asm)
-    return asm.code()
+    return asm.code(), asm.labels
 
 
 def full_image(source=None):
     text, chain = _six_op_text(source if source is not None else SIX_OP_SOURCE.read_text())
     n = len(text) // 8
-    back = struct.pack("<BBhi", JGTI, 2, chain - n - 1, 8)     # opcode > 8: back to the six-op chain
-    return elf(text + back + tail_code())
+    # Claim and Add Liquidity (the tightest margins) dispatch before the
+    # bounce of opcodes above 8 back to the six-op chain.
+    head = [(JEQI, 2, "op2", 2), (JEQI, 2, "op5", 5), (JGTI, 2, None, 8)]
+    tail, labels = tail_code()
+    code = b""
+    for j, (c, r, label, imm) in enumerate(head):
+        here = n + j
+        target = chain if label is None else n + len(head) + labels[label]
+        code += struct.pack("<BBhi", c, r, target - here - 1, imm)
+    return elf(text + code + tail)
 
 
 # Opcodes 3-8 source profile (also native/examples/finance_amm.crust).
