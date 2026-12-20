@@ -4,5 +4,8 @@ policy unlock {
   amount 1000000 lamports;
   recipient quote;
   finality finalized;
+  pq_signature none;
+  encryption none;
+  boundary public_fixture;
   bind request;
 }
