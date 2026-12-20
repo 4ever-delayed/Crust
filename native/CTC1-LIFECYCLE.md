@@ -57,6 +57,57 @@ bytecode, authorization, or SVM serialization and execution.
 **Do not fund the deterministic replay keys or confuse them with the
 devnet signers.** The replay command has no network path.
 
+## Randomized walk and general supply model
+
+[`lifecycle_walk.py`](lifecycle_walk.py) drives the same ELF through a seeded
+random walk on top of the fixed replay. It creates every account with
+System Program `CreateAccount`, sets up two mints and six cells, and then
+runs these:
+
+- **Init rejections:**
+  - re-initializing a mint or a cell
+  - using a cell as a mint
+  - a zero cap
+  - a wrong instruction length or a short account
+  - an account owned by a foreign program
+  - a cell for an uninitialized mint
+  - instruction data on InitCell
+- **Late init without a signature:** an account is created in one
+  transaction, and a later InitMint or InitCell that lacks its key's
+  signature is rejected. An uninitialized account cannot be claimed by
+  anyone else.
+- **Random walk:** 600 mint, transfer and burn steps.
+
+After every transaction it compares each full 96-byte mint and cell with an
+independent model and checks on chain that each mint's supply equals the
+sum of its cells' balances.
+
+[Receipt](receipts/ctc1-lifecycle-walk.json): 539 transactions, 165 accepted,
+374 rejected, 0 mismatches, 0 invariant failures. Measured here: transfer
+118 CU; mint and burn 117 CU; InitMint 73 CU alone; InitCell 259 CU together
+with its `CreateAccount`. `test_ctc1_lifecycle_walk.py` also checks that the
+two embedded bodies equal the text of the 880-byte transfer ELF (`3dcd429c…`)
+and the 1,064-byte mint/burn ELF (`8e776bfc…`), byte for byte.
+
+[`LifecycleSupply.lean`](LifecycleSupply.lean) generalizes the two-cell model
+to any number of mints and cells and to whole runs (`step_preserves`,
+`run_preserves`). Any accepted init, mint, burn or transfer keeps three
+properties:
+
+- each mint's supply equals the sum of its cells' balances;
+- every cell names an initialized mint;
+- supply stays within the cap.
+
+It is kernel-checked with only the `propext` and `Quot.sound` axioms. Like
+the two-cell model, it leaves out signatures, ownership, nonces, epochs, the
+byte layout and the sBPF code; it is not a proof about the emitted ELF.
+
+```sh
+python -m native.lifecycle_walk --steps 600 > "$work/walk.json"
+cmp native/receipts/ctc1-lifecycle-walk.json "$work/walk.json"
+lean -DwarningAsError=true native/LifecycleSupply.lean
+```
+
 ## Devnet gate
 
 1. Merge/review the candidate and pass native CI on Linux and macOS.
