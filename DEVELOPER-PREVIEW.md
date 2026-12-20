@@ -3,6 +3,17 @@
 Dionysus is a proof-oriented, Solana-first policy language. The preview is an
 offline learning environment, not a deployment target, bridge, or wallet.
 
+## Local Studio
+
+With authorized repository access, run `python3 -m studio` from the root and open
+`http://127.0.0.1:8040`. The interface contains a native .dio editor, typed IR
+inspection, deterministic scenarios, receipt download, generated Lean obligations,
+Shield detached demo, and an opt-in read-only EdgeNet genesis check.
+The local host is not a public hosting target. No source, keys, or user-supplied
+payloads are submitted to a chain by the Studio. Lean declarations are generated
+only, with no attached kernel verdict; replay the downloaded source and pinned
+checker separately. See [public release gates](RELEASE-CHECKLIST.md).
+
 ## Try it with repository access
 
 From the root, with Python 3.10 or newer:
