@@ -189,6 +189,39 @@ a 1,208-byte sBPF v3 caller that derives a canonical PDA and uses it to sign
 a local CPI. See the [LiteSVM receipt](native/receipts/pda-cpi-litesvm.json).
 This is fixed lowering, not general PDA/CPI syntax or a network deployment.
 
+### Native finance workloads: measured against Rootbit
+
+Six of the 14 financial workloads in [Rootbit's](https://github.com/SrMessiSOL/rootbit)
+benchmark now compile from Crust source to native sBPF with no Rootbit code
+linked. Each was replayed on 10,000 accepted fixtures in Rootbit's own
+unmodified Rust harness (LiteSVM 0.18.1), which asserts the full output
+account. Every measured pair used fewer compute units on Crust.
+
+| Workload (opcode) | Crust mean CU | Rootbit v2.5.0 mean CU | Lower by |
+| --- | ---: | ---: | ---: |
+| Wallet (1) | 54.14 | 112.27 | 52% |
+| Claim (2) | 134.82 | 233.63 | 42% |
+| Vesting (9) | 47.57 | 68.01 | 30% |
+| Vault Coverage (10) | 50 | 53 | 6% |
+| Rent Transition (11) | 55.63 | 73.72 | 25% |
+| Block Fit (14) | 49.40 | 71.85 | 31% |
+
+Claim and Wallet use Crust's exact wide `muldiv`: `floor(a * b / d)` over a
+full 128-bit product, with a three-division path for small divisors and a
+loop-free Knuth division otherwise.
+
+Read these numbers with their scope. The six operations ship in two partial
+ELFs (four ops in 1,304 B; Wallet and Claim in 2,560 B), each measured
+against Rootbit's full 14-op build, so this is **not a full-suite ranking**
+and the CU will shift once all operations share one dispatcher. The evidence
+is differential testing, including fresh seeded cases with rejections; it is
+not a formal proof. Eight operations are not ported yet.
+
+Receipts and exact replay commands:
+[four-op port](native/FINANCE-PORT.md) ([receipt](native/receipts/finance-four-op.json)) ·
+[wide muldiv, Claim and Wallet](native/FINANCE-WIDE.md) ([receipt](native/receipts/finance-wide-two-op.json),
+[fresh lane](native/receipts/finance-wide-two-op-fresh.json)).
+
 ## Verify the preview
 
 ```bash
