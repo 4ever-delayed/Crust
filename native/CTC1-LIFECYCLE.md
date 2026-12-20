@@ -79,3 +79,22 @@ devnet signers.** The replay command has no network path.
    assertion or a program-deploy signature an initialized-token receipt.
 
 No stock-validator or public devnet execution is claimed by this PR.
+
+### Stock local validator replay
+
+With Agave test-validator 4.3.2 from the
+[official release](https://github.com/anza-xyz/agave/releases/tag/v4.3.2),
+run the following from the repo root in the replay environment:
+
+```sh
+work="$(mktemp -d)"
+python -m native.agave_lifecycle --validator "$(command -v solana-test-validator)" \
+  --log-dir "$work/logs" > "$work/receipt.json"
+```
+
+The runner starts a fresh loopback-only ledger, requires the pinned lifecycle
+ELF and verifies its ProgramData bytes, then submits the same 15 cases using
+local-only signers and finalized reads. It closes the validator on exit. The
+GitHub workflow checks the official Apple Silicon archive digest and uploads
+the receipt or diagnostics. This workflow is not a public-network deploy
+and does not run a bytecode proof.

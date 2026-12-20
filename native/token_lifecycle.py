@@ -15,7 +15,7 @@ def build():
                              (ROOT / "stdlib/token_supply.crust").read_text())
 
 
-def replay(elf):
+def replay(elf, *, session=None):
     from solders import __version__
     from solders.instruction import Instruction, AccountMeta
     from solders.keypair import Keypair
@@ -35,9 +35,12 @@ def replay(elf):
         for key in ("payer", "mint", "alice", "bob", "alternate", "attacker", "temp")
     ]
     pid = Keypair.from_seed(bytes([254])*32).pubkey()
-    vm = LiteSVM()
-    vm.add_program(pid, elf)
-    require(isinstance(vm.airdrop(payer.pubkey(), 1_000_000_000), TransactionMetadata), "airdrop")
+    if session is None:
+        vm = LiteSVM()
+        vm.add_program(pid, elf)
+        require(isinstance(vm.airdrop(payer.pubkey(), 1_000_000_000), TransactionMetadata), "airdrop")
+    else:
+        vm, pid, payer = session
     def allocate(key):
         return create_account(CreateAccountParams(from_pubkey=payer.pubkey(), to_pubkey=key.pubkey(),
             lamports=vm.minimum_balance_for_rent_exemption(96), space=96, owner=pid))
@@ -63,10 +66,17 @@ def replay(elf):
         tx = Transaction.new_signed_with_payer(ins, payer.pubkey(), [payer, *signers],
                                                vm.latest_blockhash())
         result = vm.send_transaction(tx)
-        accepted = isinstance(result, TransactionMetadata)
+        if session is None:
+            accepted = isinstance(result, TransactionMetadata)
+            custom_one = not accepted and "Custom(1)" in str(result.err())
+        else:
+            err = result["err"]
+            accepted = err is None
+            custom_one = isinstance(err, dict) and err.get("InstructionError") in (
+                [0, {"Custom": 1}], [1, {"Custom": 1}])
         require(accepted == ok, (name, result))
         if not ok:
-            require("Custom(1)" in str(result.err()), (name, result))
+            require(custom_one, (name, result))
             require(before == snapshot(), (name, "rejection changed accounts"))
         cases.append(dict(case=name, accepted=accepted))
 
@@ -109,6 +119,8 @@ def replay(elf):
     require(alternate.pubkey() == type(pid).from_bytes(vm.get_account(alternate.pubkey()).data[8:40]),
             "mint identity")
     require(all(x.owner == pid for x in snapshot()[:4]), "account owner")
+    if session:
+        return dict(final=final, cases=cases)
     return dict(schema="crust/ctc1-lifecycle-replay/v1", local_only=True, network_writes=False,
                 runtime=f"LiteSVM/Solders {__version__}", elf_bytes=len(elf),
                 elf_sha256=hashlib.sha256(elf).hexdigest(), token_accounts_injected=False,
