@@ -11,3 +11,10 @@ Earlier material remains subject to licenses validly granted for it,
 and third-party material remains subject to its own applicable terms.
 This notice does not revoke prior permissions or claim ownership of
 third-party work. See BRAND.md for project-identity guidance.
+
+Third-party material in this repository
+- benchmarks/rootbit-vault-coverage/ROOTBIT-LICENSE.txt: MIT License,
+  Copyright (c) 2026 Rootbit contributors, covering the Rootbit references
+  described in benchmarks/rootbit-vault-coverage/LICENSE-NOTICE.md.
+  Rootbit's source and ELF are not redistributed here.
+
