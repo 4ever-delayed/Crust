@@ -19,6 +19,7 @@ out=$(mktemp -d)
 | CTC1 mint and burn | 151/151 matched; mint 97 CU, burn 95 CU | Compile `stdlib/token_supply.crust` with `--target sbpf-token-supply`, then `python -m native.supply_replay /path/to/supply.so` · [recipe and scope](../docs/crust-token-native.md) |
 | Checked-debit canary | 136 cases per build; reference 12 CU on success | `python -m native.benchmark_canary` · [results and limits](../native/BENCHMARK.md) |
 | PDA-signed CPI | Runtime PDA derivation and nested signer check | [Build, replay and receipt](../native/PDA-CPI.md) |
+| CTC1 payout vault | PDA-signed transfer plus full-account rollback after CPI | [Replay guide](../native/CTC1-VAULT.md) · [receipt](../native/receipts/ctc1-vault-litesvm.json) |
 | Finance vs. Rootbit | 60,000 accepted pairs in the unmodified Rust harness; Crust implements 6 of 14 operations | [Pinned full baseline](rootbit-vault-coverage/README.md) · [native replay](../native/FINANCE-PORT.md) · [receipt](../native/receipts/finance-six-op.json) |
 
 The quickstart writes a rebuilt ELF and JSON receipt. Nothing touches a
