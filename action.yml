@@ -1,0 +1,34 @@
+name: Crust Model Check
+description: Check Crust source, compile model packages, or replay the bundled Lean proof corpus locally.
+author: Solana Clawd
+branding:
+  icon: check-circle
+  color: purple
+inputs:
+  mode:
+    description: check, compile, or gate. Gate runs only the action's bundled examples.
+    default: check
+  spec:
+    description: Workspace-relative Crust file for check or compile.
+    default: ''
+  chain:
+    description: Target for compile mode (solana, bitcoin, ethereum, or zcash).
+    default: ''
+outputs:
+  fidelity:
+    description: Result category, not an on-chain or bytecode verification verdict.
+    value: ${{ steps.run.outputs.fidelity }}
+  package-dir:
+    description: Temporary verification-package directory from compile mode.
+    value: ${{ steps.run.outputs.package-dir }}
+runs:
+  using: composite
+  steps:
+    - id: run
+      shell: bash
+      env:
+        CRUST_ACTION_MODE: ${{ inputs.mode }}
+        CRUST_ACTION_SPEC: ${{ inputs.spec }}
+        CRUST_ACTION_CHAIN: ${{ inputs.chain }}
+        PYTHONUTF8: '1'
+      run: python "$GITHUB_ACTION_PATH/scripts/action_check.py"
