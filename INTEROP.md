@@ -63,8 +63,10 @@ evidence and disclosure model.
 Evaluate maintained implementations of standardized post-quantum mechanisms and
 reviewed authenticated-encryption profiles, pin versions, review key lifecycle
 and wire format, and validate official vectors before enabling a capability.
-No key generation, remote traffic, live signing, encryption, or decryption
-is enabled in P0.
+The P0 adapter does not generate keys, make network calls, sign, encrypt or
+decrypt. The separate [Shield lab](DEVELOPER-PREVIEW.md#shield-ml-dsa-44-and-edgenet)
+uses only ephemeral demo keys and an opt-in read-only RPC probe; neither enables
+a production adapter.
 
 ## Internet and finance direction (not implemented)
 
