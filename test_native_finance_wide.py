@@ -6,8 +6,9 @@ import struct
 import unittest
 
 from compiler.errors import CompileError
-from compiler.sbpf_finance_wide import (CHUNK, SMALL_BITS, compile_finance_wide,
-                                        muldiv_probe_image)
+from compiler.sbpf_finance_wide import (CHUNK, CLAIM_PROFILE, SMALL_BITS, WALLET_PROFILE,
+                                        compile_finance_wide, muldiv_probe_image)
+from native.finance_wide_score import reference
 
 SRC = Path(__file__).with_name("native").joinpath("examples/finance_wide.crust").read_text()
 U = 2**64 - 1
@@ -45,9 +46,19 @@ class WideSourceTest(unittest.TestCase):
                     SRC.replace("raised - used", "raised"),
                     SRC.replace("muldiv(paid, purchased, raised)", "muldiv(purchased, paid, raised)"),
                     SRC + "\nfn extra() -> u64 { 0 }",
+                    SRC.replace("bps <= 10000", "bps <= 10001"),
+                    SRC.replace("request <= left", "request < left"),
+                    CLAIM_PROFILE + WALLET_PROFILE.split("fn wallet_left")[0],
+                    WALLET_PROFILE,
                     SRC + "\nfn muldiv(a: u64, b: u64, d: u64) -> u64 { a }"):
             with self.assertRaises(CompileError):
                 compile_finance_wide(bad)
+
+    def test_claim_only_image_is_stable(self):
+        # Adding Wallet must not change the Claim-only image merged earlier.
+        import hashlib
+        self.assertEqual(hashlib.sha256(compile_finance_wide(CLAIM_PROFILE)).hexdigest(),
+                         "00d3481549c05213c1e64dbdf0181810a898845f3dca4913b4637d8dbd9533ee")
 
     def test_small_divisor_identity(self):
         rng = random.Random(4202)
@@ -135,8 +146,36 @@ class WideRuntimeTest(unittest.TestCase):
         valid = struct.pack("<10Q", 2, 1, 3, 2, 5, *[0] * 5)
         self.check(run, valid, (1, 1, 0, 0, 0, 0))
         self.check(run, valid[:-1], None)
-        for other in (0, 1, 3, 9, 10, 14, 15):
+        for other in (0, 3, 9, 10, 14, 15):
             self.check(run, struct.pack("<10Q", other, 1, 3, 2, 5, *[0] * 5), None)
+
+    def test_wallet(self):
+        run = self.runner(compile_finance_wide(SRC))
+        rng = random.Random(3303)
+        m = 10_000_000
+        cases = []
+        for floor, raised in ((m - 1, m), (m, m - 1), (m, m), (m, m + 1), (m, U), (U, 0), (U, U)):
+            for bps in (0, 1, 200, 9_999, 10_000, 10_001, U):
+                limit = max(floor, raised) * min(bps, 10_000) // 10_000
+                for paid in (0, max(limit - 1, 0), limit, min(limit + 1, U), U):
+                    left = max(limit - paid, 0)
+                    for request in (0, left, min(left + 1, U), U):
+                        cases.append((floor, raised, bps, paid, request))
+        for _ in range(3000):
+            floor = rng.choice([m - 1, m, U, rng.getrandbits(rng.randint(1, 64)), rng.randint(m, 10**11)])
+            raised = rng.getrandbits(rng.randint(1, 64))
+            bps = rng.choice([0, 1, 10_000, 10_001, rng.randint(1, 10_000), rng.randint(1, 10_000)])
+            limit = max(floor, raised) * min(bps, 10_000) // 10_000
+            paid = rng.choice([0, limit, rng.randint(0, limit), rng.getrandbits(64)])
+            left = max(limit - paid, 0)
+            cases.append((floor, raised, bps, paid, rng.choice([0, left, min(left + 1, U), rng.getrandbits(64)])))
+        seen = [0, 0]
+        for w in cases:
+            expected = reference(1, w)
+            seen[expected is None] += 1
+            self.check(run, struct.pack("<10Q", 1, *w, *[0] * 4), expected)
+        self.assertTrue(min(seen) > 500, seen)
+        self.check(run, struct.pack("<10Q", 1, m, m, 200, 0, 1, *[0] * 4)[:-1], None)
 
 
 if __name__ == "__main__":
