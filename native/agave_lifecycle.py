@@ -21,6 +21,8 @@ from native.token_lifecycle import build, replay
 PIN = "b47a59494be324c71f6ddfa15d54e76e1d00f21e576dd361f3122a61108673a3"
 LOADER = Pubkey.from_string("BPFLoaderUpgradeab1e11111111111111111111111")
 FINAL = {"commitment": "finalized"}
+CONFIRMED = {"commitment": "confirmed"}
+FINALITY_TIMEOUT = 150
 
 
 class Loopback:
@@ -53,29 +55,34 @@ class Loopback:
     def expire_blockhash(self):
         deadline = time.monotonic() + 20
         while time.monotonic() < deadline:
-            new = Hash.from_string(self.call("getLatestBlockhash", FINAL)["value"]["blockhash"])
+            new = Hash.from_string(self.call("getLatestBlockhash", CONFIRMED)["value"]["blockhash"])
             if new != self.blockhash:
                 self.blockhash = new
                 return
             time.sleep(0.25)
-        raise RuntimeError("validator did not produce a fresh finalized blockhash")
+        raise RuntimeError("validator did not produce a fresh confirmed blockhash")
 
     def latest_blockhash(self):
         return self.blockhash
 
     def send_transaction(self, tx):
         sig = self.call("sendTransaction", base64.b64encode(bytes(tx)).decode(),
-                        dict(encoding="base64", skipPreflight=True, maxRetries=3))
+                        dict(encoding="base64", skipPreflight=True, preflightCommitment="confirmed", maxRetries=20))
         if sig != str(tx.signatures[0]):
             raise RuntimeError("RPC returned a different signature")
-        deadline = time.monotonic() + 45
+        deadline = time.monotonic() + FINALITY_TIMEOUT
+        status = None
         while time.monotonic() < deadline:
             status = self.call("getSignatureStatuses", [sig])["value"][0]
             if status and status["confirmationStatus"] == "finalized":
                 self.signatures.append(dict(signature=sig, slot=status["slot"], err=status["err"]))
                 return status
             time.sleep(0.4)
-        raise RuntimeError(f"local transaction did not finalize: {sig}")
+        confirmed = self.call("getSlot", CONFIRMED)
+        finalized = self.call("getSlot", FINAL)
+        raise RuntimeError(f"local transaction did not finalize: {sig}; "
+                           f"status={status!r}; confirmed_slot={confirmed}; "
+                           f"finalized_slot={finalized}")
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -114,11 +121,12 @@ def main():
                 "--mint", str(payer.pubkey()), "--bpf-program", str(pid), str(so)],
                 cwd=root, stdout=log, stderr=subprocess.STDOUT)
             try:
-                for _ in range(90):
+                for _ in range(150):
                     if child.poll() is not None:
                         raise RuntimeError("validator exited; see its log")
                     try:
-                        if vm.call("getHealth") == "ok" and vm.get_account(payer.pubkey()):
+                        if (vm.call("getHealth") == "ok" and vm.call("getSlot", FINAL) > 0
+                                and vm.get_account(payer.pubkey())):
                             break
                     except (OSError, RuntimeError):
                         pass

@@ -8,6 +8,7 @@ on:
       - compiler/sbpf*.py
       - stdlib/token*.crust
       - .github/workflows/agave-lifecycle.yml
+      - test_agave_lifecycle.py
   workflow_dispatch:
 
 permissions:
@@ -16,7 +17,7 @@ permissions:
 jobs:
   agave:
     runs-on: macos-15
-    timeout-minutes: 12
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -41,6 +42,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          python -m unittest -v test_agave_lifecycle
           python -m native.agave_lifecycle --validator "$RUNNER_TEMP/solana-release/bin/solana-test-validator" \
             --log-dir "$RUNNER_TEMP/ctc1-agave-logs" | tee "$RUNNER_TEMP/ctc1-agave-receipt.json"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
