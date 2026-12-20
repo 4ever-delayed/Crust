@@ -5,8 +5,8 @@ lets you edit a policy and inspect a repeatable simulation, without a wallet
 or sending a transaction.
 
 1. Open Solana Playground and keep the sample amount at 0.001 SOL.
-2. Select the matching finalized fixture and run it. The simulation accepts it.
-3. Select a different amount or the replay fixture and run again. Compare the
+2. Select Pay exactly the quote and run it. The simulation accepts it.
+3. Select Wrong amount or Replay a used receipt and run again. Compare the
    decision with the first run.
 4. Open Typed policy and Trace to see what the interpreter parsed and checked.
    Use Download result to keep the unsigned fixture result.
