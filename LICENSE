@@ -28,6 +28,56 @@ the copyright holder.
 Unauthorized copying, use, or distribution of the Software, via any medium, is
 strictly prohibited and may result in legal action.
 
+ADDITIONAL TERMS
+
+1. Viewing only. The copyright holder makes this repository visible so that
+   its claims can be inspected. Viewing it through the hosting provider's
+   own interface, and any rights the hosting provider's terms of service
+   require the copyright holder to grant to other users of that service, are
+   the only permissions given. They do not include running, building,
+   deploying or redistributing the Software outside that service.
+
+2. No commercial exploitation. No person or entity may sell, offer as a
+   service, bundle, monetize, tokenize, or otherwise profit from the Software
+   or from any work derived from it, including compilers, runtimes, programs,
+   language designs, proofs, benchmarks, receipts, documentation and graphics.
+
+3. No derived or substitute products. The Software, its language design,
+   binary formats, code generators, proof checkers and test corpora may not be
+   used to create, train, tune or validate a competing or substitute product.
+
+4. No machine-learning use. The Software may not be used as training,
+   fine-tuning or evaluation data for any machine-learning model, and may not
+   be reproduced by such a model for any third party, without prior written
+   permission from the copyright holder.
+
+5. Benchmarks and receipts. Measurements, receipts and comparison results in
+   this repository may be cited with attribution and a link to their source.
+   They may not be altered, republished as original work, or presented in a
+   way that suggests endorsement by, or affiliation with, the copyright holder.
+
+6. Trademarks. This license grants no right to use the names, logos or other
+   marks of the copyright holder. See TRADEMARKS.md.
+
+7. Feedback and contributions. Unless a separate written agreement says
+   otherwise, any suggestion, issue, patch or other material submitted to the
+   copyright holder about the Software may be used by the copyright holder
+   without restriction or compensation, and the submitter assigns to the
+   copyright holder all right, title and interest in any such material that
+   is incorporated into the Software, to the extent permitted by law.
+
+8. Third-party material. Components and data identified in the NOTICE file as
+   belonging to others remain under their own licenses, which this license
+   does not change.
+
+9. Termination and remedies. Any use outside these terms is unauthorized,
+   ends any permission given here immediately, and may be pursued under
+   copyright, trademark, trade-secret and contract law. The copyright holder
+   may seek injunctive relief in addition to damages.
+
+10. Reservation of rights. All rights not expressly granted are reserved.
+    No right is granted by implication, estoppel or otherwise.
+
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
 FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT.
