@@ -223,16 +223,24 @@ def cluster_info(cluster: str, rpc_url_override: str | None = None) -> dict:
     cfg = cluster_config(cluster, rpc_url_override)
     result = dict(cfg)
     try:
-        genesis, version, slot, epoch = rpc_batch(
-            cluster,
-            [
-                ("getGenesisHash", []),
-                ("getVersion", []),
-                ("getSlot", []),
-                ("getEpochInfo", []),
-            ],
-            rpc_url_override=rpc_url_override,
-        )
+        if cfg["provider"] == "tatum-devnet":
+            # Tatum free tier disallows JSON-RPC batch arrays (HTTP 402) and caps at 3 RPS.
+            # Two single calls (getEpochInfo + getVersion) stay under 3 RPS and return slot + version.
+            epoch = rpc_call(cluster, "getEpochInfo", [], rpc_url_override=rpc_url_override)
+            version = rpc_call(cluster, "getVersion", [], rpc_url_override=rpc_url_override)
+            slot = epoch.get("absoluteSlot") if isinstance(epoch, dict) else None
+            genesis = None
+        else:
+            genesis, version, slot, epoch = rpc_batch(
+                cluster,
+                [
+                    ("getGenesisHash", []),
+                    ("getVersion", []),
+                    ("getSlot", []),
+                    ("getEpochInfo", []),
+                ],
+                rpc_url_override=rpc_url_override,
+            )
         result.update({
             "online": True,
             "genesis_hash": genesis,
@@ -280,14 +288,19 @@ def _validate_pubkey(pubkey: str) -> str:
 
 def get_balance(cluster: str, pubkey: str, rpc_url_override: str | None = None) -> dict:
     pubkey = _validate_pubkey(pubkey)
-    bal, acct = rpc_batch(
-        cluster,
-        [
-            ("getBalance", [pubkey, {"commitment": "confirmed"}]),
-            ("getAccountInfo", [pubkey, {"encoding": "base64", "commitment": "confirmed"}]),
-        ],
-        rpc_url_override=rpc_url_override,
-    )
+    cfg = cluster_config(cluster, rpc_url_override)
+    if cfg["provider"] == "tatum-devnet":
+        bal = rpc_call(cluster, "getBalance", [pubkey, {"commitment": "confirmed"}], rpc_url_override=rpc_url_override)
+        acct = rpc_call(cluster, "getAccountInfo", [pubkey, {"encoding": "base64", "commitment": "confirmed"}], rpc_url_override=rpc_url_override)
+    else:
+        bal, acct = rpc_batch(
+            cluster,
+            [
+                ("getBalance", [pubkey, {"commitment": "confirmed"}]),
+                ("getAccountInfo", [pubkey, {"encoding": "base64", "commitment": "confirmed"}]),
+            ],
+            rpc_url_override=rpc_url_override,
+        )
     lamports = bal.get("value", 0) if isinstance(bal, dict) else int(bal or 0)
     val = acct.get("value") if isinstance(acct, dict) else None
     return {
