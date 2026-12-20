@@ -29,6 +29,7 @@
   </nav>
   <span class="pill mode" id="runtime-mode"><span class="dot" aria-hidden="true"></span>Checking runtime…</span>
   <span class="pill state" id="studio-status" aria-hidden="true">Ready</span>
+  <button id="wallet-connect-btn" class="primary wallet-btn" type="button">Connect Solana Wallet</button>
   <button id="theme-toggle" class="outline icon-btn" type="button" title="Toggle Dark/Light Theme">☀ / ☾</button>
   <nav class="links" aria-label="Project">
     <a href="https://github.com/Solizardking/Crust" target="_blank" rel="noopener noreferrer">GitHub</a>
@@ -36,19 +37,81 @@
   </nav>
 </header>
 
-<main>
-  <section class="intro">
-    <div>
-      <p class="eyebrow">CRUST COMPUTER · MULTI-CHAIN COMPILER · SOLANA PLAYGROUND</p>
-      <h1>Code without blind <span>trust.</span></h1>
-      <p>Generate Crust programs, inspect the live AST &amp; IR pipeline, compile native Solana sBPF ELFs and multi-chain verification specs, boot an E2B Crust Computer with VNC browser &amp; code interpreter, deploy to EdgeNet / Tatum Devnet / Mainnet, and ship via GitHub App &amp; Actions.</p>
-      <ol class="flow" aria-label="Workflow"><li>Generate / Write</li><li>Inspect AST &amp; Compile</li><li>Verify in E2B</li><li>Deploy to Solana &amp; GitHub</li></ol>
+<!-- SOLANA WALLET CONNECT MODAL -->
+<div id="wallet-modal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="wallet-modal-title">
+  <div class="modal-card panel">
+    <div class="panel-top">
+      <h2 id="wallet-modal-title">Connect Solana Wallet</h2>
+      <button id="wallet-modal-close" class="outline mini-btn" type="button" aria-label="Close wallet dialog">✕</button>
     </div>
-    <div class="edge-status" aria-live="polite">
-      <span class="label">EDGENET IDENTITY</span>
-      <strong id="edge-state">Not checked</strong>
-      <small id="edge-detail">Opt-in · read-only genesis check</small>
-      <button id="edge-connect" class="outline" type="button">Check EdgeNet identity</button>
+    <div class="pad-box">
+      <p class="muted" style="margin-top:0">Connect a browser Solana wallet (Phantom, Solflare, Backpack, or Wallet Standard) or spin up a disposable Playground keypair for EdgeNet &amp; Tatum Devnet testing.</p>
+      <div id="wallet-connected-box" class="wallet-connected-box" hidden>
+        <div class="wallet-conn-head">
+          <strong id="wallet-conn-provider" class="mono">Connected</strong>
+          <span id="wallet-conn-balance" class="status good">0 SOL</span>
+        </div>
+        <div id="wallet-conn-address" class="mono wallet-addr"></div>
+        <div class="controls" style="padding:10px 0 0">
+          <select id="wallet-cluster-select" aria-label="Wallet balance cluster">
+            <option value="edgenet">Solana EdgeNet</option>
+            <option value="devnet">Tatum Devnet</option>
+            <option value="mainnet-beta">Solana Tracker Mainnet</option>
+          </select>
+          <button id="wallet-refresh-bal" class="outline" type="button">Refresh Balance</button>
+          <button id="wallet-sign-proof" class="outline" type="button">Sign Ownership Proof</button>
+          <button id="wallet-use-playground" class="primary" type="button">Use in Playground</button>
+          <button id="wallet-disconnect-btn" class="outline" type="button">Disconnect</button>
+        </div>
+        <pre id="wallet-sign-output" hidden></pre>
+      </div>
+      <div id="wallet-providers-list" class="wallet-list"></div>
+      <div class="wallet-divider"><span>OR DISPOSABLE TESTNET KEYPAIR</span></div>
+      <button id="wallet-ephemeral-btn" class="outline full-btn" type="button">Generate Ephemeral Playground Wallet (EdgeNet / Devnet)</button>
+    </div>
+  </div>
+</div>
+
+<main>
+  <section class="hero-grid">
+    <div class="hero-copy">
+      <span class="eyebrow-pill"><span class="dot-gold"></span>Live Studio · E2B Computer · Solana Native</span>
+      <h1>Code without<br>blind <span class="grad-trust">trust.</span></h1>
+      <p class="hero-lead">A proof-oriented, Rust-inspired programming language for blockchains and financial systems. Write Crust programs, compile native Solana sBPF ELFs, inspect AST &amp; Lean 4 obligations, boot an E2B Crust Computer, and deploy across EdgeNet, Devnet, and Mainnet.</p>
+      <div class="hero-ctas">
+        <a href="#editor-title" class="primary btn-link" id="hero-open-ide">Open Compiler Studio →</a>
+        <button id="hero-wallet-btn" class="outline" type="button">Connect Solana Wallet</button>
+        <button id="hero-boot-computer" class="outline" type="button">Boot Crust Computer</button>
+        <a href="https://github.com/Solizardking/Crust" target="_blank" rel="noopener noreferrer" class="outline btn-link">View GitHub</a>
+      </div>
+      <p class="hero-sub mono">crust compile stdlib/token.crust --target sbpf-token · 880 bytes · 95 CU · EdgeNet + Tatum Devnet + Solana Tracker Mainnet</p>
+    </div>
+    <div class="hero-card panel">
+      <div class="panel-top">
+        <span class="mono muted">unlock.crust</span>
+        <span class="mono muted">policy · Crust source</span>
+      </div>
+      <pre class="hero-code"><span class="kw">policy</span> unlock {
+  <span class="kw">chain</span> solana.edgenet;
+  <span class="kw">asset</span> sol;
+  <span class="kw">amount</span> <span class="num">1000000</span> lamports;
+  <span class="kw">recipient</span> quote;
+  <span class="kw">finality</span> finalized;
+  <span class="kw">bind</span> request;
+}</pre>
+      <div class="hero-trace-block">
+        <div class="hero-trace-head">
+          <span class="mono muted">SYNTHETIC FIXTURE TRACE · LIVE REPLAY</span>
+          <button id="edge-connect" class="outline mini-btn" type="button">Verify EdgeNet</button>
+        </div>
+        <div class="trace-row good"><span>exact payment</span><span class="mono">✓ fixture accepted</span></div>
+        <div class="trace-row reject"><span>wrong amount</span><span class="mono">✕ quote_mismatch</span></div>
+        <div class="trace-row reject"><span>replay</span><span class="mono">✕ already_consumed</span></div>
+        <div class="edge-mini" aria-live="polite">
+          <strong id="edge-state">EdgeNet not checked</strong>
+          <small id="edge-detail">Read-only genesis check · wnK3YuJP…</small>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -180,6 +243,117 @@
     <section class="panel shield" aria-labelledby="shield-title">
       <div><p class="eyebrow">CRUST SHIELD · POST-QUANTUM LAB</p><h2 id="shield-title">ML-DSA-44 detached demo</h2><p>Generate an ephemeral ML-DSA-44 signature over synthetic evidence and test a changed intent.</p></div>
       <div><button class="outline" id="shield" type="button">Run detached demo</button><pre id="shield-state">Not run</pre></div>
+    </section>
+
+    <!-- LANDING SECTION A: WRITE THE LOGIC. CHECK THE EVIDENCE. -->
+    <section class="home-section">
+      <p class="eyebrow">CRUST STUDIO</p>
+      <h2 class="sec-h2">Write the logic. Check the <span class="accent-green">evidence.</span></h2>
+      <p class="sec-lead">Every step states clearly what was checked and what remains unverified. Lean 4.36.0 is an independent kernel checker; model drafts never count as proofs until the kernel accepts them.</p>
+      <div class="four-cards">
+        <div class="step-card"><span class="step-num mono">01</span><h3>Write</h3><p>Typed Crust source with checked <code>u64</code> arithmetic, explicit protection boundaries, and multi-file persistence.</p></div>
+        <div class="step-card"><span class="step-num mono">02</span><h3>Type check</h3><p>Inspect the live Lexer tokens, Parser AST tree, and Typed IR (<code>crust/ir/v1</code>) with exact line and column diagnostics.</p></div>
+        <div class="step-card"><span class="step-num mono">03</span><h3>Replay fixture</h3><p>Run exact payment, wrong amount, wrong recipient, wrong finality, replay refusal, and LiteSVM native rehearsals.</p></div>
+        <div class="step-card"><span class="step-num mono">04</span><h3>Inspect evidence</h3><p>Disassemble sBPF ELFs, download verification receipts, verify Lean 4.36 proofs in E2B, and deploy with multisig &amp; PQ gates.</p></div>
+      </div>
+    </section>
+
+    <!-- LANDING SECTION B: FROM CRUST SOURCE TO sBPF (native1440 mockup) -->
+    <section class="home-section">
+      <p class="eyebrow">NATIVE SOLANA</p>
+      <h2 class="sec-h2">From Crust source to <span class="accent-green">sBPF.</span></h2>
+      <p class="sec-lead">The canonical compiler emits reproducible sBPF v3 ELFs for scoped financial profiles, replays them in LiteSVM with full receipts, and lets you inspect instructions or deploy straight to EdgeNet, Devnet, or Mainnet.</p>
+      <div class="panel table-panel">
+        <table class="crust-table">
+          <thead><tr><th>WORKLOAD</th><th>WHAT WAS CHECKED</th><th class="num-col">RESULT</th></tr></thead>
+          <tbody>
+            <tr><td><strong>CTC1 transfer</strong><small>880-byte ELF</small></td><td>147/147 fixtures matched against Pinocchio 0.10.2 O3; stale nonce rejected</td><td class="num-col mono"><span class="accent-green">95 CU</span><small>vs 127</small></td></tr>
+            <tr><td><strong>CTC1 mint &amp; burn</strong></td><td>151/151 fixtures matched with checked supply cap accounting</td><td class="num-col mono">97 / 95 CU</td></tr>
+            <tr><td><strong>PDA-signed CPI</strong><small>1,208-byte ELF</small></td><td>Runtime PDA derivation, nested signer check, nine rejections</td><td class="num-col mono">2,588 CU</td></tr>
+            <tr><td><strong>CTC1 payout vault</strong></td><td>PDA signs a payout through unchanged CTC1; forced outer failure rolls back every write</td><td class="num-col mono">replayed</td></tr>
+            <tr><td><strong>TypeScript client</strong></td><td>Generated from one versioned ABI; bytes replayed against the native ELF</td><td class="num-col mono">matches</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="native-split">
+        <div class="panel pad-lg">
+          <span class="badge-pill green-dot">Kernel-checked · E3</span>
+          <h3>Exact-ELF refinement</h3>
+          <div class="big-stat mono">R1–R8</div>
+          <p>Lean 4.36.0 checks properties of the exact 880-byte CTC1 image: byte identity, in-bounds access, loads before stores, and control flow. No <code>sorry</code>; only standard axioms.</p>
+          <blockquote class="scope-note">About this one artifact. It does not certify the vault or other compositions.</blockquote>
+          <button id="home-run-e2b-lean" class="outline" type="button">Run Lean 4.36 Audit in E2B →</button>
+        </div>
+
+        <div class="panel pad-lg">
+          <span class="badge-pill green-dot">Measured · 8 of 14 operations</span>
+          <h3>Finance port vs Rootbit v2.5.0</h3>
+          <table class="crust-table compact-table">
+            <thead><tr><th>OPERATION</th><th class="num-col">CRUST MEAN CU</th><th class="num-col">ROOTBIT MEAN CU</th></tr></thead>
+            <tbody>
+              <tr><td>Wallet</td><td class="num-col mono accent-green">54.1</td><td class="num-col mono">112.3</td></tr>
+              <tr><td>Claim</td><td class="num-col mono accent-green">134.8</td><td class="num-col mono">233.6</td></tr>
+              <tr><td>Vesting</td><td class="num-col mono accent-green">47.6</td><td class="num-col mono">68.0</td></tr>
+              <tr><td>Vault Coverage</td><td class="num-col mono accent-green">50</td><td class="num-col mono">53</td></tr>
+              <tr><td>Rent Transition</td><td class="num-col mono accent-green">55.6</td><td class="num-col mono">73.7</td></tr>
+              <tr><td>Compute Budget</td><td class="num-col mono accent-green">61.4</td><td class="num-col mono">95.2</td></tr>
+              <tr><td>Priority Cost</td><td class="num-col mono accent-green">89</td><td class="num-col mono">120.5</td></tr>
+              <tr><td>Block Fit</td><td class="num-col mono accent-green">49.4</td><td class="num-col mono">71.9</td></tr>
+            </tbody>
+          </table>
+          <blockquote class="scope-note">10,000 accepted cases per operation in the unmodified Rust/LiteSVM harness, full output account compared.</blockquote>
+          <button id="home-load-finance" class="outline" type="button">Load Finance Suite in Editor →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- LANDING SECTION C: EVERY NUMBER HAS A SCOPE (land1440 mockup) -->
+    <section class="home-section">
+      <p class="eyebrow">EVIDENCE &amp; RESEARCH</p>
+      <h2 class="sec-h2">Every number has a <span class="accent-green">scope.</span></h2>
+      <p class="sec-lead">Results are shown with what they measured. Models, fixtures, native replay, and on-chain evidence are kept strictly separate.</p>
+      <div class="pg-grid">
+        <div class="panel pad-lg">
+          <span class="badge-pill green-dot">Measured · CTC1</span>
+          <h3>Native token transfer vs Pinocchio</h3>
+          <div class="metric-row mono">
+            <div><span class="metric-big accent-green">95</span> <span class="muted">vs</span> <span class="metric-big">127</span><small>COMPUTE UNITS</small></div>
+            <div><span class="metric-big accent-green">880</span> <span class="muted">vs</span> <span class="metric-big">1,688</span><small>BYTES</small></div>
+          </div>
+          <blockquote class="scope-note">One matched synthetic token-transfer workload: Crust versus Pinocchio 0.10.2 at opt-level 3, LiteSVM, 147 shared cases. Not a fee estimate or framework-wide win.</blockquote>
+          <button id="home-load-token" class="outline" type="button">Compile CTC1 Token (880 B) →</button>
+        </div>
+
+        <div class="panel pad-lg">
+          <span class="badge-pill gold-dot">Research · CLAWD Prover</span>
+          <h3>Can a local model draft Lean proofs?</h3>
+          <p>Proof drafting runs separately from Crust using <code>SolanaOS/lean-prover-7b-GGUF</code> or <code>CLAWD-LeanQwen-1.5B-GGUF</code>. A draft counts only after the Lean 4.36.0 kernel accepts it.</p>
+          <div class="bar-row">
+            <span class="muted">7B model, one try each</span>
+            <div class="seg-bar"><span class="seg on"></span><span class="seg"></span><span class="seg"></span><span class="seg"></span><span class="seg"></span><span class="seg"></span><span class="seg"></span><span class="seg"></span></div>
+            <strong class="mono">1/8</strong>
+          </div>
+          <div class="bar-row">
+            <span class="muted">Scripted control</span>
+            <div class="seg-bar"><span class="seg on"></span><span class="seg on"></span><span class="seg on"></span><span class="seg on"></span><span class="seg on"></span><span class="seg on"></span><span class="seg on"></span><span class="seg on"></span></div>
+            <strong class="mono">8/8</strong>
+          </div>
+          <blockquote class="scope-note">29/29 core-Lean regression suite solved by deterministic tactics. A proof about a model is not a proof about a binary.</blockquote>
+          <button id="home-open-clawd" class="primary" type="button">Try CLAWD Prover 7B / 1.5B →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- COMMUNITY CTA BANNER -->
+    <section class="community-banner">
+      <p class="eyebrow">COMMUNITY</p>
+      <h2 class="sec-h2">Crustaceans everywhere. 🦞</h2>
+      <p class="sec-lead">Build native Solana sBPF programs, verify with Lean 4.36.0, test on EdgeNet &amp; Devnet, and ship via GitHub Actions.</p>
+      <div class="hero-ctas" style="justify-content:center">
+        <a href="https://github.com/Solizardking/Crust/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener noreferrer" class="outline btn-link">Contributing</a>
+        <a href="https://github.com/Solizardking/Crust/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer" class="outline btn-link">Report a security issue privately</a>
+      </div>
     </section>
   </div>
 

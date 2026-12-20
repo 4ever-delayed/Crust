@@ -907,6 +907,223 @@ $("bench-load-btn").addEventListener("click", () => runAction(async () => {
   $("ms-output").textContent = JSON.stringify({ pinocchio: data.pinocchio, rootbit: data.rootbit, receipts: data.receipts_available }, null, 2);
 }));
 
+// --- Proper Solana Wallet Connect (Phantom, Solflare, Backpack, Wallet Standard + Ephemeral Playground) ---
+let connectedWallet = null; // { name, pubkey, provider, kind, secretArray? }
+const walletStandardList = [];
+
+function registerStandardWallet(wallet) {
+  if (!wallet || !wallet.name || !wallet.features) return;
+  const hasSolana = Object.keys(wallet.features).some((k) => k.startsWith("solana:") || k === "standard:connect");
+  if (!hasSolana) return;
+  if (!walletStandardList.some((w) => w.name === wallet.name)) walletStandardList.push(wallet);
+}
+
+try {
+  window.addEventListener("wallet-standard:register-wallet", (ev) => {
+    if (typeof ev.detail === "function") ev.detail({ register: registerStandardWallet });
+  });
+  window.dispatchEvent(new CustomEvent("wallet-standard:app-ready", { detail: { register: registerStandardWallet } }));
+} catch {}
+
+function discoverSolanaWallets() {
+  const found = [];
+  const seen = new Set();
+  const add = (id, name, provider, installed, installUrl) => {
+    if (seen.has(name.toLowerCase())) return;
+    seen.add(name.toLowerCase());
+    found.push({ id, name, provider, installed, installUrl });
+  };
+
+  // 1. Wallet Standard registered wallets
+  for (const w of walletStandardList) {
+    add("std:" + w.name, w.name, w, true, null);
+  }
+  // 2. Classic injected providers
+  const phantom = (window.phantom && window.phantom.solana) || (window.solana && window.solana.isPhantom ? window.solana : null);
+  add("phantom", "Phantom", phantom, Boolean(phantom), "https://phantom.app/");
+  const solflare = window.solflare || (window.solana && window.solana.isSolflare ? window.solana : null);
+  add("solflare", "Solflare", solflare, Boolean(solflare), "https://solflare.com/");
+  const backpack = (window.backpack && window.backpack.solana) || (window.xnft && window.xnft.solana) || null;
+  add("backpack", "Backpack", backpack, Boolean(backpack), "https://backpack.app/");
+  if (window.solana && !phantom && !solflare) {
+    add("injected", "Injected Solana Wallet", window.solana, true, null);
+  }
+  return found;
+}
+
+function shortAddr(addr) {
+  if (!addr || addr.length < 12) return addr || "";
+  return addr.slice(0, 4) + "…" + addr.slice(-4);
+}
+
+function syncWalletUI() {
+  const btn = $("wallet-connect-btn");
+  const heroBtn = $("hero-wallet-btn");
+  const box = $("wallet-connected-box");
+  if (connectedWallet) {
+    const label = `${connectedWallet.name}: ${shortAddr(connectedWallet.pubkey)}`;
+    btn.textContent = label;
+    if (heroBtn) heroBtn.textContent = "Wallet · " + shortAddr(connectedWallet.pubkey);
+    box.hidden = false;
+    $("wallet-conn-provider").textContent = connectedWallet.name;
+    $("wallet-conn-address").textContent = connectedWallet.pubkey;
+    // Automatically sync into Solana Playground & Multisig authority
+    $("pg-pubkey").value = connectedWallet.pubkey;
+    if (!$("ms-authority").value.trim()) $("ms-authority").value = connectedWallet.pubkey;
+    if (connectedWallet.secretArray) $("pg-keypair").value = JSON.stringify(connectedWallet.secretArray);
+  } else {
+    btn.textContent = "Connect Solana Wallet";
+    if (heroBtn) heroBtn.textContent = "Connect Solana Wallet";
+    box.hidden = true;
+    $("wallet-sign-output").hidden = true;
+  }
+}
+
+async function refreshConnectedWalletBalance() {
+  if (!connectedWallet) return;
+  const cluster = $("wallet-cluster-select").value;
+  setBadge("wallet-conn-balance", "Checking…", "caution");
+  try {
+    const data = await api("/api/solana/balance", { cluster, pubkey: connectedWallet.pubkey });
+    setBadge("wallet-conn-balance", `${data.sol} SOL (${cluster})`, data.sol > 0 ? "good" : "");
+    setBadge("pg-balance-badge", `${data.sol} SOL`, data.sol > 0 ? "good" : "");
+  } catch (err) {
+    setBadge("wallet-conn-balance", "RPC error", "reject");
+  }
+}
+
+async function connectWalletEntry(entry) {
+  if (!entry.installed || !entry.provider) {
+    if (entry.installUrl) window.open(entry.installUrl, "_blank", "noopener,noreferrer");
+    return;
+  }
+  const p = entry.provider;
+  let pubkey = "";
+  let kind = "injected";
+  if (entry.id.startsWith("std:") && p.features && p.features["standard:connect"]) {
+    const res = await p.features["standard:connect"].connect();
+    const acct = (res && res.accounts && res.accounts[0]) || (p.accounts && p.accounts[0]);
+    if (!acct || !acct.address) throw Error("Wallet did not return a Solana account.");
+    pubkey = acct.address;
+    kind = "standard";
+  } else if (typeof p.connect === "function") {
+    const res = await p.connect();
+    const pk = (res && res.publicKey) || p.publicKey;
+    if (!pk) throw Error("Wallet connection did not provide a public key.");
+    pubkey = typeof pk === "string" ? pk : pk.toBase58 ? pk.toBase58() : String(pk);
+  } else {
+    throw Error("Unsupported wallet provider interface.");
+  }
+  connectedWallet = { name: entry.name, pubkey, provider: p, kind };
+  syncWalletUI();
+  await refreshConnectedWalletBalance();
+  message(`Connected ${entry.name} (${shortAddr(pubkey)}).`, false, "good");
+}
+
+function renderWalletModal() {
+  const list = $("wallet-providers-list");
+  list.replaceChildren();
+  for (const w of discoverSolanaWallets()) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "wallet-item";
+    const left = document.createElement("div");
+    const st = document.createElement("strong"); st.textContent = w.name;
+    const sm = document.createElement("small"); sm.textContent = w.installed ? "Detected in browser · Click to connect" : "Not detected · Open install page";
+    left.append(st, sm);
+    const pill = document.createElement("span");
+    pill.className = "status " + (w.installed ? "good" : "");
+    pill.textContent = w.installed ? "Detected" : "Install ↗";
+    b.append(left, pill);
+    b.addEventListener("click", () => runAction(() => connectWalletEntry(w)));
+    list.appendChild(b);
+  }
+  syncWalletUI();
+}
+
+function openWalletModal() {
+  renderWalletModal();
+  $("wallet-modal").hidden = false;
+}
+function closeWalletModal() { $("wallet-modal").hidden = true; }
+
+$("wallet-connect-btn").addEventListener("click", openWalletModal);
+$("hero-wallet-btn").addEventListener("click", openWalletModal);
+$("wallet-modal-close").addEventListener("click", closeWalletModal);
+$("wallet-modal").addEventListener("click", (e) => { if (e.target === $("wallet-modal")) closeWalletModal(); });
+$("wallet-cluster-select").addEventListener("change", () => runAction(refreshConnectedWalletBalance));
+$("wallet-refresh-bal").addEventListener("click", () => runAction(refreshConnectedWalletBalance));
+
+$("wallet-ephemeral-btn").addEventListener("click", () => runAction(async () => {
+  const data = await api("/api/solana/keygen", {});
+  connectedWallet = { name: "Playground Keypair", pubkey: data.pubkey, provider: null, kind: "ephemeral", secretArray: data.secret_key_array };
+  syncWalletUI();
+  await refreshConnectedWalletBalance();
+  message(`Connected disposable Playground wallet (${shortAddr(data.pubkey)}).`, false, "good");
+}));
+
+$("wallet-sign-proof").addEventListener("click", () => runAction(async () => {
+  if (!connectedWallet) return;
+  const out = $("wallet-sign-output");
+  out.hidden = false;
+  const msgText = `Crust Studio ownership verification\nWallet: ${connectedWallet.pubkey}\nTime: ${new Date().toISOString()}`;
+  const msgBytes = new TextEncoder().encode(msgText);
+  if (connectedWallet.kind === "injected" && connectedWallet.provider && typeof connectedWallet.provider.signMessage === "function") {
+    const res = await connectedWallet.provider.signMessage(msgBytes, "utf8");
+    const sigBytes = res && res.signature ? res.signature : res;
+    const hex = Array.from(new Uint8Array(sigBytes)).map((b) => b.toString(16).padStart(2, "0")).join("");
+    out.textContent = `Signed by ${connectedWallet.name}:\nMessage: ${msgText}\nSignature (hex): ${hex}`;
+  } else if (connectedWallet.kind === "standard" && connectedWallet.provider.features && connectedWallet.provider.features["solana:signMessage"]) {
+    const acct = connectedWallet.provider.accounts && connectedWallet.provider.accounts[0];
+    const [res] = await connectedWallet.provider.features["solana:signMessage"].signMessage({ account: acct, message: msgBytes });
+    const hex = Array.from(new Uint8Array(res.signature)).map((b) => b.toString(16).padStart(2, "0")).join("");
+    out.textContent = `Signed via Wallet Standard (${connectedWallet.name}):\nSignature (hex): ${hex}`;
+  } else {
+    out.textContent = `Ephemeral Playground keypair ready for local/EdgeNet/Devnet deploys: ${connectedWallet.pubkey}`;
+  }
+}));
+
+$("wallet-use-playground").addEventListener("click", () => {
+  syncWalletUI();
+  closeWalletModal();
+  switchSection("playground");
+});
+
+$("wallet-disconnect-btn").addEventListener("click", () => runAction(async () => {
+  if (connectedWallet && connectedWallet.provider && typeof connectedWallet.provider.disconnect === "function") {
+    try { await connectedWallet.provider.disconnect(); } catch {}
+  }
+  connectedWallet = null;
+  syncWalletUI();
+  message("Solana wallet disconnected.");
+}));
+
+// --- Home Showcase CTA Shortcuts ---
+$("hero-boot-computer").addEventListener("click", () => {
+  switchSection("computer");
+  window.scrollTo({ top: 0, behavior: "smooth" });
+});
+$("home-run-e2b-lean").addEventListener("click", () => runAction(async () => {
+  switchSection("computer");
+  await runE2BJob("lean-model");
+}));
+$("home-load-finance").addEventListener("click", () => runAction(async () => {
+  const data = await api("/api/generate", { template_id: "solana-finance", params: {} });
+  upsertWorkspaceFile(data.filename, data.source, data.target);
+  $("editor-title").scrollIntoView({ behavior: "smooth" });
+  message("Loaded 6-op Institutional Finance suite (sbpf-finance).", false, "good");
+}));
+$("home-load-token").addEventListener("click", () => runAction(async () => {
+  const data = await api("/api/generate", { template_id: "solana-token", params: {} });
+  upsertWorkspaceFile(data.filename, data.source, data.target);
+  $("editor-title").scrollIntoView({ behavior: "smooth" });
+  $("compile-native").click();
+}));
+$("home-open-clawd").addEventListener("click", () => {
+  tab("prover");
+  $("console-title").scrollIntoView({ behavior: "smooth" });
+});
+
 // --- Interactive Language Reference ---
 function renderReference(refData) {
   const box = $("reference-list");
