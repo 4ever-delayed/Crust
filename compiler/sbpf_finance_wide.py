@@ -355,11 +355,6 @@ fn wallet_fits(request: u64, left: u64) -> bool {
 }
 """
 
-# Signature of the target intrinsic, for type checking only.  The body is
-# never lowered; the wide target supplies the exact semantics above.
-_INTRINSIC = "fn muldiv(a: u64, b: u64, d: u64) -> u64 { 0 }\n"
-
-
 def _shape(node):
     if isinstance(node, A.Node):
         return type(node).__name__, tuple((k, _shape(v)) for k, v in vars(node).items()
@@ -373,7 +368,7 @@ def compile_finance_wide(source):
     module = parse_source(source)
     if any(isinstance(f, A.FnDecl) and f.name == "muldiv" for f in module.items):
         raise CompileError("muldiv is a target intrinsic and cannot be redefined")
-    check_module(parse_source(_INTRINSIC + source))
+    check_module(module)
     declared = {f.name: f for f in module.items if isinstance(f, A.FnDecl)}
     expected = {f.name: f for f in parse_source(CLAIM_PROFILE).items}
     optional = {f.name: f for f in parse_source(WALLET_PROFILE).items}
