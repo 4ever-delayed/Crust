@@ -51,6 +51,8 @@ fees. Nothing here is deployed.
 - **Run a native Solana token transfer.** The [CTC1 quickstart](benchmarks/README.md#native-solana-compute)
   builds sBPF, moves 30 fixture units, then shows a stale nonce rejected in
   LiteSVM. There is a [TypeScript client](sdk/ctc1/README.md) too.
+- **Keep an Anchor client.** [Import an Anchor IDL](docs/anchor-idl.md) to a
+  Crust skeleton, ABI manifest, and replay stub.
 - **Take the guided tour.** The [public notebook](notebook.md) walks through
   the language, the proof workflow and the Pinocchio comparison.
 - **Reproduce a benchmark.** [All recipes](benchmarks/README.md).

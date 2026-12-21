@@ -6,7 +6,10 @@ on:
       - 'crustcli/**'
       - 'native/**'
       - 'sdk/ctc1/**'
+      - 'fixtures/anchor/**'
+      - 'docs/anchor-idl.md'
       - 'test_native*.py'
+      - 'test_anchor_idl.py'
       - '.github/workflows/native-performance.yml'
   workflow_dispatch:
 
@@ -39,6 +42,9 @@ jobs:
         run: |
           set -euo pipefail
           python -m unittest test_native_canary test_native_performance
+          python -m unittest test_anchor_idl test_native_draft_amm test_native_draft_amm_anchor_client
+          PYTHONPATH=. python3 tests/test_draft_amm_source.py
+          python -m native.draft_amm_anchor_client --receipt "$RUNNER_TEMP/draft-amm-anchor-client.json"
           for demo in hello counter; do
             python -m crustcli compile "native/examples/$demo.crust" --target "sbpf-$demo" --out "$RUNNER_TEMP/$demo.so"
             python -m "native.${demo}_replay" "$RUNNER_TEMP/$demo.so" > "$RUNNER_TEMP/$demo.json"
@@ -78,6 +84,7 @@ jobs:
             ${{ runner.temp }}/counter.json
             ${{ runner.temp }}/checked-debit.json
             ${{ runner.temp }}/finance-full-fresh.json
+            ${{ runner.temp }}/draft-amm-anchor-client.json
           if-no-files-found: error
           retention-days: 7
 

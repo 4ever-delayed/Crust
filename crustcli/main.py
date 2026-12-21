@@ -194,6 +194,41 @@ def _cmd_compile(args) -> int:
         return 2 if exc.code else 0
 
 
+def _cmd_idl_import(args) -> int:
+    from compiler.anchor_idl import AnchorIdlError, load_idl
+    from compiler.anchor_skeleton import write_skeleton
+    try:
+        abi = load_idl(args.idl)
+    except AnchorIdlError as exc:
+        print(f"crust: {exc}", file=sys.stderr)
+        return 2
+    except OSError as exc:
+        print(f"crust: {exc}", file=sys.stderr)
+        return 3
+    if args.json:
+        print(json.dumps(abi.to_manifest(), indent=2))
+        if not args.out_dir:
+            return 0
+    if args.check and not args.out_dir:
+        print(f"{args.idl}: ok ({len(abi.instructions)} instructions, "
+              f"{len(abi.accounts)} accounts, {len(abi.errors)} errors)")
+        return 0
+    if not args.out_dir:
+        print("crust: idl-import requires --out-dir unless --check or --json",
+              file=sys.stderr)
+        return 2
+    try:
+        written = write_skeleton(abi, args.out_dir, force=args.force)
+    except AnchorIdlError as exc:
+        print(f"crust: {exc}", file=sys.stderr)
+        return 2
+    except OSError as exc:
+        print(f"crust: {exc}", file=sys.stderr)
+        return 3
+    print(f"{args.idl}: wrote {written['crust']}, {written['abi']}, {written['replay']}")
+    return 0
+
+
 def _cmd_prove(args) -> int:
     from prover.engine import ProverError, prove_spec, receipt_bytes
     try:
@@ -446,6 +481,25 @@ def main(argv=None) -> int:
     p.set_defaults(func=_cmd_verify)
     p = sub.add_parser("gate", help="run the frozen corpus gate")
     p.set_defaults(func=_cmd_gate)
+    p = sub.add_parser(
+        "idl-import",
+        help="import an Anchor IDL and emit a Crust skeleton, abi.json, and replay stub")
+    p.add_argument("idl", type=Path)
+    p.add_argument("--out-dir", type=Path)
+    p.add_argument("--check", action="store_true",
+                   help="validate discriminators and layouts without writing files")
+    p.add_argument("--json", action="store_true", help="print the recovered ABI manifest")
+    p.add_argument("--force", action="store_true", help="overwrite files in --out-dir")
+    p.set_defaults(func=_cmd_idl_import)
+    p = sub.add_parser(
+        "anchor-skeleton",
+        help="alias for idl-import: Anchor IDL to Crust target skeleton")
+    p.add_argument("idl", type=Path)
+    p.add_argument("--out-dir", type=Path)
+    p.add_argument("--check", action="store_true")
+    p.add_argument("--json", action="store_true")
+    p.add_argument("--force", action="store_true")
+    p.set_defaults(func=_cmd_idl_import)
     from .pq import NETWORKS
     p = sub.add_parser("pq", help="offline ML-DSA-44 publisher-attestation tools")
     pq = p.add_subparsers(dest="pq_command", required=True)

@@ -50,6 +50,10 @@ pip install solders==0.29.0 && python3 -m native.token_replay /tmp/token.so
 
 Both native images are `fixed-lowering`: the compiler checks your source matches an audited shape, then emits a fixed image. The comparison covers one transfer workload, and a 96-byte CTC1 cell is not feature-equivalent to a 165-byte SPL account.
 
+To keep an existing Anchor client while rewriting a hot instruction, import
+the program IDL and edit the generated skeleton:
+[Anchor IDL import](anchor-idl.md).
+
 **Not yet:** general sBPF codegen,
 CPI, SPL ABI compatibility, mint-cell init and devnet or mainnet deployment.
 See [crust-token-native.md](crust-token-native.md).
