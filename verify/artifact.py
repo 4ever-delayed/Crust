@@ -9,6 +9,7 @@ and the declared ABI shape.
 """
 from __future__ import annotations
 
+from dataclasses import replace
 import hashlib
 import json
 import struct
@@ -147,15 +148,27 @@ def _model_case(image, layout, case):
         _words_from_hex(acct["data"].hex(), spec.word_count)
         for acct, spec in zip(case["accounts"], layout.accounts)
     ]
+    case_layout = replace(
+        layout,
+        accounts=tuple(
+            replace(
+                spec,
+                signer=acct["signer"],
+                writable=acct["writable"],
+                lamports=acct["lamports"],
+            )
+            for spec, acct in zip(layout.accounts, case["accounts"])
+        ),
+    )
     ix_words = None
     if layout.instruction.length % 8 == 0:
         ix_words = [
             struct.unpack_from("<Q", case["instruction"], 8 * i)[0]
             for i in range(layout.instruction.length // 8)
         ]
-        ok, post = execute_layout(image, layout, ix_words, accounts)
+        ok, post = execute_layout(image, case_layout, ix_words, accounts)
     else:
-        ok, post = execute_layout(image, layout, case["instruction"], accounts)
+        ok, post = execute_layout(image, case_layout, case["instruction"], accounts)
     return {
         "accepted": ok,
         "accounts": [

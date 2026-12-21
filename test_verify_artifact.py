@@ -69,13 +69,15 @@ class AbiLayoutTests(unittest.TestCase):
     def test_elf_text_finds_hello_after_the_rodata_segment(self):
         from verify.abi import elf_text
         image = compile_hello()
-        text, offset = elf_text(image)
+        text, offset, entry_pc = elf_text(image)
         self.assertGreater(offset, 120)
         self.assertEqual(len(text) % 8, 0)
+        self.assertEqual(entry_pc, 0)
         finance = __import__("compiler.sbpf_finance_full", fromlist=["full_image"]).full_image()
-        text, offset = elf_text(finance)
+        text, offset, entry_pc = elf_text(finance)
         self.assertEqual(offset, 120)
         self.assertEqual(text, finance[120:])
+        self.assertEqual(entry_pc, 0)
 
     def test_custom_json_layout_loads(self):
         from verify.abi import load_layout
@@ -145,7 +147,7 @@ class SymbolicArtifactTests(unittest.TestCase):
         from verify.profiles import counter_spec
         from verify.sbpf import execute_layout, prove_layout
         image = bytearray(compile_counter())
-        text, offset = elf_text(image)
+        text, offset, _entry_pc = elf_text(image)
         # Last successful path stores the incremented word; flip ADD to SUB.
         site = None
         for pc in range(len(text) // 8):

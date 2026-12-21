@@ -156,8 +156,26 @@ class Expressions:
                             or has_muldiv(node.otherwise.tail))
                 return False
 
-            if not any(has_muldiv(arg) for arg in args):
+            def clobbers_muldiv_regs(node):
+                if isinstance(node, A.Call) and node.name == "muldiv":
+                    return True
+                if isinstance(node, A.BinOp) and node.op == "*":
+                    return True
+                if isinstance(node, A.Call):
+                    return any(clobbers_muldiv_regs(arg) for arg in node.args)
+                if isinstance(node, A.BinOp):
+                    return clobbers_muldiv_regs(node.left) or clobbers_muldiv_regs(node.right)
+                if isinstance(node, A.Compare):
+                    return (clobbers_muldiv_regs(node.first)
+                            or any(clobbers_muldiv_regs(r) for _, r in node.ops))
+                if isinstance(node, A.If):
+                    return (clobbers_muldiv_regs(node.cond) or clobbers_muldiv_regs(node.then.tail)
+                            or clobbers_muldiv_regs(node.otherwise.tail))
+                return False
+
+            if not any(clobbers_muldiv_regs(arg) for arg in args):
                 # Evaluate straight-line args into r6/r7/r8 with no stack traffic.
+                # A later `*` lowers through those registers, so such args spill.
                 for reg, arg in zip((6, 7, 8), args):
                     if isinstance(arg, A.Ident) and arg.name in scope:
                         if self.r0_name == arg.name:
