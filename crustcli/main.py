@@ -273,6 +273,51 @@ def _cmd_verify(args) -> int:
     return code
 
 
+def _cmd_verify_artifact(args) -> int:
+    from verify.abi import AbiError
+    from verify.artifact import receipt_bytes, verdict_exit_code, verify_artifact
+    try:
+        receipt = verify_artifact(
+            args.elf,
+            abi=args.abi,
+            spec=args.spec,
+            vectors=args.vectors,
+            opcode=args.opcode,
+            crust_spec=args.crust_spec,
+            timeout_ms=args.timeout_ms,
+            replay=not args.no_replay,
+            symbolic=not args.no_symbolic,
+        )
+    except AbiError as exc:
+        print(f"crust verify-artifact: {exc}", file=sys.stderr)
+        return 2
+    except FileNotFoundError as exc:
+        print(f"crust verify-artifact: {exc}", file=sys.stderr)
+        return 3
+    except OSError as exc:
+        print(f"crust verify-artifact: {exc}", file=sys.stderr)
+        return 3
+    payload = receipt_bytes(receipt)
+    if args.out:
+        args.out.write_bytes(payload)
+        print(f"receipt -> {args.out}", file=sys.stderr)
+    if args.json or not args.out:
+        sys.stdout.write(payload.decode("utf-8"))
+    else:
+        print(f"ELF {receipt['elf_sha256']}")
+        print(f"replay: {receipt['replay']['status']}"
+              + (f" ({receipt['replay']['reason']})" if receipt["replay"].get("reason") else ""))
+        symbolic = receipt["symbolic"]
+        line = f"symbolic: {symbolic['status']}"
+        if symbolic.get("reason"):
+            line += f" ({symbolic['reason']})"
+        print(line)
+        print(receipt["claim"])
+        print("bytecode_verified:", receipt["bytecode_verified"])
+        print("on_chain_verified: false")
+    return verdict_exit_code(receipt, require_proved=args.require_proved)
+
+
 def _cmd_gate(args) -> int:
     from prover.gate import run_gate
     return 0 if run_gate() == 0 else 3
@@ -443,7 +488,7 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(
         prog="crust",
         description="Crust toolchain client: generate, check, compile, prove, "
-                    "verify, run E2B sandboxes, and deploy to Solana/GitHub.")
+                    "verify, verify-artifact, run E2B sandboxes, and deploy to Solana/GitHub.")
     sub = parser.add_subparsers(dest="command", required=True)
     p = sub.add_parser("check", help="parse and type-check a .crust file")
     p.add_argument("source", type=Path)
@@ -479,6 +524,25 @@ def main(argv=None) -> int:
     p = sub.add_parser("verify", help="re-check a toolchain receipt")
     p.add_argument("receipt", type=Path)
     p.set_defaults(func=_cmd_verify)
+    p = sub.add_parser("verify-artifact",
+                       help="replay and symbolically check an sBPF ELF against an ABI profile")
+    p.add_argument("elf", type=Path, help="sBPF .so or ELF path")
+    p.add_argument("--abi", required=True,
+                   help="built-in profile (finance, counter, checked-debit, hello) or layout JSON")
+    p.add_argument("--spec", default=None,
+                   help="built-in spec name, JSON predicate, or matching .crust profile")
+    p.add_argument("--crust-spec", type=Path, default=None,
+                   help="optional Crust source whose filename selects a built-in profile")
+    p.add_argument("--vectors", type=Path, default=None, help="optional replay vectors JSON")
+    p.add_argument("--opcode", type=int, default=None, help="opcode or discriminator word to fix")
+    p.add_argument("--timeout-ms", type=int, default=60_000)
+    p.add_argument("--out", type=Path, default=None, help="write the JSON receipt here")
+    p.add_argument("--json", action="store_true", help="print the JSON receipt")
+    p.add_argument("--no-replay", action="store_true")
+    p.add_argument("--no-symbolic", action="store_true")
+    p.add_argument("--require-proved", action="store_true",
+                   help="exit 3 unless the symbolic verdict is proved")
+    p.set_defaults(func=_cmd_verify_artifact)
     p = sub.add_parser("gate", help="run the frozen corpus gate")
     p.set_defaults(func=_cmd_gate)
     p = sub.add_parser(
