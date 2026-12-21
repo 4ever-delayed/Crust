@@ -55,15 +55,22 @@ reserve_out -= quote
 ## Files
 
 - `native/examples/draft_amm.crust` — the source the target lowers.
-- `compiler/sbpf_draft_amm.py` — the hand-verified sBPF v3 lowering.
+- `compiler/sbpf_draft_amm.py` — source-driven sBPF v3 kernels with a fixed
+  Solana ABI adapter. Swap semantics come from the Crust source; the ABI,
+  discriminators and error codes stay fixed.
 - `native/draft_amm_reference.py` — the pure-Python oracle (swap/init math,
   the seven controls, the xorshift64 amount stream).
 - `native/draft_amm_replay.py` — in-process LiteSVM replay and receipt writer.
-- `native/receipts/draft-amm-replay.json` — the receipt (below).
+- `native/receipts/draft-amm-replay.json` — the current local LiteSVM receipt
+  for the PR #112 source-driven build (below).
 - `test_native_draft_amm.py` — controls, ELF shape, and the LiteSVM run.
-- `native/draft_amm_anchor_client.py` — unchanged Anchor-client encoding
-  (tags from instruction names) against the same ELF. See
+- `tests/test_draft_amm_source.py` — source-sensitivity checks, including a
+  fee-rate edit that must change both swap directions.
+- `native/draft_amm_anchor_client.py` — in-repo unchanged Anchor-client
+  encoding (tags from instruction names) against the same ELF. See
   [docs/anchor-idl.md](../docs/anchor-idl.md).
+- `native/receipts/draft-amm-anchor-client.json` — receipt for that in-repo
+  client harness.
 - `native/DraftAmm.lean` — machine-checked swap-model proofs (below).
 
 ## Proof
@@ -88,23 +95,48 @@ Each theorem depends only on `propext` / `Quot.sound` — no `sorry`, no
 ```sh
 python3 -m crustcli compile native/examples/draft_amm.crust \
     --target sbpf-draft-amm --out draft_amm.so
+# equivalent unified entry point:
+python3 -m crustcli build native/examples/draft_amm.crust \
+    --target sbpf --kernel draft-amm --out draft_amm.so
 python3 -m native.draft_amm_replay \
     --receipt native/receipts/draft-amm-replay.json --csv draft-amm-swaps.csv
+python3 -m native.draft_amm_anchor_client \
+    --receipt native/receipts/draft-amm-anchor-client.json
 ```
 
 The replay checks all seven control cases and 100 alternating xorshift swaps
 against the oracle (exact `Custom` codes and the full 24-byte pool every swap),
-and reports compute units.
+and reports compute units. The in-repo Anchor-client harness derives tags
+from the original instruction names and never reads a candidate IDL.
 
 ## Result (local, solders 0.29.0 LiteSVM)
 
+Current source-driven build from [PR #112](https://github.com/Solizardking/Crust/pull/112),
+replayed locally against this checkout:
+
 - 7/7 controls pass; 100/100 swaps match the oracle.
-- ELF: 2176 bytes, sBPF v3.
+- ELF: **3,160 bytes**, sBPF v3.
+- SHA-256: `6ce56fe1ad3f5771582eb540aa8e7c1b80e4b84ca9744852a8aa74f60ef66fe2`.
+- Compute units per swap: **mean 109.5** (min 106, p95 113, max 113).
+
+The committed receipt `native/receipts/draft-amm-replay.json` records that
+local replay. The in-repo Anchor-client harness
+(`native/receipts/draft-amm-anchor-client.json`) reports the same 3,160 B
+ELF and **mean 109.5 CU** on solders LiteSVM 0.29.0.
+
+Earlier fixed-emitter receipt, kept for comparison:
+
+- ELF: 2,176 bytes, sBPF v3.
 - Compute units per swap: **mean 122.0** (min 119, p95 125, max 125).
 
 This is on 0tx's exact 0.3% constant-product swap and ABI — a like-for-like
-comparison. It is **parity** with the quoted Rootbit figure (121 CU), not a
-reduction. The CU model is consensus-level, so the figure should reproduce
-within a unit or two on 0tx's LiteSVM 0.13.1 harness; the receipt records the
-PRNG and version so he can confirm. Do not compare this number against Crust's
+workload, measured here in local LiteSVM. The 109.5 CU figure is below the
+quoted Rootbit reference of 121 CU on that earlier comparison. The
+**independent 0sumTX Draft Compare harness (LiteSVM 0.13.1) is still
+pending**: that check needs the original Anchor `.so` and `cargo-build-sbf`.
+Rootbit's reported ELF remains smaller (2,392 B) than this 3,160 B image.
+The CU model is consensus-level, so a later independent harness run should
+land near these figures; until that rerun exists, treat 109.5 CU as a local
+LiteSVM measurement only. This is not a chart result, a formal proof of the
+emitted bytes, or a deployment. Do not compare this number against Crust's
 Rootbit-finance swap op (a different, heavier kernel) or any other workload.

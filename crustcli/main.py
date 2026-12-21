@@ -120,64 +120,67 @@ def _cmd_compact(args) -> int:
     return 0
 
 
+def _sbpf_emitters():
+    from compiler.sbpf_canary import compile_sbpf
+    from compiler.sbpf_hello import compile_hello
+    from compiler.sbpf_counter import compile_counter
+    from compiler.sbpf_anton import compile_anton
+    from compiler.sbpf_token import compile_token
+    from compiler.sbpf_supply import compile_supply
+    from compiler.sbpf_lifecycle import compile_lifecycle
+    from compiler.sbpf_pda_cpi import compile_pda_cpi
+    from compiler.sbpf_finance import compile_finance
+    from compiler.sbpf_finance_full import compile_finance_full
+    from compiler.sbpf_vault import compile_vault
+    from compiler.sbpf_payment import compile_payment
+    from compiler.sbpf_wide_expr import compile_wide_expr
+    from compiler.sbpf_draft_amm import compile_draft_amm
+
+    def _emit_lifecycle(src_text):
+        supply_path = Path(__file__).resolve().parent.parent / "stdlib" / "token_supply.crust"
+        return compile_lifecycle(src_text, supply_path.read_text(encoding="utf-8"))
+
+    return {
+        "sbpf-canary": compile_sbpf,
+        "sbpf-hello": compile_hello,
+        "sbpf-counter": compile_counter,
+        "sbpf-anton": compile_anton,
+        "sbpf-token": compile_token,
+        "sbpf-token-supply": compile_supply,
+        "sbpf-lifecycle": _emit_lifecycle,
+        "sbpf-pda-cpi": compile_pda_cpi,
+        "sbpf-finance": compile_finance,
+        "sbpf-wide-expr": compile_wide_expr,
+        "sbpf-finance-full": compile_finance_full,
+        "sbpf-payment": compile_payment,
+        "sbpf-ctc1-vault": compile_vault,
+        "sbpf-draft-amm": compile_draft_amm,
+    }
+
+
+def _emit_sbpf(target, source, out) -> int:
+    emit = _sbpf_emitters()[target]
+    try:
+        artifact = emit(source.read_text(encoding="utf-8"))
+        # Exclusive creation avoids replacing input or an existing build.
+        with out.open("xb") as dest:
+            dest.write(artifact)
+    except CompileError as exc:
+        print(exc.format(str(source)), file=sys.stderr)
+        return 2
+    except (OSError, UnicodeError) as exc:
+        print(f"crust: {exc}", file=sys.stderr)
+        return 3
+    if target in ("sbpf-payment", "sbpf-ctc1-vault", "sbpf-draft-amm"):
+        print("Local fixture only. Do not deploy or fund.", file=sys.stderr)
+    print(f"{out}: {len(artifact)} bytes (experimental sBPF v3: {target})")
+    return 0
+
+
 def _cmd_compile(args) -> int:
-    sbpf_targets = (
-        "sbpf-canary", "sbpf-hello", "sbpf-counter", "sbpf-anton",
-        "sbpf-token", "sbpf-token-supply", "sbpf-lifecycle",
-        "sbpf-pda-cpi", "sbpf-wide-expr", "sbpf-finance", "sbpf-finance-full", "sbpf-payment",
-        "sbpf-ctc1-vault", "sbpf-draft-amm",
-    )
-    if args.target in sbpf_targets:
-        from compiler.sbpf_canary import compile_sbpf
-        from compiler.sbpf_hello import compile_hello
-        from compiler.sbpf_counter import compile_counter
-        from compiler.sbpf_anton import compile_anton
-        from compiler.sbpf_token import compile_token
-        from compiler.sbpf_supply import compile_supply
-        from compiler.sbpf_lifecycle import compile_lifecycle
-        from compiler.sbpf_pda_cpi import compile_pda_cpi
-        from compiler.sbpf_finance import compile_finance
-        from compiler.sbpf_finance_full import compile_finance_full
-        from compiler.sbpf_vault import compile_vault
-        from compiler.sbpf_payment import compile_payment
-        from compiler.sbpf_wide_expr import compile_wide_expr
-        from compiler.sbpf_draft_amm import compile_draft_amm
-
-        def _emit_lifecycle(src_text):
-            supply_path = Path(__file__).resolve().parent.parent / "stdlib" / "token_supply.crust"
-            return compile_lifecycle(src_text, supply_path.read_text(encoding="utf-8"))
-
-        emit = {
-            "sbpf-canary": compile_sbpf,
-            "sbpf-hello": compile_hello,
-            "sbpf-counter": compile_counter,
-            "sbpf-anton": compile_anton,
-            "sbpf-token": compile_token,
-            "sbpf-token-supply": compile_supply,
-            "sbpf-lifecycle": _emit_lifecycle,
-            "sbpf-pda-cpi": compile_pda_cpi,
-            "sbpf-finance": compile_finance,
-            "sbpf-wide-expr": compile_wide_expr,
-            "sbpf-finance-full": compile_finance_full,
-            "sbpf-payment": compile_payment,
-            "sbpf-ctc1-vault": compile_vault,
-            "sbpf-draft-amm": compile_draft_amm,
-        }[args.target]
-        try:
-            artifact = emit(args.source.read_text(encoding="utf-8"))
-            # Exclusive creation avoids replacing input or an existing build.
-            with args.out.open("xb") as dest:
-                dest.write(artifact)
-        except CompileError as exc:
-            print(exc.format(str(args.source)), file=sys.stderr)
-            return 2
-        except (OSError, UnicodeError) as exc:
-            print(f"crust: {exc}", file=sys.stderr)
-            return 3
-        if args.target in ("sbpf-payment", "sbpf-ctc1-vault", "sbpf-draft-amm"):
-            print("Local fixture only. Do not deploy or fund.", file=sys.stderr)
-        print(f"{args.out}: {len(artifact)} bytes (experimental sBPF v3: {args.target})")
-        return 0
+    from .sbpf_targets import SBPF_TARGET_NAMES
+    if args.target in SBPF_TARGET_NAMES:
+        return _emit_sbpf(args.target, args.source, args.out)
     import compiler.__main__ as compiler_cli
     argv = ["compile", str(args.source)]
     if args.with_compact:
@@ -365,6 +368,27 @@ def _cmd_templates(args) -> int:
     return 0
 
 
+def _cmd_build(args) -> int:
+    from .sbpf_targets import list_sbpf_targets, resolve_sbpf_target
+    if args.list_targets:
+        items = list_sbpf_targets()
+        if args.json:
+            print(json.dumps(items, indent=2))
+        else:
+            print("Native sBPF v3 targets (experimental; not a general Solana compiler)")
+            print(f"{'target':18s} {'kind':16s} source shape")
+            for item in items:
+                print(f"{item['name']:18s} {item['kind']:16s} {item['source_shape']}")
+                print(f"{'':18s} {'':16s} example: {item['example_source']}")
+        return 0
+    try:
+        target = resolve_sbpf_target(args.target, args.kernel)
+    except ValueError as exc:
+        print(f"crust build: {exc}", file=sys.stderr)
+        return 2
+    return _emit_sbpf(target, args.source, args.out)
+
+
 def _cmd_new(args) -> int:
     from .codegen import generate_code
     params = {}
@@ -547,13 +571,11 @@ def main(argv=None) -> int:
     mode.add_argument("--json", action="store_true")
     mode.add_argument("--watch", action="store_true", help="emit JSON lines as the file is saved")
     p.set_defaults(func=_cmd_compact)
+    from .sbpf_targets import SBPF_FAMILY, SBPF_KERNELS, SBPF_TARGET_NAMES
     p = sub.add_parser("compile", help="compile a .crust file")
     p.add_argument("source", type=Path)
     p.add_argument("--target", choices=[
-        "python", "ir-json", "sbpf-canary", "sbpf-hello", "sbpf-counter",
-        "sbpf-anton", "sbpf-token", "sbpf-token-supply", "sbpf-lifecycle",
-        "sbpf-pda-cpi", "sbpf-wide-expr", "sbpf-finance", "sbpf-finance-full", "sbpf-payment",
-        "sbpf-ctc1-vault", "sbpf-draft-amm",
+        "python", "ir-json", *SBPF_TARGET_NAMES,
     ])
     p.add_argument("--out", type=Path)
     p.add_argument("--chain",
@@ -561,6 +583,26 @@ def main(argv=None) -> int:
     p.add_argument("--out-dir", type=Path)
     p.add_argument("--with-compact", action="store_true", help="also emit compact source for chain specs")
     p.set_defaults(func=_cmd_compile)
+    p = sub.add_parser(
+        "build",
+        help="build a native sBPF v3 ELF; list targets with --list-targets",
+    )
+    p.add_argument("source", nargs="?", type=Path)
+    p.add_argument(
+        "--target",
+        choices=[SBPF_FAMILY, *SBPF_TARGET_NAMES],
+        help="sbpf family, or one specific sbpf-* target (same names as compile)",
+    )
+    p.add_argument(
+        "--kernel",
+        choices=[*SBPF_KERNELS, *SBPF_TARGET_NAMES],
+        help="kernel name when --target sbpf (token, finance-full, ...)",
+    )
+    p.add_argument("--out", type=Path)
+    p.add_argument("--list-targets", action="store_true",
+                   help="list the 14 native sBPF targets and accepted source shapes")
+    p.add_argument("--json", action="store_true", help="JSON output for --list-targets")
+    p.set_defaults(func=_cmd_build)
     p = sub.add_parser("prove", help="compile and prove a chain spec")
     p.add_argument("source", type=Path)
     p.add_argument("--out", type=Path, help="write the receipt JSON here")
@@ -733,6 +775,16 @@ def main(argv=None) -> int:
         parser.error("--chain compilation requires --out-dir")
     if args.command == "compile" and not args.chain and not args.out:
         parser.error("--target compilation requires --out")
+    if args.command == "build":
+        if args.json and not args.list_targets:
+            parser.error("--json is only valid with --list-targets")
+        if not args.list_targets:
+            if args.source is None:
+                parser.error("build requires a source file, or --list-targets")
+            if not args.target:
+                parser.error("build requires --target sbpf or a specific sbpf-* target")
+            if not args.out:
+                parser.error("build requires --out")
     return args.func(args)
 
 
