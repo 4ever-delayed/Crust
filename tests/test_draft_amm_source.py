@@ -66,6 +66,30 @@ class DraftAmmSourceTests(unittest.TestCase):
         state = (ref.POOL_HEADER, ref.MASK64, 500_000)
         self.assertEqual(run_swap(elf, state, ref.SWAP_X_FOR_Y, 1, 0), (6002, state))
 
+    def test_wide_products_use_exact_fallback(self):
+        elf = compile_draft_amm(SRC)
+        vectors = (
+            (500_000, 500_000, (1 << 64) // 2),
+            (1 << 62, 1 << 62, 1 << 61),
+            (1 << 34, 1 << 36, 1 << 35),
+            (1 << 32, (1 << 32) - 1, 1 << 32),
+        )
+        for x, y, amount in vectors:
+            state = (ref.POOL_HEADER, x, y)
+            for tag in (ref.SWAP_X_FOR_Y, ref.SWAP_Y_FOR_X):
+                q = ref.quote_only(state, tag, amount)
+                self.assertEqual(run_swap(elf, state, tag, amount, q),
+                                 (0, ref.process(state, (tag, amount, q))))
+                self.assertEqual(run_swap(elf, state, tag, amount, q + 1), (6000, state))
+
+    def test_exact_minimum_source_mutation(self):
+        state = (ref.POOL_HEADER, 500_000, 500_000)
+        tag, amount = ref.SWAP_X_FOR_Y, 10_000
+        q = ref.quote_only(state, tag, amount)
+        self.assertEqual(SRC.count("q < minimum"), 1)
+        elf = compile_draft_amm(SRC.replace("q < minimum", "q <= minimum"))
+        self.assertEqual(run_swap(elf, state, tag, amount, q), (6000, state))
+
     def test_unsupported_expression_rejected(self):
         with self.assertRaises(CompileError):
             compile_draft_amm(SRC.replace("reserve_out - q", "reserve_out % q"))
