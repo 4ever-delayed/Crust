@@ -143,3 +143,7 @@ land near these figures; until that rerun exists, treat 78.0 CU as a local
 LiteSVM measurement only. This is not a chart result, a formal proof of the
 emitted bytes, or a deployment. Do not compare this number against Crust's
 Rootbit-finance swap op (a different, heavier kernel) or any other workload.
+
+The separate 802-swap comparison against the pinned 0sumTX Rootbit 3.5
+CSV is in [benchmarks/draft-amm-802](../benchmarks/draft-amm-802/README.md)
+([receipt](receipts/draft-amm-802.json)).

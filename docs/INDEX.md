@@ -109,6 +109,7 @@ carry that proof.
 | [../benchmarks/README.md](../benchmarks/README.md) | Replay recipes for native Solana compute |
 | [../benchmarks/ctc1-pinocchio/README.md](../benchmarks/ctc1-pinocchio/README.md) | CTC1 transfer against Pinocchio 0.10.2 |
 | [../benchmarks/rootbit-vault-coverage/README.md](../benchmarks/rootbit-vault-coverage/README.md) | Rootbit vault-coverage comparison artifacts |
+| [../benchmarks/draft-amm-802/README.md](../benchmarks/draft-amm-802/README.md) | Draft AMM 802-swap comparison with Rootbit 3.5 |
 | [../benchmarks/graphics/README.md](../benchmarks/graphics/README.md) | Benchmark graphics |
 | [../ml/README.md](../ml/README.md) | Lane-checked binary64 ML kernels |
 | [../alpha/README.md](../alpha/README.md) | Alpha linear-model preview |
