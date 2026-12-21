@@ -228,7 +228,12 @@ every case, including the 284 that overflow and trap.
 
 ```bash
 python3 native/dot_bench.py --asm
+python3 -m crustcli compile native/examples/dot5.crust --target sbpf-wide-expr --out /tmp/dot.so
+python3 -m crustcli cu-report /tmp/dot.so
 ```
+
+`cu-report` is a static sBPF ELF profiler: size, path CU bounds, spills and
+calls. It does not replace the LiteSVM measurement. [Usage](docs/cu-report.md).
 
 The source is one line, [`native/examples/dot5.crust`](native/examples/dot5.crust).
 This is a fixed-shape expression lowering with at most ten `u64` inputs, not a

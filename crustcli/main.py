@@ -404,11 +404,55 @@ def _cmd_github(args) -> int:
     return 2
 
 
+def _cmd_cu_report(args) -> int:
+    from verify.cu_report import (
+        CuReportError,
+        analyze_elf,
+        compare_reports,
+        dumps,
+        format_compare,
+        format_report,
+    )
+
+    def load(path):
+        try:
+            return path.read_bytes()
+        except OSError as exc:
+            print(f"crust cu-report: cannot read {path}: {exc}", file=sys.stderr)
+            return None
+
+    left_bytes = load(args.elf_path)
+    if left_bytes is None:
+        return 3
+    right_bytes = None
+    if args.compare is not None:
+        right_bytes = load(args.compare)
+        if right_bytes is None:
+            return 3
+    try:
+        left = analyze_elf(left_bytes, path=str(args.elf_path), include_asm=args.asm)
+        if right_bytes is None:
+            report = left
+            text = format_report(left, asm=args.asm)
+        else:
+            right = analyze_elf(right_bytes, path=str(args.compare), include_asm=args.asm)
+            report = compare_reports(left, right)
+            text = format_compare(report, asm=args.asm)
+    except CuReportError as exc:
+        print(f"crust cu-report: {exc}", file=sys.stderr)
+        return 2
+    if args.json:
+        sys.stdout.write(dumps(report))
+    else:
+        sys.stdout.write(text)
+    return 0
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(
         prog="crust",
         description="Crust toolchain client: generate, check, compile, prove, "
-                    "verify, run E2B sandboxes, and deploy to Solana/GitHub.")
+                    "verify, profile sBPF CU, run E2B sandboxes, and deploy to Solana/GitHub.")
     sub = parser.add_subparsers(dest="command", required=True)
     p = sub.add_parser("check", help="parse and type-check a .crust file")
     p.add_argument("source", type=Path)
@@ -446,6 +490,13 @@ def main(argv=None) -> int:
     p.set_defaults(func=_cmd_verify)
     p = sub.add_parser("gate", help="run the frozen corpus gate")
     p.set_defaults(func=_cmd_gate)
+    p = sub.add_parser("cu-report", help="static sBPF ELF CU profile and disassembly")
+    p.add_argument("elf_path", type=Path)
+    p.add_argument("--compare", type=Path, default=None, metavar="OTHER_ELF",
+                   help="side-by-side diff against another sBPF ELF")
+    p.add_argument("--json", action="store_true", help="deterministic JSON report")
+    p.add_argument("--asm", action="store_true", help="include decoded sBPF disassembly")
+    p.set_defaults(func=_cmd_cu_report)
     from .pq import NETWORKS
     p = sub.add_parser("pq", help="offline ML-DSA-44 publisher-attestation tools")
     pq = p.add_subparsers(dest="pq_command", required=True)

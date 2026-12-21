@@ -8,6 +8,7 @@ Runs the crustcli package from this repository checkout:
     ./crust prove   <spec.crust> [--out <receipt.json>]
     ./crust verify  <receipt.json>
     ./crust gate
+    ./crust cu-report <elf> [--compare <other_elf>] [--json] [--asm]
 """
 import sys
 from pathlib import Path
