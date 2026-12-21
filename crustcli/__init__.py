@@ -8,7 +8,10 @@ prover and the receipt verifier.
     crust build   <file.crust> --target sbpf --kernel <name> --out <path>
     crust prove   <spec.crust> [--out <receipt.json>]
     crust verify  <receipt.json>
+    crust verify-artifact <program.so> --abi <profile|layout.json>
     crust gate
+    crust idl-import <idl.json> --out-dir <dir>
+    crust anchor-skeleton <idl.json> --out-dir <dir>
 
 Exit codes follow the conformance CLI conventions: 0 = ok / proved /
 verified; 2 = invalid (compile error, malformed or mismatched

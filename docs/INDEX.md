@@ -14,13 +14,15 @@ Start with the [README](../README.md) and the
 | --- | --- |
 | [language.md](language.md) | Crust grammar, checked `u64` arithmetic, IR/Python backends, and the 14 native sBPF v3 targets |
 | [crust-toolchain.md](crust-toolchain.md) | Chain specs, fidelity labels, `crust prove` / `verify` / `gate` |
+| [anchor-idl.md](anchor-idl.md) | `crust idl-import` / `anchor-skeleton`: Anchor IDL to a Crust skeleton |
+| [verify-artifact.md](verify-artifact.md) | `crust verify-artifact`: offline sBPF ELF replay and symbolic check |
 | [COMING-FROM.md](COMING-FROM.md) | Ten-minute paths from Solana, Bitcoin, Ethereum, and Zcash |
 | [PUBLIC-QUICKSTART.md](PUBLIC-QUICKSTART.md) | Local Studio policy lab |
 | [crust-workbench.md](crust-workbench.md) | Compact source and model coverage while editing |
 | [verification-workflow.md](verification-workflow.md) | Older compile → fixture → prove client path |
 | [receipt-conformance.md](receipt-conformance.md) | Receipt reconstruction and proof-request boundaries |
 | [release-preview.md](release-preview.md) | Preview CLI packages and the VS Code extension |
-| [github-action.md](github-action.md) | Local GitHub Action for check / compile / gate |
+| [github-action.md](github-action.md) | Local GitHub Action for check / compile / gate / verify-artifact |
 | [../CONTRIBUTING.md](../CONTRIBUTING.md) | Public feedback and authorized contribution rules |
 | [../notebook.md](../notebook.md) | Guided tour of the language, proofs, and Pinocchio comparison |
 
@@ -32,10 +34,15 @@ python3 -m crustcli new solana-token --out token.crust
 python3 -m crustcli build --list-targets
 python3 -m crustcli build stdlib/token.crust --target sbpf --kernel token --out /tmp/token.so
 python3 -m crustcli compile stdlib/token.crust --target sbpf-token --out /tmp/token.so
+python3 -m crustcli idl-import fixtures/anchor/draft_amm.idl.json --check
+python3 -m crustcli compile native/examples/counter.crust --target sbpf-counter --out /tmp/counter.so
+python3 -m crustcli verify-artifact /tmp/counter.so --abi counter --json
 ```
 
 `crust compile --target sbpf-*` remains the backwards-compatible native
 path. `crust build` is the unified sBPF front end over the same 14 targets.
+`idl-import` and `anchor-skeleton` recover an Anchor wire ABI; they do not
+emit sBPF. `verify-artifact` checks a compiled ELF against a declared ABI.
 
 ## Native Solana / SVM evidence
 
@@ -58,7 +65,8 @@ live transactions.
 | [../native/FINANCE-FULL.md](../native/FINANCE-FULL.md) | All 14 finance workloads in one ELF |
 | [../native/WIDE-EXPRESSIONS.md](../native/WIDE-EXPRESSIONS.md) | Source-driven `sbpf-wide-expr` |
 | [dot-product-cu.md](dot-product-cu.md) | Checked 5-term dot product at the instruction floor |
-| [../native/DRAFT-AMM.md](../native/DRAFT-AMM.md) | 0tx draft-AMM local replay; independent Anchor-client rerun still pending |
+| [../native/DRAFT-AMM.md](../native/DRAFT-AMM.md) | 0tx draft-AMM local replay and in-repo Anchor-client encoding; independent 0sumTX harness still pending |
+| [anchor-idl.md](anchor-idl.md) | Anchor IDL import and draft-AMM client harness |
 | [anton-crust.md](anton-crust.md) | Anton accounting predicate |
 | [anton-byte-model.md](anton-byte-model.md) | Anton byte-model notes |
 | [../native/AGAVE.md](../native/AGAVE.md) | Local Agave replay notes |
@@ -84,6 +92,7 @@ matching document before quoting a CU or size figure.
 | [aristotle-integration.md](aristotle-integration.md) | Optional Aristotle intake caveats |
 | [../chains/starter/README.md](../chains/starter/README.md) | Four chain-spec starters |
 | [../verify/receipts/finance-proofs.json](../verify/receipts/finance-proofs.json) | Shipped-byte proofs for Block Capacity, Vault Coverage, and unknown opcodes only |
+| [verify-artifact.md](verify-artifact.md) | Configurable ABI checks for Crust-built or other sBPF ELFs; missing solvers stay `unknown` |
 
 A Lean theorem about a model is not a proof of the emitted ELF unless a
 page says an exact-ELF refinement was checked. Most native targets do not
@@ -108,8 +117,8 @@ statements.
 
 | Path | Role |
 | --- | --- |
-| [`crustcli/`](../crustcli/) | User-facing CLI: check, compile, build, prove, templates, new |
-| [`compiler/`](../compiler/) | Parser, type checker, IR/Python backends, sBPF emitters |
+| [`crustcli/`](../crustcli/) | User-facing CLI: check, compile, build, prove, verify-artifact, idl-import, templates, new |
+| [`compiler/`](../compiler/) | Parser, type checker, IR/Python backends, sBPF emitters, Anchor IDL import |
 | [`studio/`](../studio/) | Local Studio preview |
 | [`sdk/ctc1/`](../sdk/ctc1/README.md) | Generated TypeScript client for the CTC1 transfer |
 | [`tools/token-lab/`](../tools/token-lab/README.md) | Compact token lab |

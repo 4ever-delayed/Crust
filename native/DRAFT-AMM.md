@@ -66,6 +66,11 @@ reserve_out -= quote
 - `test_native_draft_amm.py` — controls, ELF shape, and the LiteSVM run.
 - `tests/test_draft_amm_source.py` — source-sensitivity checks, including a
   fee-rate edit that must change both swap directions.
+- `native/draft_amm_anchor_client.py` — in-repo unchanged Anchor-client
+  encoding (tags from instruction names) against the same ELF. See
+  [docs/anchor-idl.md](../docs/anchor-idl.md).
+- `native/receipts/draft-amm-anchor-client.json` — receipt for that in-repo
+  client harness.
 - `native/DraftAmm.lean` — machine-checked swap-model proofs (below).
 
 ## Proof
@@ -95,11 +100,14 @@ python3 -m crustcli build native/examples/draft_amm.crust \
     --target sbpf --kernel draft-amm --out draft_amm.so
 python3 -m native.draft_amm_replay \
     --receipt native/receipts/draft-amm-replay.json --csv draft-amm-swaps.csv
+python3 -m native.draft_amm_anchor_client \
+    --receipt native/receipts/draft-amm-anchor-client.json
 ```
 
 The replay checks all seven control cases and 100 alternating xorshift swaps
 against the oracle (exact `Custom` codes and the full 24-byte pool every swap),
-and reports compute units.
+and reports compute units. The in-repo Anchor-client harness derives tags
+from the original instruction names and never reads a candidate IDL.
 
 ## Result (local, solders 0.29.0 LiteSVM)
 
@@ -112,7 +120,9 @@ replayed locally against this checkout:
 - Compute units per swap: **mean 109.5** (min 106, p95 113, max 113).
 
 The committed receipt `native/receipts/draft-amm-replay.json` records that
-local replay.
+local replay. The in-repo Anchor-client harness
+(`native/receipts/draft-amm-anchor-client.json`) reports the same 3,160 B
+ELF and **mean 109.5 CU** on solders LiteSVM 0.29.0.
 
 Earlier fixed-emitter receipt, kept for comparison:
 
@@ -121,11 +131,12 @@ Earlier fixed-emitter receipt, kept for comparison:
 
 This is on 0tx's exact 0.3% constant-product swap and ABI — a like-for-like
 workload, measured here in local LiteSVM. The 109.5 CU figure is below the
-quoted Rootbit reference of 121 CU on that earlier comparison, but the
-**independent unchanged Anchor-client harness rerun is still pending**.
+quoted Rootbit reference of 121 CU on that earlier comparison. The
+**independent 0sumTX Draft Compare harness (LiteSVM 0.13.1) is still
+pending**: that check needs the original Anchor `.so` and `cargo-build-sbf`.
 Rootbit's reported ELF remains smaller (2,392 B) than this 3,160 B image.
-The CU model is consensus-level, so a later harness run should land near
-these figures; until that rerun exists, treat 109.5 CU as a local LiteSVM
-measurement only. This is not a chart result, a formal proof of the emitted
-bytes, or a deployment. Do not compare this number against Crust's
+The CU model is consensus-level, so a later independent harness run should
+land near these figures; until that rerun exists, treat 109.5 CU as a local
+LiteSVM measurement only. This is not a chart result, a formal proof of the
+emitted bytes, or a deployment. Do not compare this number against Crust's
 Rootbit-finance swap op (a different, heavier kernel) or any other workload.

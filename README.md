@@ -51,6 +51,8 @@ fees. Nothing here is deployed.
 - **Run a native Solana token transfer.** The [CTC1 quickstart](benchmarks/README.md#native-solana-compute)
   builds sBPF, moves 30 fixture units, then shows a stale nonce rejected in
   LiteSVM. There is a [TypeScript client](sdk/ctc1/README.md) too.
+- **Keep an Anchor client.** [Import an Anchor IDL](docs/anchor-idl.md) to a
+  Crust skeleton, ABI manifest, and replay stub.
 - **Take the guided tour.** The [public notebook](notebook.md) walks through
   the language, the proof workflow and the Pinocchio comparison.
 - **Reproduce a benchmark.** [All recipes](benchmarks/README.md).
@@ -106,6 +108,20 @@ python3 -m native.token_replay /tmp/token.so
 Nothing above needs a wallet, RPC, or live transaction. Devnet remains
 blocked: the transfer program cannot create token cells, so the replay
 supplies fixtures.
+
+Keep an existing Anchor client, or check a compiled ELF beside Rust:
+
+```bash
+python3 -m crustcli idl-import fixtures/anchor/draft_amm.idl.json --check
+python3 -m crustcli compile native/examples/counter.crust --target sbpf-counter --out /tmp/counter.so
+python3 -m crustcli verify-artifact /tmp/counter.so --abi counter --json --out /tmp/counter.receipt.json
+```
+
+`idl-import` (alias `anchor-skeleton`) writes a Crust skeleton and ABI
+manifest; it does not compile sBPF. `verify-artifact` records only the
+replay and symbolic checks that actually ran. See
+[docs/anchor-idl.md](docs/anchor-idl.md) and
+[docs/verify-artifact.md](docs/verify-artifact.md).
 
 ### Sixteen starters
 
@@ -396,7 +412,8 @@ the same C and Candle controls, and ahead in raw time on six. Details:
 
 [`verify/sbpf.py`](verify/sbpf.py) executes the finance ELF symbolically, with
 all nine instruction words unconstrained, and asks Z3 for any input on which
-the program and its specification disagree. For **Block Capacity, Vault
+the program and its specification disagree. Other sBPF ELFs can be checked
+against a declared ABI with [`crust verify-artifact`](docs/verify-artifact.md). For **Block Capacity, Vault
 Coverage and every unknown opcode, there is none**: the bytes match the
 specification for all 2^576 instruction inputs, not a sample
 ([receipt](verify/receipts/finance-proofs.json)). The other five six-op

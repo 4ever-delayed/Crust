@@ -79,6 +79,7 @@ crust compile <spec.crust> --chain solana --out-dir <dir>
 crust prove   <spec.crust> [--out <receipt.json>]
 crust verify  <receipt.json>
 crust gate
+crust idl-import <idl.json> --out-dir <dir>
 ```
 
 Exit codes follow the conformance conventions: **0** ok / all

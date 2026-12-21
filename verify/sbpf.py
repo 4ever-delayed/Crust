@@ -18,9 +18,10 @@ Scope, stated plainly:
 * The instruction semantics are this file's model of sBPF (64-bit ALU,
   unsigned and signed jumps, 8-byte loads and stores, internal calls).
   ``test_verify`` checks the model against LiteSVM on fresh inputs.
-* The serialized input has the canonical shape the prelude accepts: one
-  writable 48-byte account owned by the program and 80 instruction bytes.
-  Other shapes are covered by replay tests, not by this proof.
+* ``prove`` / ``execute`` keep the canonical finance shape: one writable
+  48-byte account owned by the program and 80 instruction bytes.
+  ``prove_layout`` / ``execute_layout`` accept any ``verify.abi.AbiLayout``.
+  Other shapes are otherwise covered by replay tests, not by this proof.
 * Compute units are not modelled.
 * A path that exceeds the step bound, or a query Z3 cannot decide within the
   time limit, is reported as ``unknown``, never as proved.
@@ -326,3 +327,199 @@ def execute(image, words, account=(MASK,) * 6, trace=None):
     eng.run(State(template(words[0], list(words[1:]), list(account))), on_exit)
     ok = out["kind"] == "exit" and out["r0"] == 0
     return ok, out["account"] if ok else tuple(account)
+
+
+def _concrete(value):
+    if isinstance(value, int):
+        return value & MASK
+    value = z3.simplify(value)
+    if z3.is_bv_value(value):
+        return value.as_long()
+    raise Unsupported("symbolic value in a concrete execution")
+
+
+def execute_layout(image, layout, instruction=None, accounts=None, opcode=None, trace=None):
+    """Run the model on a concrete ABI layout.
+
+    Returns ``(accepted, post_accounts)`` where ``post_accounts`` is a tuple of
+    per-account word tuples.  On reject the pre-state words are returned.
+    """
+    from verify.abi import elf_text, serialize_input
+
+    if accounts is None:
+        accounts = [[0] * acct.word_count for acct in layout.accounts]
+    text, _ = elf_text(image)
+    eng = Engine(text)
+    if trace is not None:
+        code = eng.code
+
+        class Traced(list):
+            def __getitem__(self, pc):
+                trace.append(pc)
+                return code[pc]
+        eng.code = Traced(code)
+    mem = serialize_input(layout, accounts, instruction, opcode=opcode)
+    out = {}
+
+    def on_exit(kind, s):
+        out["kind"], out["r0"] = kind, s.reg[0]
+        offs = layout.offsets()["account_data"]
+        out["accounts"] = tuple(
+            tuple(_concrete(s.mem[INPUT + off + 8 * i]) for i in range(acct.word_count))
+            for acct, off in zip(layout.accounts, offs)
+        )
+
+    eng.run(State(mem), on_exit)
+    pre = tuple(tuple(_concrete(w) for w in words) for words in accounts)
+    ok = out["kind"] == "exit" and _concrete(out["r0"]) == layout.accept_r0
+    return ok, out["accounts"] if ok else pre
+
+
+def _symbolic_inputs(layout, opcode=None):
+    account_words = []
+    named = {"accounts": [], "instruction": [], "opcode": None}
+    for i, acct in enumerate(layout.accounts):
+        words = []
+        for w in range(acct.word_count):
+            if acct.symbolic:
+                var = z3.BitVec(f"account{i}_{w}", 64)
+                named["accounts"].append(var)
+            else:
+                var = 0
+            words.append(var)
+        account_words.append(words)
+    ix = layout.instruction
+    ix_words = []
+    if ix.length % 8:
+        raise Unsupported("symbolic instruction data requires a length multiple of 8")
+    for w in range(ix.length // 8):
+        if ix.symbolic:
+            var = z3.BitVec(f"ix{w}", 64)
+            named["instruction"].append(var)
+        else:
+            var = 0
+        ix_words.append(var)
+    op_word = None
+    if ix.opcode_offset is not None:
+        if opcode is None:
+            opcode = ix.opcode_value
+        if opcode is None:
+            op_word = z3.BitVec("op", 64)
+        elif isinstance(opcode, int):
+            op_word = opcode
+        else:
+            op_word = opcode
+        named["opcode"] = op_word
+        if ix.opcode_size == 8 and ix.opcode_offset % 8 == 0 and ix_words:
+            ix_words[ix.opcode_offset // 8] = op_word
+    return account_words, ix_words, op_word, named
+
+
+def prove_layout(image, layout, spec, timeout_ms=60_000, assume=None, opcode=None,
+                 unknown_opcode=False):
+    """Prove ``image`` against ``spec`` for the given ABI layout.
+
+    ``spec(ctx)`` receives a dict with ``opcode``, ``instruction``, ``accounts``
+    (pre-state words) and ``layout``.  It returns ``(accept, post_accounts)``
+    where ``post_accounts`` is a list of per-account expected word lists, or
+    ``None`` to check only the accept/reject bit.
+
+    Returns a dict with ``status`` in {"proved", "counterexample", "unknown"}.
+    """
+    from verify.abi import elf_text, serialize_input
+
+    started = time.time()
+    result = dict(opcode=opcode if opcode is not None else layout.instruction.opcode_value,
+                  paths=0, accepting=0, rejecting=0, status="proved")
+    try:
+        text, _ = elf_text(image)
+        account_words, ix_words, op_word, named = _symbolic_inputs(layout, opcode=opcode)
+        mem = serialize_input(layout, account_words, ix_words, opcode=op_word)
+    except Exception as exc:
+        result["status"] = "unknown"
+        result["reason"] = str(exc)
+        result["seconds"] = round(time.time() - started, 2)
+        return result
+
+    eng = Engine(text, timeout_ms)
+    ix = layout.instruction
+    if unknown_opcode and op_word is not None and not isinstance(op_word, int):
+        eng.solver.add(z3.Or(op_word == 0, z3.UGT(op_word, 14)))
+    ctx = dict(opcode=op_word, instruction=ix_words, accounts=account_words, layout=layout,
+               named=named)
+    if assume is not None:
+        eng.solver.add(assume(ctx))
+    try:
+        accept, want = spec(ctx)
+    except Exception as exc:
+        result["status"] = "unknown"
+        result["reason"] = f"specification error: {exc}"
+        result["seconds"] = round(time.time() - started, 2)
+        return result
+
+    def post_words(s):
+        offs = layout.offsets()["account_data"]
+        return [
+            [bv(s.mem[INPUT + off + 8 * i]) for i in range(acct.word_count)]
+            for acct, off in zip(layout.accounts, offs)
+        ]
+
+    def on_exit(kind, s):
+        result["paths"] += 1
+        if kind == "unbounded":
+            if result["status"] == "proved":
+                result["status"] = "unknown"
+                result["reason"] = "a path exceeded the step bound"
+            return
+        words = None
+        if kind == "fault":
+            ok = z3.BoolVal(False)
+            good = z3.Not(accept)
+        else:
+            r0 = bv(s.reg[0])
+            words = post_words(s)
+            ok = r0 == layout.accept_r0
+            if want is None:
+                matched = r0 == layout.accept_r0
+            else:
+                matched = z3.And(r0 == layout.accept_r0,
+                                 *[w == x for got, exp in zip(words, want)
+                                   for w, x in zip(got, exp)])
+            good = z3.If(accept, matched, r0 == layout.reject_r0)
+        eng.solver.push()
+        eng.solver.add(z3.Not(good))
+        r = eng.solver.check()
+        if r == z3.sat and result["status"] != "counterexample":
+            m = eng.solver.model()
+            val = lambda x: m.eval(bv(x), model_completion=True).as_long()
+            cex_accounts = [[val(w) for w in acct] for acct in account_words]
+            cex_ix = [val(w) for w in ix_words]
+            result["status"] = "counterexample"
+            result["counterexample"] = dict(
+                opcode=None if op_word is None else val(op_word),
+                instruction=cex_ix,
+                accounts=cex_accounts,
+                program=dict(kind=kind,
+                             r0=None if kind == "fault" else val(s.reg[0]),
+                             accounts=None if kind == "fault" or words is None
+                             else [[val(w) for w in acct] for acct in words]),
+                spec=dict(accept=bool(z3.is_true(m.eval(accept, model_completion=True))),
+                          accounts=None if want is None else [[val(x) for x in acct] for acct in want]),
+            )
+        elif r == z3.unknown and result["status"] == "proved":
+            result["status"] = "unknown"
+            result["reason"] = "solver timeout on an exit condition"
+        eng.solver.pop()
+        eng.solver.push()
+        eng.solver.add(ok)
+        feasible_accept = eng.solver.check() == z3.sat
+        eng.solver.pop()
+        result["accepting" if feasible_accept else "rejecting"] += 1
+
+    try:
+        eng.run(State(mem), on_exit)
+    except Unsupported as e:
+        if result["status"] == "proved":
+            result["status"], result["reason"] = "unknown", str(e)
+    result["seconds"] = round(time.time() - started, 2)
+    return result
