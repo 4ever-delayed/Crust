@@ -15,6 +15,11 @@ Literal policy (fail closed on platform-dependent widths):
   ``ll`` / ``LL`` is int64; ``ull`` / ``ULL`` is uint64.
   ``l`` / ``L`` / ``ul`` are rejected because ``long`` changes width
   between LP64 and LLP64.
+  A literal ``0`` (with an optional suffix) and hexadecimal ``0x`` /
+  ``0X`` literals are admitted. A leading ``0`` followed by more digits
+  is octal in C and is rejected, including invalid octal such as ``08``.
+  Binary ``0b`` / ``0B`` literals are rejected; GCC accepts them as an
+  extension and this lexer must not read the leading ``0`` as decimal.
 """
 
 from dataclasses import dataclass, field
@@ -261,6 +266,19 @@ class Lexer:
                 self._adv()
             raw = self.s[start:self.i]
             base = 10
+            # C reads a leading 0 plus further digits as octal. Parsing that
+            # spelling as decimal would model 010 as 10 while GCC models 8.
+            if len(raw) > 1 and raw.startswith("0"):
+                raise CError(
+                    f"octal literal {raw} is outside the C11 subset "
+                    "(a leading 0 followed by digits is octal in C; "
+                    "write a decimal literal, the literal 0, or a 0x hexadecimal literal)",
+                    line, col)
+            if raw == "0" and self._peek() in "bB":
+                raise CError(
+                    "binary literal is outside the C11 subset "
+                    "(0b/0B is a GCC extension; this lexer does not read it as decimal 0)",
+                    line, col)
         suf = []
         while self._peek() in "uUlL":
             suf.append(self._adv())

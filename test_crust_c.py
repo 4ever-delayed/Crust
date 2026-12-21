@@ -102,6 +102,80 @@ uint64_t tap_sum(void) {
             "uint64_t f(uint64_t (*p)(uint64_t)) { return 0; }\n",
             "function pointers")
 
+    def _literal_fn(self, literal):
+        return (
+            "uint64_t f(void) { return " + literal + "; }\n"
+        )
+
+    def _literal_value(self, literal):
+        ir = lower_text(self._literal_fn(literal))
+        return evaluate(ir, "f", {})
+
+    def test_rejects_octal_literals(self):
+        for literal in ("010", "00", "07", "010ULL", "08", "09", "077"):
+            with self.subTest(literal=literal):
+                self._reject(self._literal_fn(literal), "octal literal")
+
+    def test_rejects_binary_literals(self):
+        for literal in ("0b10", "0B10", "0b10ULL"):
+            with self.subTest(literal=literal):
+                self._reject(self._literal_fn(literal), "binary literal")
+
+    def test_accepts_zero_and_hex_literals(self):
+        cases = {
+            "0": 0,
+            "0U": 0,
+            "0ULL": 0,
+            "0x10": 16,
+            "0X10ULL": 16,
+            "10": 10,
+        }
+        for literal, value in cases.items():
+            with self.subTest(literal=literal):
+                self.assertEqual(self._literal_value(literal), value)
+
+    @unittest.skipUnless(find_gcc(), "gcc required")
+    def test_integer_literals_match_gcc(self):
+        import subprocess
+        accepted = ("0", "0U", "0ULL", "0x10", "0X10ULL", "10", "16")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for literal in accepted:
+                src = root / "lit.c"
+                src.write_text(
+                    "#include <stdint.h>\n"
+                    "#include <stdio.h>\n"
+                    "uint64_t f(void) { return " + literal + "; }\n"
+                    "int main(void) { printf(\"%llu\\n\", "
+                    "(unsigned long long)f()); return 0; }\n",
+                    encoding="utf-8")
+                exe = root / "lit"
+                built = subprocess.run(
+                    ["gcc", "-std=c11", "-O0", "-o", str(exe), str(src)],
+                    capture_output=True, text=True)
+                self.assertEqual(built.returncode, 0, built.stderr)
+                ran = subprocess.run([str(exe)], capture_output=True, text=True)
+                self.assertEqual(ran.returncode, 0, ran.stderr)
+                gcc_value = int(ran.stdout.strip())
+                self.assertEqual(self._literal_value(literal), gcc_value)
+
+            octal = root / "octal.c"
+            octal.write_text(
+                "#include <stdint.h>\n"
+                "#include <stdio.h>\n"
+                "uint64_t f(void) { return 010; }\n"
+                "int main(void) { printf(\"%llu\\n\", "
+                "(unsigned long long)f()); return 0; }\n",
+                encoding="utf-8")
+            exe = root / "octal"
+            built = subprocess.run(
+                ["gcc", "-std=c11", "-O0", "-o", str(exe), str(octal)],
+                capture_output=True, text=True)
+            self.assertEqual(built.returncode, 0, built.stderr)
+            ran = subprocess.run([str(exe)], capture_output=True, text=True)
+            self.assertEqual(int(ran.stdout.strip()), 8)
+            self._reject(self._literal_fn("010"), "octal literal")
+
     def test_check_c_cli_rejects_unsupported(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "bad.c"
