@@ -99,4 +99,5 @@ jobs:
           lean -DwarningAsError=true native/VaultCandidate.lean | tee -a "$RUNNER_TEMP/payment-model.log"
           lean -DwarningAsError=true native/TokenLifecycle.lean | tee -a "$RUNNER_TEMP/payment-model.log"
           lean -DwarningAsError=true native/LifecycleSupply.lean | tee -a "$RUNNER_TEMP/payment-model.log"
+          lean -DwarningAsError=true native/DraftAmm.lean | tee -a "$RUNNER_TEMP/payment-model.log"
           if grep -Eq 'sorryAx|native_decide|ofReduceBool' "$RUNNER_TEMP/payment-model.log"; then exit 1; fi
