@@ -118,18 +118,30 @@ Nothing above needs a wallet, RPC, or live transaction. Devnet remains
 blocked: the transfer program cannot create token cells, so the replay
 supplies fixtures.
 
-Keep an existing Anchor client, or check a compiled ELF beside Rust:
+Keep an existing Anchor client, export that ABI again, generate callers,
+or check a compiled ELF beside Rust:
 
 ```bash
 python3 -m crustcli idl-import fixtures/anchor/draft_amm.idl.json --check
+python3 -m crustcli idl-import fixtures/anchor/draft_amm.idl.json --json > /tmp/draft_amm.abi.json
+python3 -m crustcli idl-export /tmp/draft_amm.abi.json --format anchor --out /tmp/draft_amm.idl.json
+python3 -m crustcli idl-export /tmp/draft_amm.abi.json --format codama --out /tmp/draft_amm.codama.json
+python3 -m crustcli client-gen /tmp/draft_amm.abi.json --out-dir /tmp/amm-clients
+python3 -m crustcli bench draft-amm
+python3 -m crustcli bench schedule-b
 python3 -m crustcli compile native/examples/counter.crust --target sbpf-counter --out /tmp/counter.so
 python3 -m crustcli verify-artifact /tmp/counter.so --abi counter --json --out /tmp/counter.receipt.json
 ```
 
 `idl-import` (alias `anchor-skeleton`) writes a Crust skeleton and ABI
-manifest; it does not compile sBPF. `verify-artifact` records only the
-replay and symbolic checks that actually ran. See
-[docs/anchor-idl.md](docs/anchor-idl.md) and
+manifest. `idl-export` writes Anchor 0.30+ or Codama JSON from that
+manifest. `client-gen` emits typed Rust, a `no_std` CPI helper, and
+TypeScript. `bench` replays same-ABI ELFs in LiteSVM and prints a
+receipt. `verify-artifact` records only the replay and symbolic checks
+that actually ran. See
+[docs/anchor-idl.md](docs/anchor-idl.md),
+[docs/client-gen.md](docs/client-gen.md),
+[docs/crust-bench.md](docs/crust-bench.md), and
 [docs/verify-artifact.md](docs/verify-artifact.md).
 
 ### Sixteen starters

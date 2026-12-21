@@ -135,6 +135,7 @@ def _sbpf_emitters():
     from compiler.sbpf_payment import compile_payment
     from compiler.sbpf_wide_expr import compile_wide_expr
     from compiler.sbpf_draft_amm import compile_draft_amm
+    from compiler.sbpf_schedule_b import compile_schedule_b
 
     def _emit_lifecycle(src_text):
         supply_path = Path(__file__).resolve().parent.parent / "stdlib" / "token_supply.crust"
@@ -155,6 +156,7 @@ def _sbpf_emitters():
         "sbpf-payment": compile_payment,
         "sbpf-ctc1-vault": compile_vault,
         "sbpf-draft-amm": compile_draft_amm,
+        "sbpf-schedule-b": compile_schedule_b,
     }
 
 
@@ -171,7 +173,7 @@ def _emit_sbpf(target, source, out) -> int:
     except (OSError, UnicodeError) as exc:
         print(f"crust: {exc}", file=sys.stderr)
         return 3
-    if target in ("sbpf-payment", "sbpf-ctc1-vault", "sbpf-draft-amm"):
+    if target in ("sbpf-payment", "sbpf-ctc1-vault", "sbpf-draft-amm", "sbpf-schedule-b"):
         print("Local fixture only. Do not deploy or fund.", file=sys.stderr)
     print(f"{out}: {len(artifact)} bytes (experimental sBPF v3: {target})")
     return 0
@@ -179,7 +181,7 @@ def _emit_sbpf(target, source, out) -> int:
 
 def _cmd_compile(args) -> int:
     from .sbpf_targets import SBPF_TARGET_NAMES
-    if args.target in SBPF_TARGET_NAMES:
+    if args.target in SBPF_TARGET_NAMES or args.target == "sbpf-schedule-b":
         return _emit_sbpf(args.target, args.source, args.out)
     import compiler.__main__ as compiler_cli
     argv = ["compile", str(args.source)]
@@ -229,6 +231,110 @@ def _cmd_idl_import(args) -> int:
         print(f"crust: {exc}", file=sys.stderr)
         return 3
     print(f"{args.idl}: wrote {written['crust']}, {written['abi']}, {written['replay']}")
+    return 0
+
+
+def _cmd_idl_export(args) -> int:
+    from compiler.abi_manifest import load_manifest
+    from compiler.anchor_idl import AnchorIdlError
+    from compiler.idl_export import dumps, export_idl
+    try:
+        manifest = load_manifest(args.abi)
+        payload = export_idl(manifest, args.format)
+    except AnchorIdlError as exc:
+        print(f"crust: {exc}", file=sys.stderr)
+        return 2
+    except OSError as exc:
+        print(f"crust: {exc}", file=sys.stderr)
+        return 3
+    text = dumps(payload)
+    if args.out:
+        try:
+            if args.out.exists() and not args.force:
+                print(f"crust: refusing to overwrite {args.out}", file=sys.stderr)
+                return 2
+            args.out.write_text(text, encoding="utf-8")
+        except OSError as exc:
+            print(f"crust: {exc}", file=sys.stderr)
+            return 3
+        print(f"{args.abi}: wrote {args.format} IDL -> {args.out}")
+        return 0
+    sys.stdout.write(text)
+    return 0
+
+
+def _cmd_client_gen(args) -> int:
+    from compiler.abi_manifest import load_manifest
+    from compiler.anchor_idl import AnchorIdlError
+    from compiler.client_gen import write_clients
+    try:
+        manifest = load_manifest(args.abi)
+        written = write_clients(manifest, args.out_dir, force=args.force)
+    except AnchorIdlError as exc:
+        print(f"crust: {exc}", file=sys.stderr)
+        return 2
+    except OSError as exc:
+        print(f"crust: {exc}", file=sys.stderr)
+        return 3
+    print(f"{args.abi}: wrote {written['rust_lib']}, {written['cpi_lib']}, {written['ts_client']}")
+    return 0
+
+
+def _parse_against(values) -> dict:
+    against = {}
+    for item in values or []:
+        if "=" not in item:
+            raise ValueError(f"--against expects name=elf, got {item!r}")
+        name, path = item.split("=", 1)
+        if not name or not path:
+            raise ValueError(f"--against expects name=elf, got {item!r}")
+        against[name] = Path(path)
+    return against
+
+
+def _cmd_bench(args) -> int:
+    from native.bench import BenchError, dumps, markdown_table, run_bench
+    try:
+        against = _parse_against(args.against)
+        receipt = run_bench(args.demo, against=against, manifest_path=args.manifest)
+    except (BenchError, ValueError) as exc:
+        print(f"crust bench: {exc}", file=sys.stderr)
+        return 2
+    except FileNotFoundError as exc:
+        print(f"crust bench: {exc}", file=sys.stderr)
+        return 3
+    except OSError as exc:
+        print(f"crust bench: {exc}", file=sys.stderr)
+        return 3
+    if args.elf_out:
+        # Recompile the demo ELF for the caller; comparison ELFs stay inputs.
+        from native.bench import _compile_demo
+        image, _, _ = _compile_demo(receipt["demo"])
+        try:
+            if args.elf_out.exists() and not args.force:
+                print(f"crust bench: refusing to overwrite {args.elf_out}", file=sys.stderr)
+                return 2
+            args.elf_out.write_bytes(image)
+        except OSError as exc:
+            print(f"crust bench: {exc}", file=sys.stderr)
+            return 3
+    payload = dumps(receipt)
+    if args.out:
+        try:
+            if args.out.exists() and not args.force:
+                print(f"crust bench: refusing to overwrite {args.out}", file=sys.stderr)
+                return 2
+            args.out.write_text(payload, encoding="utf-8")
+            print(f"receipt -> {args.out}", file=sys.stderr)
+        except OSError as exc:
+            print(f"crust bench: {exc}", file=sys.stderr)
+            return 3
+    if args.json:
+        sys.stdout.write(payload)
+    else:
+        sys.stdout.write(markdown_table(receipt))
+    if not receipt.get("same_vm_comparable"):
+        return 2
     return 0
 
 
@@ -592,7 +698,7 @@ def main(argv=None) -> int:
     p = sub.add_parser("compile", help="compile a .crust file")
     p.add_argument("source", type=Path)
     p.add_argument("--target", choices=[
-        "python", "ir-json", *SBPF_TARGET_NAMES,
+        "python", "ir-json", *SBPF_TARGET_NAMES, "sbpf-schedule-b",
     ])
     p.add_argument("--out", type=Path)
     p.add_argument("--chain",
@@ -765,6 +871,35 @@ def main(argv=None) -> int:
     p.add_argument("--json", action="store_true")
     p.add_argument("--force", action="store_true")
     p.set_defaults(func=_cmd_idl_import)
+    p = sub.add_parser(
+        "idl-export",
+        help="export abi.json or an Anchor IDL as Anchor IDL or Codama JSON")
+    p.add_argument("abi", type=Path, help="crust/anchor-abi/v1 manifest or Anchor IDL")
+    p.add_argument("--format", choices=("anchor", "codama"), default="anchor")
+    p.add_argument("--out", type=Path, help="write the exported JSON here")
+    p.add_argument("--force", action="store_true", help="overwrite --out")
+    p.set_defaults(func=_cmd_idl_export)
+    p = sub.add_parser(
+        "client-gen",
+        help="generate typed Rust, no_std CPI helpers, and TypeScript from abi.json")
+    p.add_argument("abi", type=Path, help="crust/anchor-abi/v1 manifest or Anchor IDL")
+    p.add_argument("--out-dir", type=Path, required=True)
+    p.add_argument("--force", action="store_true")
+    p.set_defaults(func=_cmd_client_gen)
+    p = sub.add_parser(
+        "bench",
+        help="replay same-ABI sBPF ELFs in LiteSVM and write a verifiable receipt")
+    p.add_argument("demo", nargs="?", choices=("draft-amm", "schedule-b"),
+                   help="ready-to-run demo; omit when --manifest is set")
+    p.add_argument("--manifest", type=Path, help="JSON bench manifest")
+    p.add_argument("--against", action="append", default=[],
+                   metavar="NAME=ELF",
+                   help="comparison ELF sharing the demo ABI; repeatable")
+    p.add_argument("--out", type=Path, help="write the JSON receipt here")
+    p.add_argument("--elf-out", type=Path, help="write the compiled Crust ELF here")
+    p.add_argument("--json", action="store_true", help="print the JSON receipt")
+    p.add_argument("--force", action="store_true")
+    p.set_defaults(func=_cmd_bench)
     from .pq import NETWORKS
     p = sub.add_parser("pq", help="offline ML-DSA-44 publisher-attestation tools")
     pq = p.add_subparsers(dest="pq_command", required=True)
@@ -883,6 +1018,8 @@ def main(argv=None) -> int:
         parser.error("--chain compilation requires --out-dir")
     if args.command == "compile" and not args.chain and not args.out:
         parser.error("--target compilation requires --out")
+    if args.command == "bench" and not args.demo and not args.manifest:
+        parser.error("bench requires a demo name or --manifest")
     if args.command == "build":
         if args.json and not args.list_targets:
             parser.error("--json is only valid with --list-targets")
