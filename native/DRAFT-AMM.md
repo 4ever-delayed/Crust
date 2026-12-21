@@ -61,6 +61,24 @@ reserve_out -= quote
 - `native/draft_amm_replay.py` — in-process LiteSVM replay and receipt writer.
 - `native/receipts/draft-amm-replay.json` — the receipt (below).
 - `test_native_draft_amm.py` — controls, ELF shape, and the LiteSVM run.
+- `native/DraftAmm.lean` — machine-checked swap-model proofs (below).
+
+## Proof
+
+`native/DraftAmm.lean` models the swap over `Nat` (matching the floored u64
+arithmetic) and proves, with the repository Lean toolchain, the safety
+invariants the native image relies on:
+
+- `fee_le_input` — the 0.3% fee never makes the effective input exceed the input.
+- `accepted` — an accepted swap has exactly the expected shape
+  (`in' = in + amount`, `out' + out = reserveOut`, `minOut ≤ out`,
+  `out = quote …`, `0 < out < reserveOut`).
+- `pool_not_drained` — the output reserve stays strictly positive.
+- `input_strictly_grows` — a nonzero-input swap strictly increases the input reserve.
+- `slippage_rejected` / `zero_input_rejected` — below-minimum and zero-input swaps are rejected.
+
+Each theorem depends only on `propext` / `Quot.sound` — no `sorry`, no
+`native_decide`. CI checks it with `lean -DwarningAsError=true native/DraftAmm.lean`.
 
 ## Reproduce
 
