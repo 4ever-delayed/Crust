@@ -11,6 +11,7 @@ prover and the receipt verifier.
     crust verify-artifact <program.so> --abi <profile|layout.json>
     crust gate
     crust cu-report <elf> [--compare <other_elf>] [--json] [--asm]
+    crust ctc1-preview --out-dir <dir> [--agave] [--lean]
     crust idl-import <idl.json> --out-dir <dir>
     crust anchor-skeleton <idl.json> --out-dir <dir>
 

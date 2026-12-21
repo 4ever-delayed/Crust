@@ -49,9 +49,14 @@ fees. Nothing here is deployed.
 - **Ten minutes, your chain.** [Coming to Crust](docs/COMING-FROM.md) maps
   Solana, Bitcoin, Ethereum and Zcash habits onto Crust and ends with a
   Lean-verified receipt.
+- **Call CTC1 from Rust in under 10 minutes.** The
+  [CTC1 Rust quickstart](docs/ctc1-rust-quickstart.md) builds the transfer
+  program, runs a typed Rust client in LiteSVM, and writes a receipt. No
+  wallet, RPC, or rewrite. There is a [TypeScript client](sdk/ctc1/README.md)
+  too.
 - **Run a native Solana token transfer.** The [CTC1 quickstart](benchmarks/README.md#native-solana-compute)
   builds sBPF, moves 30 fixture units, then shows a stale nonce rejected in
-  LiteSVM. There is a [TypeScript client](sdk/ctc1/README.md) too.
+  LiteSVM.
 - **Keep an Anchor client.** [Import an Anchor IDL](docs/anchor-idl.md) to a
   Crust skeleton, ABI manifest, and replay stub.
 - **Take the guided tour.** The [public notebook](notebook.md) walks through
@@ -168,6 +173,7 @@ Path-filtered jobs stay idle until a matching change lands.
 | Workflow | Status | Runs on |
 | --- | --- | --- |
 | Preview checks | [![Preview checks](https://github.com/Solizardking/Crust/actions/workflows/preview-check.yml/badge.svg)](https://github.com/Solizardking/Crust/actions/workflows/preview-check.yml) | pull requests and `main`; offline unit, conformance, and Shield checks |
+| CTC1 Rust developer preview | [![CTC1 Rust developer preview](https://github.com/Solizardking/Crust/actions/workflows/ctc1-developer-preview.yml/badge.svg)](https://github.com/Solizardking/Crust/actions/workflows/ctc1-developer-preview.yml) | pull requests and `main`; builds CTC1, runs the Rust LiteSVM fixtures, and checks the receipt |
 | Anton canary replay | [![Anton canary replay](https://github.com/Solizardking/Crust/actions/workflows/anton-canary.yml/badge.svg)](https://github.com/Solizardking/Crust/actions/workflows/anton-canary.yml) | pull requests and `main` |
 | Native performance preview | [![Native performance preview](https://github.com/Solizardking/Crust/actions/workflows/native-performance.yml/badge.svg)](https://github.com/Solizardking/Crust/actions/workflows/native-performance.yml) | pull requests that touch compiler, CLI, native, or SDK paths |
 | Finance regression | [![Finance regression](https://github.com/Solizardking/Crust/actions/workflows/finance-regression.yml/badge.svg)](https://github.com/Solizardking/Crust/actions/workflows/finance-regression.yml) | matching pull requests, nightly, and dispatch |
@@ -505,11 +511,12 @@ Everything here runs locally with fixture keys. Nothing is deployed.
 
 | Piece | Status | Evidence |
 | --- | --- | --- |
-| CTC1 token transfer | 880 B sBPF, 95 CU | [Matched replay against Pinocchio](benchmarks/README.md#native-solana-compute); [exact-ELF refinement](docs/ctc1-refinement-plan.md), kernel-checked in Lean by `native/check_ctc1_certificate.sh` |
+| CTC1 token transfer | 880 B sBPF, 95 CU | [Rust developer preview](docs/ctc1-rust-quickstart.md); [Matched replay against Pinocchio](benchmarks/README.md#native-solana-compute); [exact-ELF refinement](docs/ctc1-refinement-plan.md), kernel-checked in Lean by `native/check_ctc1_certificate.sh` |
 | CTC1 mint and burn | 97 / 95 CU | [Replay fixtures and model theorems](docs/crust-token-native.md); no exact-ELF proof yet |
 | PDA-signed payout vault | Caller signs a CPI into the unchanged transfer program | [Replay with atomic rollback](native/CTC1-VAULT.md) |
 | Parameterized vault candidate | Explicit controller, token program and counter addresses; one-time initializer | [12 LiteSVM cases and 5 Lean model theorems](native/CTC1-VAULT.md#parameterized-candidate-still-offline); the emitted caller is not proved |
 | TypeScript client | Generated for the CTC1 transfer | [sdk/ctc1](sdk/ctc1/README.md) |
+| Rust client | Typed CTC1 transfer encoding, LiteSVM fixtures, scoped receipt | [sdk/ctc1-rs](sdk/ctc1-rs/README.md) · [quickstart](docs/ctc1-rust-quickstart.md) |
 | Finance workloads | All 14 native in one 10,184 B ELF; every corpus and fresh head-to-head case below Rootbit's CU | Table above |
 | Checked arithmetic | `+ - * / %` lowered natively with overflow traps; 5-term dot product in 664 B at its instruction floor | [Method and receipt recipe](docs/dot-product-cu.md) |
 | Finance proofs | Block Capacity, Vault Coverage and unknown opcodes proved for all inputs on the shipped bytes | [Crust Verify](verify/receipts/finance-proofs.json) |

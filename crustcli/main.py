@@ -508,6 +508,22 @@ def _cmd_github(args) -> int:
     return 2
 
 
+def _cmd_ctc1_preview(args) -> int:
+    from native.ctc1_developer_preview import preview
+    try:
+        receipt = preview(
+            args.out_dir,
+            agave=args.agave,
+            validator=args.validator,
+            lean=args.lean,
+        )
+    except Exception as exc:
+        print(f"crust ctc1-preview: {exc}", file=sys.stderr)
+        return 1
+    print(json.dumps(receipt, indent=2))
+    return 0
+
+
 def _cmd_cu_report(args) -> int:
     from verify.cu_report import (
         CuReportError,
@@ -556,7 +572,8 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(
         prog="crust",
         description="Crust toolchain client: generate, check, compile, prove, "
-                    "verify, verify-artifact, profile sBPF CU, run E2B sandboxes, and deploy to Solana/GitHub.")
+                    "verify, verify-artifact, profile sBPF CU, run the CTC1 Rust preview, "
+                    "run E2B sandboxes, and deploy to Solana/GitHub.")
     sub = parser.add_subparsers(dest="command", required=True)
     p = sub.add_parser("check", help="parse and type-check a .crust file")
     p.add_argument("source", type=Path)
@@ -631,6 +648,19 @@ def main(argv=None) -> int:
     p.set_defaults(func=_cmd_verify_artifact)
     p = sub.add_parser("gate", help="run the frozen corpus gate")
     p.set_defaults(func=_cmd_gate)
+    p = sub.add_parser(
+        "ctc1-preview",
+        help="build CTC1, run the Rust LiteSVM fixtures, and write a scoped receipt",
+    )
+    p.add_argument("--out-dir", required=True, type=Path,
+                   help="new directory for the ELF, logs, and receipt")
+    p.add_argument("--agave", action="store_true",
+                   help="also replay the same fixtures on solana-test-validator")
+    p.add_argument("--validator", default=None,
+                   help="path to solana-test-validator for --agave")
+    p.add_argument("--lean", action="store_true",
+                   help="run the CTC1 Lean exact-ELF certificate (about 10 minutes)")
+    p.set_defaults(func=_cmd_ctc1_preview)
     p = sub.add_parser("cu-report", help="static sBPF ELF CU profile and disassembly")
     p.add_argument("elf_path", type=Path)
     p.add_argument("--compare", type=Path, default=None, metavar="OTHER_ELF",
