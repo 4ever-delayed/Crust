@@ -125,7 +125,7 @@ def _cmd_compile(args) -> int:
         "sbpf-canary", "sbpf-hello", "sbpf-counter", "sbpf-anton",
         "sbpf-token", "sbpf-token-supply", "sbpf-lifecycle",
         "sbpf-pda-cpi", "sbpf-wide-expr", "sbpf-finance", "sbpf-finance-full", "sbpf-payment",
-        "sbpf-ctc1-vault",
+        "sbpf-ctc1-vault", "sbpf-draft-amm",
     )
     if args.target in sbpf_targets:
         from compiler.sbpf_canary import compile_sbpf
@@ -141,6 +141,7 @@ def _cmd_compile(args) -> int:
         from compiler.sbpf_vault import compile_vault
         from compiler.sbpf_payment import compile_payment
         from compiler.sbpf_wide_expr import compile_wide_expr
+        from compiler.sbpf_draft_amm import compile_draft_amm
 
         def _emit_lifecycle(src_text):
             supply_path = Path(__file__).resolve().parent.parent / "stdlib" / "token_supply.crust"
@@ -160,6 +161,7 @@ def _cmd_compile(args) -> int:
             "sbpf-finance-full": compile_finance_full,
             "sbpf-payment": compile_payment,
             "sbpf-ctc1-vault": compile_vault,
+            "sbpf-draft-amm": compile_draft_amm,
         }[args.target]
         try:
             artifact = emit(args.source.read_text(encoding="utf-8"))
@@ -172,7 +174,7 @@ def _cmd_compile(args) -> int:
         except (OSError, UnicodeError) as exc:
             print(f"crust: {exc}", file=sys.stderr)
             return 3
-        if args.target in ("sbpf-payment", "sbpf-ctc1-vault"):
+        if args.target in ("sbpf-payment", "sbpf-ctc1-vault", "sbpf-draft-amm"):
             print("Local fixture only. Do not deploy or fund.", file=sys.stderr)
         print(f"{args.out}: {len(artifact)} bytes (experimental sBPF v3: {args.target})")
         return 0
@@ -427,7 +429,7 @@ def main(argv=None) -> int:
         "python", "ir-json", "sbpf-canary", "sbpf-hello", "sbpf-counter",
         "sbpf-anton", "sbpf-token", "sbpf-token-supply", "sbpf-lifecycle",
         "sbpf-pda-cpi", "sbpf-wide-expr", "sbpf-finance", "sbpf-finance-full", "sbpf-payment",
-        "sbpf-ctc1-vault",
+        "sbpf-ctc1-vault", "sbpf-draft-amm",
     ])
     p.add_argument("--out", type=Path)
     p.add_argument("--chain",

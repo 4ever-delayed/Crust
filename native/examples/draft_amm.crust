@@ -1,0 +1,47 @@
+// 0tx draft-proof AMM: constant-product swap with a 0.3% input fee rounded
+// down, over a 24-byte pool account [kind, x, y] and 24-byte instruction
+// data [tag, arg1, arg2] (all little-endian u64). `muldiv(a, b, d)` is
+// floor(a * b / d) over the full 128-bit product (a target intrinsic; the
+// sbpf-draft-amm target supplies the exact lowering). A `_ok` function
+// returning false means reject; the image maps each rejection to its
+// InstructionError::Custom code (2013/6000/6001/6002). Semantics mirror
+// native/draft_amm_reference.py.
+
+// init: a fresh pool (kind == 0) with nonzero reserves. kind != 0 -> 2013,
+// a zero reserve -> 6001.
+fn init_ok(kind: u64, arg1: u64, arg2: u64) -> bool {
+    kind == 0 && arg1 > 0 && arg2 > 0
+}
+
+fn init(kind: u64, arg1: u64, arg2: u64) -> u64 {
+    arg1
+}
+
+// net input after the 0.3% fee rounded down.
+fn net_in(amount: u64) -> u64 {
+    amount - amount * 3 / 1000
+}
+
+// the constant-product quote: floor(net * reserve_out / (reserve_in + net)).
+fn quote(reserve_in: u64, reserve_out: u64, amount: u64) -> u64 {
+    muldiv(net_in(amount), reserve_out, reserve_in + net_in(amount))
+}
+
+// a swap is valid when the pool is live, the input is nonzero, the quote is
+// nonzero and below the output reserve, and the quote meets the minimum.
+fn swap_ok(kind: u64, reserve_in: u64, reserve_out: u64, amount: u64, minimum: u64) -> bool {
+    kind == 13577703138238765809 && amount > 0
+        && quote(reserve_in, reserve_out, amount) > 0
+        && quote(reserve_in, reserve_out, amount) < reserve_out
+        && quote(reserve_in, reserve_out, amount) >= minimum
+}
+
+// swap_x_for_y: input reserve is x, output reserve is y.
+fn swap_x_for_y(x: u64, y: u64, amount: u64) -> u64 {
+    quote(x, y, amount)
+}
+
+// swap_y_for_x: input reserve is y, output reserve is x.
+fn swap_y_for_x(x: u64, y: u64, amount: u64) -> u64 {
+    quote(y, x, amount)
+}
