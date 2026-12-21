@@ -14,6 +14,7 @@ from typing import Any
 
 from .abi_manifest import SCHEMA, disc_list, validate_manifest
 from .anchor_idl import ANCHOR_CUSTOM_ERROR_OFFSET, AnchorIdlError
+from .rootbit_abi import is_rootbit_manifest
 
 CODAMA_VERSION = "1.3.0"
 _IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
@@ -131,16 +132,26 @@ def manifest_to_anchor_idl(manifest: dict) -> dict:
             "msg": err.get("msg") or err["name"],
         })
 
+    rootbit = is_rootbit_manifest(manifest)
+    description = (
+        f"Anchor IDL exported from {SCHEMA} for Crust program "
+        f"{manifest['program']}."
+    )
+    if rootbit:
+        description = (
+            f"Anchor IDL mapped from rootbit-abi-1 for Rootbit program "
+            f"{manifest['program']}. Native Rootbit instruction data is "
+            "packed inputs with no leading discriminator; account data is "
+            "the declared fields with no Anchor account discriminator. "
+            "The discriminator arrays below are an Anchor mapping only."
+        )
     idl = {
         "address": manifest.get("address") or "11111111111111111111111111111111",
         "metadata": {
             "name": manifest["program"],
             "version": manifest.get("version") or "0.1.0",
             "spec": "0.1.0",
-            "description": (
-                f"Anchor IDL exported from {SCHEMA} for Crust program "
-                f"{manifest['program']}."
-            ),
+            "description": description,
         },
         "instructions": instructions,
         "accounts": accounts,
@@ -155,6 +166,13 @@ def manifest_to_anchor_idl(manifest: dict) -> dict:
         })
     if events:
         idl["events"] = events
+    if rootbit:
+        idl["metadata"]["origin"] = "rootbit-abi-1"
+        idl["rootbit"] = {
+            "instructionBytes": (manifest.get("wire") or {}).get("instructionBytes"),
+            "instructionDiscriminator": False,
+            "accountDiscriminator": False,
+        }
     return idl
 
 
@@ -232,32 +250,43 @@ def _struct_fields(layout: dict) -> list[dict]:
 def manifest_to_codama(manifest: dict) -> dict:
     """Emit a Codama root/program node from ``crust/anchor-abi/v1``."""
     manifest = validate_manifest(manifest)
+    rootbit = is_rootbit_manifest(manifest)
     accounts = []
     for account in manifest.get("accounts") or []:
-        disc = disc_list(account["discriminator"])
-        fields = [{
-            "kind": "structFieldTypeNode",
-            "name": "discriminator",
-            "docs": [],
-            "type": {
-                "kind": "fixedSizeTypeNode",
-                "size": 8,
-                "type": {"kind": "bytesTypeNode"},
-            },
-            "defaultValue": _disc_value(disc),
-            "defaultValueStrategy": "omitted",
-        }]
-        fields.extend(_struct_fields(account))
+        if rootbit:
+            fields = _struct_fields(account)
+            discriminators = []
+            if account.get("bytes") is not None:
+                discriminators.append({
+                    "kind": "sizeDiscriminatorNode",
+                    "size": account["bytes"],
+                })
+        else:
+            disc = disc_list(account["discriminator"])
+            fields = [{
+                "kind": "structFieldTypeNode",
+                "name": "discriminator",
+                "docs": [],
+                "type": {
+                    "kind": "fixedSizeTypeNode",
+                    "size": 8,
+                    "type": {"kind": "bytesTypeNode"},
+                },
+                "defaultValue": _disc_value(disc),
+                "defaultValueStrategy": "omitted",
+            }]
+            fields.extend(_struct_fields(account))
+            discriminators = [{
+                "kind": "fieldDiscriminatorNode",
+                "name": "discriminator",
+                "offset": 0,
+            }]
         accounts.append({
             "kind": "accountNode",
             "name": _camel(account["name"]),
             "docs": [],
             "data": {"kind": "structTypeNode", "fields": fields},
-            "discriminators": [{
-                "kind": "fieldDiscriminatorNode",
-                "name": "discriminator",
-                "offset": 0,
-            }],
+            "discriminators": discriminators,
         })
 
     account_names = {a["name"] for a in manifest.get("accounts") or []}
@@ -277,19 +306,33 @@ def manifest_to_codama(manifest: dict) -> dict:
 
     instructions = []
     for ix in manifest["instructions"]:
-        disc = disc_list(ix["discriminator"])
-        arguments = [{
-            "kind": "instructionArgumentNode",
-            "name": "discriminator",
-            "docs": [],
-            "type": {
-                "kind": "fixedSizeTypeNode",
-                "size": 8,
-                "type": {"kind": "bytesTypeNode"},
-            },
-            "defaultValue": _disc_value(disc),
-            "defaultValueStrategy": "omitted",
-        }]
+        arguments = []
+        discriminators = []
+        if rootbit:
+            if ix.get("bytes") is not None:
+                discriminators.append({
+                    "kind": "sizeDiscriminatorNode",
+                    "size": ix["bytes"],
+                })
+        else:
+            disc = disc_list(ix["discriminator"])
+            arguments.append({
+                "kind": "instructionArgumentNode",
+                "name": "discriminator",
+                "docs": [],
+                "type": {
+                    "kind": "fixedSizeTypeNode",
+                    "size": 8,
+                    "type": {"kind": "bytesTypeNode"},
+                },
+                "defaultValue": _disc_value(disc),
+                "defaultValueStrategy": "omitted",
+            })
+            discriminators.append({
+                "kind": "fieldDiscriminatorNode",
+                "name": "discriminator",
+                "offset": 0,
+            })
         for arg in ix.get("args") or []:
             arguments.append({
                 "kind": "instructionArgumentNode",
@@ -320,11 +363,7 @@ def manifest_to_codama(manifest: dict) -> dict:
             "optionalAccountStrategy": "programId",
             "accounts": ix_accounts,
             "arguments": arguments,
-            "discriminators": [{
-                "kind": "fieldDiscriminatorNode",
-                "name": "discriminator",
-                "offset": 0,
-            }],
+            "discriminators": discriminators,
         })
 
     errors = []
@@ -371,7 +410,7 @@ def manifest_to_codama(manifest: dict) -> dict:
         "name": _camel(manifest["program"]),
         "publicKey": manifest.get("address") or "11111111111111111111111111111111",
         "version": manifest.get("version") or "0.1.0",
-        "origin": "crust",
+        "origin": "rootbit" if rootbit else "crust",
         "docs": [],
         "accounts": accounts,
         "instructions": instructions,

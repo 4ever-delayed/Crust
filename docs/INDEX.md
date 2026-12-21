@@ -17,8 +17,8 @@ Agents onboarding to this preview should fetch [CRUST.md](../CRUST.md)
 | [../CRUST.md](../CRUST.md) | Agent onboarding runbook: pinned CTC1 pipeline, language/CLI quick reference, operating rules, required report |
 | [language.md](language.md) | Crust grammar, checked `u64` arithmetic, IR/Python backends, and the 14 native sBPF v3 targets |
 | [crust-toolchain.md](crust-toolchain.md) | Chain specs, fidelity labels, `crust prove` / `verify` / `gate` |
-| [anchor-idl.md](anchor-idl.md) | `crust idl-import` / `idl-export`: Anchor IDL ↔ `abi.json`, plus Codama |
-| [client-gen.md](client-gen.md) | `crust client-gen`: Rust, `no_std` CPI, and TypeScript clients from `abi.json` |
+| [anchor-idl.md](anchor-idl.md) | `crust idl-import` / `idl-export`: Anchor IDL ↔ `abi.json`, Codama, and `rootbit-abi-1` |
+| [client-gen.md](client-gen.md) | `crust client-gen`: Rust, `no_std` CPI, and TypeScript clients from `abi.json` or `rootbit-abi-1` |
 | [crust-bench.md](crust-bench.md) | `crust bench`: same-ABI LiteSVM comparison receipts |
 | [verify-artifact.md](verify-artifact.md) | `crust verify-artifact`: offline sBPF ELF replay and symbolic check |
 | [cu-report.md](cu-report.md) | `crust cu-report`: static sBPF ELF size, path CU bounds, spills, and calls |

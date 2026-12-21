@@ -19,6 +19,12 @@ from .anchor_idl import (
     instruction_discriminator,
     parse_idl,
 )
+from .rootbit_abi import (
+    ROOTBIT_ABI_FORMAT,
+    is_rootbit_manifest,
+    looks_like_rootbit_abi,
+    rootbit_abi_to_manifest,
+)
 
 SCHEMA = "crust/anchor-abi/v1"
 
@@ -43,14 +49,29 @@ def looks_like_idl(data: dict) -> bool:
     )
 
 
-def load_manifest(path: Path) -> dict:
+def load_manifest(path: Path, abi_format: str | None = None) -> dict:
     data = load_json(path)
+    requested = (abi_format or "auto").strip().lower()
+    if requested in ("rootbit-abi-1", "rootbit"):
+        if not looks_like_rootbit_abi(data) and data.get("format") not in (None, ROOTBIT_ABI_FORMAT):
+            raise AnchorIdlError(
+                f"{path} is not a {ROOTBIT_ABI_FORMAT} file")
+        if not looks_like_rootbit_abi(data):
+            data = dict(data)
+            data["format"] = ROOTBIT_ABI_FORMAT
+        return validate_manifest(rootbit_abi_to_manifest(data))
+    if requested not in ("auto", "anchor", "crust", SCHEMA):
+        raise AnchorIdlError(
+            f"unknown ABI format {abi_format!r}; use auto, rootbit-abi-1, or crust/anchor-abi/v1")
+    if looks_like_rootbit_abi(data):
+        return validate_manifest(rootbit_abi_to_manifest(data))
     if data.get("schema") == SCHEMA:
         return validate_manifest(data)
     if looks_like_idl(data):
         return parse_idl(data).to_manifest()
     raise AnchorIdlError(
-        f"{path} is neither a {SCHEMA} manifest nor an Anchor IDL")
+        f"{path} is neither a {SCHEMA} manifest, an Anchor IDL, "
+        f"nor a {ROOTBIT_ABI_FORMAT} file")
 
 
 def _disc_bytes(entry: Any, what: str) -> bytes:
@@ -81,6 +102,7 @@ def validate_manifest(manifest: dict) -> dict:
     instructions = manifest.get("instructions")
     if not isinstance(instructions, list) or not instructions:
         raise AnchorIdlError("ABI manifest must declare a non-empty instructions array")
+    rootbit = is_rootbit_manifest(manifest)
     for ix in instructions:
         if not isinstance(ix, dict) or "name" not in ix:
             raise AnchorIdlError("each ABI instruction needs a name")
@@ -95,6 +117,9 @@ def validate_manifest(manifest: dict) -> dict:
             raise AnchorIdlError(f"instruction {ix['name']} is missing accounts")
         if not isinstance(ix.get("args"), list):
             raise AnchorIdlError(f"instruction {ix['name']} is missing args")
+        if rootbit and ix.get("bytes") is None:
+            raise AnchorIdlError(
+                f"rootbit instruction {ix['name']} is missing packed byte length")
     for account in manifest.get("accounts") or []:
         if not isinstance(account, dict) or "name" not in account:
             raise AnchorIdlError("each ABI account needs a name")

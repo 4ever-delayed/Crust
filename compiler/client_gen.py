@@ -13,6 +13,7 @@ from pathlib import Path
 
 from .abi_manifest import SCHEMA, disc_list, validate_manifest
 from .anchor_idl import AnchorIdlError
+from .rootbit_abi import is_rootbit_manifest
 
 _PACK = {
     "u8": ("u8", "<B", 1),
@@ -80,15 +81,28 @@ def _require_fixed(manifest: dict) -> None:
                 f"instruction {ix['name']} has a variable-length encoding")
 
 
+def _arg_offset(manifest: dict, ix: dict, arg: dict, fallback: int) -> int:
+    if is_rootbit_manifest(manifest) and isinstance(arg.get("offset"), int):
+        return arg["offset"]
+    return fallback
+
+
+def _pack_prefix_len(manifest: dict) -> int:
+    return 0 if is_rootbit_manifest(manifest) else 8
+
+
 def emit_cpi_rs(manifest: dict) -> str:
     manifest = validate_manifest(manifest)
     _require_fixed(manifest)
+    rootbit = is_rootbit_manifest(manifest)
+    disc_len = 0 if rootbit else 8
+    origin = "rootbit-abi-1" if rootbit else "crust/anchor-abi/v1"
     lines = [
-        "//! no_std CPI helpers generated from crust/anchor-abi/v1.",
+        f"//! no_std CPI helpers generated from {origin}.",
         "//! Compatible with solana-program / Anchor CPI: pack bytes and metas only.",
         "",
         f'pub const PROGRAM_NAME: &str = "{manifest["program"]}";',
-        "pub const DISCRIMINATOR_LEN: usize = 8;",
+        f"pub const DISCRIMINATOR_LEN: usize = {disc_len};",
         "",
         "#[derive(Clone, Copy, Debug, Eq, PartialEq)]",
         "pub struct AccountMeta {",
@@ -108,10 +122,11 @@ def emit_cpi_rs(manifest: dict) -> str:
         rust = _ident(ix.get("rustName") or ix["name"])
         disc = disc_list(ix["discriminator"])
         size = ix["bytes"]
-        lines.append(
-            f"pub const {rust.upper()}_DISCRIMINATOR: [u8; 8] = ["
-            + ", ".join(str(b) for b in disc) + "];"
-        )
+        if not rootbit:
+            lines.append(
+                f"pub const {rust.upper()}_DISCRIMINATOR: [u8; 8] = ["
+                + ", ".join(str(b) for b in disc) + "];"
+            )
         lines.append(f"pub const {rust.upper()}_IX_LEN: usize = {size};")
         lines.append("")
         args = ix.get("args") or []
@@ -122,11 +137,13 @@ def emit_cpi_rs(manifest: dict) -> str:
             f"pub fn pack_{rust}(out: &mut [u8]{params}) -> Result<usize, CpiError> {{"
         )
         lines.append(f"    if out.len() < {rust.upper()}_IX_LEN {{ return Err(CpiError::BufferTooSmall); }}")
-        lines.append(f"    out[..8].copy_from_slice(&{rust.upper()}_DISCRIMINATOR);")
-        offset = 8
+        if not rootbit:
+            lines.append(f"    out[..8].copy_from_slice(&{rust.upper()}_DISCRIMINATOR);")
+        offset = _pack_prefix_len(manifest)
         for arg in args:
             name = _ident(arg["name"])
             ty = arg["type"]
+            offset = _arg_offset(manifest, ix, arg, offset)
             if ty == "bool":
                 lines.append(f"    out[{offset}] = if {name} {{ 1 }} else {{ 0 }};")
                 offset += 1
@@ -180,9 +197,15 @@ def emit_cpi_rs(manifest: dict) -> str:
 def emit_lib_rs(manifest: dict) -> str:
     manifest = validate_manifest(manifest)
     _require_fixed(manifest)
+    origin = "rootbit-abi-1" if is_rootbit_manifest(manifest) else "crust/anchor-abi/v1"
+    encoding = (
+        "Encoding matches the packed Rootbit input layout."
+        if is_rootbit_manifest(manifest)
+        else "Encoding matches the Anchor discriminator and Borsh layout."
+    )
     lines = [
-        "//! Typed client generated from crust/anchor-abi/v1.",
-        "//! Encoding matches the Anchor discriminator and Borsh layout.",
+        f"//! Typed client generated from {origin}.",
+        f"//! {encoding}",
         "//! This crate does not sign, talk to RPC, or deploy.",
         "",
         "pub mod cpi;",
@@ -269,8 +292,12 @@ def emit_lib_rs(manifest: dict) -> str:
             zeros.append("0")
     pack = "".join(f", {z}" for z in zeros)
     lines.append(f"        cpi::pack_{rust}(&mut data{pack}).unwrap();")
-    lines.append(f"        assert_eq!(&data[..8], &cpi::{rust.upper()}_DISCRIMINATOR);")
-    lines.append(f"        assert_eq!(data.len(), cpi::{rust.upper()}_IX_LEN);")
+    if is_rootbit_manifest(manifest):
+        lines.append(f"        assert_eq!(data.len(), cpi::{rust.upper()}_IX_LEN);")
+        lines.append("        assert_eq!(cpi::DISCRIMINATOR_LEN, 0);")
+    else:
+        lines.append(f"        assert_eq!(&data[..8], &cpi::{rust.upper()}_DISCRIMINATOR);")
+        lines.append(f"        assert_eq!(data.len(), cpi::{rust.upper()}_IX_LEN);")
     lines.append("    }")
     lines.append("}")
     lines.append("")
@@ -287,8 +314,9 @@ def emit_ts(manifest: dict) -> str:
     manifest = validate_manifest(manifest)
     _require_fixed(manifest)
     abi_json = json.dumps(manifest, indent=2)
+    origin = "rootbit-abi-1" if is_rootbit_manifest(manifest) else "crust/anchor-abi/v1"
     lines = [
-        "// Generated from crust/anchor-abi/v1 by crust client-gen. Do not edit.",
+        f"// Generated from {origin} by crust client-gen. Do not edit.",
         f"export const ABI = {abi_json} as const;",
         "",
         "export type AccountMeta = {",
@@ -344,13 +372,15 @@ def emit_ts(manifest: dict) -> str:
             + f", {arg_sig}): Instruction {{"
         )
         lines.append(f"  const data = new Uint8Array({size});")
-        lines.append(
-            "  data.set([" + ", ".join(str(b) for b in disc) + "], 0);"
-        )
-        offset = 8
+        if not is_rootbit_manifest(manifest):
+            lines.append(
+                "  data.set([" + ", ".join(str(b) for b in disc) + "], 0);"
+            )
+        offset = _pack_prefix_len(manifest)
         for arg in args:
             name = _camel(arg["name"])
             ty = arg["type"]
+            offset = _arg_offset(manifest, ix, arg, offset)
             if ty == "bool":
                 lines.append(f"  data[{offset}] = args.{name} ? 1 : 0;")
                 offset += 1
@@ -417,18 +447,32 @@ def emit_ts_test(manifest: dict) -> str:
         call += f", {{ {arg_obj} }}"
     call += ")"
     disc = disc_list(first["discriminator"])
-    return f"""// Runtime check for the generated TypeScript client.
-import {{ {camel}Instruction }} from "./client.ts";
-
-const ix = {call};
-const disc = [{", ".join(str(b) for b in disc)}];
+    if is_rootbit_manifest(manifest):
+        check = f"""if (ix.data.length !== {first["bytes"]}) {{
+  throw new Error("instruction length");
+}}
+"""
+        first_arg = (first.get("args") or [None])[0]
+        if first_arg and first_arg.get("type") == "u64":
+            check += """const view = new DataView(ix.data.buffer, ix.data.byteOffset, ix.data.byteLength);
+if (view.getBigUint64(0, true) !== 0n) {
+  throw new Error("packed input mismatch");
+}
+"""
+    else:
+        check = f"""const disc = [{", ".join(str(b) for b in disc)}];
 if (ix.data.length !== {first["bytes"]}) {{
   throw new Error("instruction length");
 }}
 for (let i = 0; i < 8; i++) {{
   if (ix.data[i] !== disc[i]) throw new Error("discriminator mismatch");
 }}
-console.log("{manifest["program"]} {pascal} client ok");
+"""
+    return f"""// Runtime check for the generated TypeScript client.
+import {{ {camel}Instruction }} from "./client.ts";
+
+const ix = {call};
+{check}console.log("{manifest["program"]} {pascal} client ok");
 """
 
 
@@ -496,7 +540,7 @@ crate-type = ["lib"]
     files["readme"].write_text(
         f"""# `{manifest["program"]}` generated clients
 
-Generated by `crust client-gen` from `{SCHEMA}`.
+Generated by `crust client-gen` from `{manifest.get("origin") or SCHEMA}`.
 
 | Path | Role |
 | --- | --- |

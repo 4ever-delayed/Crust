@@ -239,7 +239,7 @@ def _cmd_idl_export(args) -> int:
     from compiler.anchor_idl import AnchorIdlError
     from compiler.idl_export import dumps, export_idl
     try:
-        manifest = load_manifest(args.abi)
+        manifest = load_manifest(args.abi, abi_format=getattr(args, "abi_format", None))
         payload = export_idl(manifest, args.format)
     except AnchorIdlError as exc:
         print(f"crust: {exc}", file=sys.stderr)
@@ -268,7 +268,7 @@ def _cmd_client_gen(args) -> int:
     from compiler.anchor_idl import AnchorIdlError
     from compiler.client_gen import write_clients
     try:
-        manifest = load_manifest(args.abi)
+        manifest = load_manifest(args.abi, abi_format=getattr(args, "abi_format", None))
         written = write_clients(manifest, args.out_dir, force=args.force)
     except AnchorIdlError as exc:
         print(f"crust: {exc}", file=sys.stderr)
@@ -793,7 +793,7 @@ def main(argv=None) -> int:
     p.set_defaults(func=cmd_rootbit_compile)
     p = sub.add_parser(
         "rootbit-audit",
-        help="audit an sBPF ELF and/or Rootbit source for lowering bottlenecks",
+        help="audit an sBPF ELF and/or Rootbit source for lowering bottlenecks, including 32-bit limb splits",
     )
     p.add_argument("elf", nargs="?", type=Path)
     p.add_argument("--source", type=Path, help="optional Rootbit source or JSON IR")
@@ -815,7 +815,7 @@ def main(argv=None) -> int:
     p.set_defaults(func=cmd_rootbit_compare)
     p = sub.add_parser(
         "rootbit-peep",
-        help="report or apply conservative sBPF peephole rewrites",
+        help="report or apply join-aware sBPF peephole rewrites",
     )
     p.add_argument("elf", type=Path)
     p.add_argument("--out", type=Path)
@@ -873,16 +873,24 @@ def main(argv=None) -> int:
     p.set_defaults(func=_cmd_idl_import)
     p = sub.add_parser(
         "idl-export",
-        help="export abi.json or an Anchor IDL as Anchor IDL or Codama JSON")
-    p.add_argument("abi", type=Path, help="crust/anchor-abi/v1 manifest or Anchor IDL")
+        help="export abi.json, an Anchor IDL, or rootbit-abi-1 JSON as Anchor IDL or Codama JSON")
+    p.add_argument("abi", type=Path,
+                   help="crust/anchor-abi/v1 manifest, Anchor IDL, or rootbit-abi-1 JSON")
     p.add_argument("--format", choices=("anchor", "codama"), default="anchor")
+    p.add_argument("--abi-format", choices=("auto", "rootbit-abi-1", "anchor"),
+                   default="auto",
+                   help="input ABI kind; auto detects rootbit-abi-1 from the format field")
     p.add_argument("--out", type=Path, help="write the exported JSON here")
     p.add_argument("--force", action="store_true", help="overwrite --out")
     p.set_defaults(func=_cmd_idl_export)
     p = sub.add_parser(
         "client-gen",
-        help="generate typed Rust, no_std CPI helpers, and TypeScript from abi.json")
-    p.add_argument("abi", type=Path, help="crust/anchor-abi/v1 manifest or Anchor IDL")
+        help="generate typed Rust, no_std CPI helpers, and TypeScript from abi.json or rootbit-abi-1")
+    p.add_argument("abi", type=Path,
+                   help="crust/anchor-abi/v1 manifest, Anchor IDL, or rootbit-abi-1 JSON")
+    p.add_argument("--abi-format", choices=("auto", "rootbit-abi-1", "anchor"),
+                   default="auto",
+                   help="input ABI kind; auto detects rootbit-abi-1 from the format field")
     p.add_argument("--out-dir", type=Path, required=True)
     p.add_argument("--force", action="store_true")
     p.set_defaults(func=_cmd_client_gen)

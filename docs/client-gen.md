@@ -1,8 +1,10 @@
 # Client generation from `abi.json`
 
-`crust client-gen` reads a `crust/anchor-abi/v1` manifest (or an Anchor
-IDL) and writes typed clients that pack the same discriminators and
-Borsh arguments an unchanged Anchor client would send.
+`crust client-gen` reads a `crust/anchor-abi/v1` manifest, an Anchor
+IDL, or a Rootbit `rootbit-abi-1` file and writes typed clients.
+Anchor inputs pack discriminators and Borsh arguments. Rootbit inputs
+pack the declared `inputs` at their offsets with no leading
+discriminator.
 
 ```sh
 python3 -m crustcli idl-import fixtures/anchor/draft_amm.idl.json --json > /tmp/draft_amm.abi.json
@@ -24,3 +26,9 @@ Existing files are kept unless `--force` is set.
 
 The Schedule B fixture uses the same path after
 `python3 -m crustcli idl-import fixtures/anchor/schedule_b.idl.json --json`.
+
+The Rootbit finance fixture is already `rootbit-abi-1`:
+
+```sh
+python3 -m crustcli client-gen fixtures/rootbit/decisions.abi.json --out-dir /tmp/decisions-clients
+```

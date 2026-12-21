@@ -44,13 +44,16 @@ Existing files are kept unless `--force` is set.
 
 ## Export
 
-`idl-export` accepts either the `crust/anchor-abi/v1` manifest or an
-Anchor IDL. `--format anchor` emits Anchor 0.30+ JSON with explicit
-8-byte discriminators, account layouts, instruction arguments, and
-custom 6000+ error codes. `--format codama` emits a Codama `rootNode`
-so Codama can generate Rust, TypeScript, and CLI clients. An exported
-draft AMM IDL re-imports with `crust idl-import` and matches the
-discriminators used by `native/draft_amm_anchor_client.py`.
+`idl-export` accepts a `crust/anchor-abi/v1` manifest, an Anchor IDL,
+or a Rootbit `rootbit-abi-1` file (auto-detected, or
+`--abi-format rootbit-abi-1`). `--format anchor` emits Anchor 0.30+
+JSON with explicit 8-byte discriminators, account layouts, instruction
+arguments, and custom 6000+ error codes. `--format codama` emits a
+Codama `rootNode` so Codama can generate Rust, TypeScript, and CLI
+clients. An exported draft AMM IDL re-imports with `crust idl-import`
+and matches the discriminators used by `native/draft_amm_anchor_client.py`.
+A Rootbit `decisions` export is documented in
+[rootbit-bridge.md](rootbit-bridge.md).
 
 Typed clients are a separate step: `crust client-gen abi.json --out-dir DIR`
 writes a Rust crate, a `no_std` CPI helper crate, and a TypeScript
