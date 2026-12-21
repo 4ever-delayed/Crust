@@ -39,6 +39,7 @@ python3 -m crustcli idl-import fixtures/anchor/draft_amm.idl.json --check
 python3 -m crustcli compile native/examples/counter.crust --target sbpf-counter --out /tmp/counter.so
 python3 -m crustcli verify-artifact /tmp/counter.so --abi counter --json
 python3 -m crustcli cu-report /tmp/token.so
+python3 -m crustcli ctc1-preview --out-dir /tmp/ctc1-preview
 ```
 
 `crust compile --target sbpf-*` remains the backwards-compatible native
@@ -75,6 +76,7 @@ live transactions.
 | [anton-byte-model.md](anton-byte-model.md) | Anton byte-model notes |
 | [../native/AGAVE.md](../native/AGAVE.md) | Local Agave replay notes |
 | [../native/WALLET-ARTIFACT.md](../native/WALLET-ARTIFACT.md) | Wallet artifact checks |
+| [ctc1-rust-quickstart.md](ctc1-rust-quickstart.md) | Under-10-minute CTC1 Rust client, LiteSVM fixtures, and receipt |
 | [../examples/solana-practice/README.md](../examples/solana-practice/README.md) | Offline Solana developer practice lab |
 | [EDGENET-PQ-ROADMAP.md](EDGENET-PQ-ROADMAP.md) | What is tested today versus what still needs rehearsal |
 
@@ -122,10 +124,11 @@ statements.
 
 | Path | Role |
 | --- | --- |
-| [`crustcli/`](../crustcli/) | User-facing CLI: check, compile, build, prove, verify-artifact, cu-report, idl-import, templates, new |
+| [`crustcli/`](../crustcli/) | User-facing CLI: check, compile, build, prove, verify-artifact, cu-report, ctc1-preview, idl-import, templates, new |
 | [`compiler/`](../compiler/) | Parser, type checker, IR/Python backends, sBPF emitters, Anchor IDL import |
 | [`studio/`](../studio/) | Local Studio preview |
 | [`sdk/ctc1/`](../sdk/ctc1/README.md) | Generated TypeScript client for the CTC1 transfer |
+| [`sdk/ctc1-rs/`](../sdk/ctc1-rs/README.md) | Typed Rust CTC1 client and LiteSVM fixture runner |
 | [`tools/token-lab/`](../tools/token-lab/README.md) | Compact token lab |
 | [`tools/light-preview/`](../tools/light-preview/README.md) | Light compression preview |
 | [`tools/solana-demos/`](../tools/solana-demos/run.py) | Offline Solana demo runner |

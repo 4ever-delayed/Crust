@@ -13,6 +13,7 @@ Runs the crustcli package from this repository checkout:
     ./crust idl-import <idl.json> --out-dir <dir>
     ./crust gate
     ./crust cu-report <elf> [--compare <other_elf>] [--json] [--asm]
+    ./crust ctc1-preview --out-dir <dir> [--agave] [--lean]
 """
 import sys
 from pathlib import Path
