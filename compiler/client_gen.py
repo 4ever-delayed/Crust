@@ -360,22 +360,14 @@ def emit_ts(manifest: dict) -> str:
         "  }",
         "}",
         "",
+        "function writePubkey(out: Uint8Array, offset: number, value: Uint8Array): void {",
+        "  if (value.length !== 32) {",
+        '    throw new Error("pubkey must be 32 bytes");',
+        "  }",
+        "  out.set(value, offset);",
+        "}",
+        "",
     ]
-    needs_pubkey = any(
-        arg["type"] in ("pubkey", "publicKey")
-        for ix in manifest["instructions"]
-        for arg in (ix.get("args") or [])
-    )
-    if needs_pubkey:
-        lines.extend([
-            "function writePubkey(out: Uint8Array, offset: number, value: Uint8Array): void {",
-            "  if (value.length !== 32) {",
-            '    throw new Error("pubkey must be 32 bytes");',
-            "  }",
-            "  out.set(value, offset);",
-            "}",
-            "",
-        ])
     for ix in manifest["instructions"]:
         rust = ix.get("rustName") or ix["name"]
         camel = _camel(rust)
