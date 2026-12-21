@@ -17,7 +17,9 @@ Agents onboarding to this preview should fetch [CRUST.md](../CRUST.md)
 | [../CRUST.md](../CRUST.md) | Agent onboarding runbook: pinned CTC1 pipeline, language/CLI quick reference, operating rules, required report |
 | [language.md](language.md) | Crust grammar, checked `u64` arithmetic, IR/Python backends, and the 14 native sBPF v3 targets |
 | [crust-toolchain.md](crust-toolchain.md) | Chain specs, fidelity labels, `crust prove` / `verify` / `gate` |
-| [anchor-idl.md](anchor-idl.md) | `crust idl-import` / `anchor-skeleton`: Anchor IDL to a Crust skeleton |
+| [anchor-idl.md](anchor-idl.md) | `crust idl-import` / `idl-export`: Anchor IDL ↔ `abi.json`, plus Codama |
+| [client-gen.md](client-gen.md) | `crust client-gen`: Rust, `no_std` CPI, and TypeScript clients from `abi.json` |
+| [crust-bench.md](crust-bench.md) | `crust bench`: same-ABI LiteSVM comparison receipts |
 | [verify-artifact.md](verify-artifact.md) | `crust verify-artifact`: offline sBPF ELF replay and symbolic check |
 | [cu-report.md](cu-report.md) | `crust cu-report`: static sBPF ELF size, path CU bounds, spills, and calls |
 | [rootbit-bridge.md](rootbit-bridge.md) | Rootbit source/IR to Crust sBPF, audit, peephole, frozen LiteSVM compare, gzip pack |
@@ -40,6 +42,9 @@ python3 -m crustcli build --list-targets
 python3 -m crustcli build stdlib/token.crust --target sbpf --kernel token --out /tmp/token.so
 python3 -m crustcli compile stdlib/token.crust --target sbpf-token --out /tmp/token.so
 python3 -m crustcli idl-import fixtures/anchor/draft_amm.idl.json --check
+python3 -m crustcli idl-export fixtures/anchor/draft_amm.idl.json --format anchor
+python3 -m crustcli bench draft-amm
+python3 -m crustcli bench schedule-b
 python3 -m crustcli compile native/examples/counter.crust --target sbpf-counter --out /tmp/counter.so
 python3 -m crustcli verify-artifact /tmp/counter.so --abi counter --json
 python3 -m crustcli cu-report /tmp/token.so
@@ -51,7 +56,9 @@ python3 -m crustcli rootbit-audit /tmp/rb-vault/vault_coverage.so
 `crust compile --target sbpf-*` remains the backwards-compatible native
 path. `crust build` is the unified sBPF front end over the same 14 targets.
 `idl-import` and `anchor-skeleton` recover an Anchor wire ABI; they do not
-emit sBPF. `verify-artifact` checks a compiled ELF against a declared ABI.
+emit sBPF. `idl-export` writes Anchor or Codama JSON from that ABI.
+`client-gen` emits typed clients. `bench` replays same-ABI ELFs in LiteSVM.
+`verify-artifact` checks a compiled ELF against a declared ABI.
 `cu-report` profiles static instruction CU of a compiled ELF; it is not a
 LiteSVM receipt.
 
@@ -130,7 +137,7 @@ statements.
 
 | Path | Role |
 | --- | --- |
-| [`crustcli/`](../crustcli/) | User-facing CLI: check, compile, build, prove, verify-artifact, cu-report, rootbit-compile/audit/compare/peep/pack, ctc1-preview, idl-import, templates, new |
+| [`crustcli/`](../crustcli/) | User-facing CLI: check, compile, build, prove, verify-artifact, cu-report, rootbit-compile/audit/compare/peep/pack, ctc1-preview, idl-import, idl-export, client-gen, bench, templates, new |
 | [`compiler/`](../compiler/) | Parser, type checker, IR/Python backends, sBPF emitters, Anchor IDL import |
 | [`studio/`](../studio/) | Local Studio preview |
 | [`sdk/ctc1/`](../sdk/ctc1/README.md) | Generated TypeScript client for the CTC1 transfer |

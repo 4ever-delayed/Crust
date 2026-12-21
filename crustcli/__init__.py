@@ -20,6 +20,9 @@ prover and the receipt verifier.
     crust ctc1-preview --out-dir <dir> [--agave] [--lean]
     crust idl-import <idl.json> --out-dir <dir>
     crust anchor-skeleton <idl.json> --out-dir <dir>
+    crust idl-export <abi.json> --format anchor|codama
+    crust client-gen <abi.json> --out-dir <dir>
+    crust bench draft-amm|schedule-b [--against name=elf]
 
 Exit codes follow the conformance CLI conventions: 0 = ok / proved /
 verified; 2 = invalid (compile error, malformed or mismatched
