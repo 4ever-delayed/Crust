@@ -1,0 +1,84 @@
+{
+  "admission_replay": {
+    "live_execution": false,
+    "named_steps": 45,
+    "outcomes": {
+      "accepted": 223,
+      "bad_params": 2796,
+      "collateral_evidence": 113,
+      "envelope_unauthenticated": 539,
+      "expired": 618,
+      "insufficient_margin": 619,
+      "invalid_pre_state": 1,
+      "key_epoch": 908,
+      "nonce_used": 20,
+      "notional_overflow": 194,
+      "out_of_scope": 312,
+      "stale_price": 758,
+      "wrong_market": 1244
+    },
+    "scope": "synthetic stateful admission only",
+    "sequences": 398,
+    "steps": 8345
+  },
+  "axiom_report": [
+    "'refused_state_unchanged' depends on axioms: [propext, Quot.sound]",
+    "'accept_consumes_nonce' depends on axioms: [propext, Quot.sound]",
+    "'accept_other_nonces' depends on axioms: [propext]",
+    "'used_nonce_refused' depends on axioms: [propext, Quot.sound]",
+    "'accepted_replay_refused' depends on axioms: [propext, Quot.sound]",
+    "'accept_reserves_margin' depends on axioms: [propext, Quot.sound]",
+    "'margin_covers' depends on axioms: [propext, Quot.sound]",
+    "'margin_le_notional' depends on axioms: [propext, Quot.sound]",
+    "'step_backed' depends on axioms: [propext, Quot.sound]"
+  ],
+  "baseline_axiom_report": [
+    "'deposit_backed' depends on axioms: [propext, Classical.choice, Quot.sound]",
+    "'withdraw_backed' depends on axioms: [propext, Classical.choice, Quot.sound]",
+    "'withdraw_over_ledger_unchanged' depends on axioms: [propext, Classical.choice, Quot.sound]"
+  ],
+  "baseline_branch": "clawd/private-perps-dark-proof-pilot",
+  "baseline_commit": "0d0aa5ea54d5a88bb3cab10320b8e1dbdc908640",
+  "baseline_policy_replay": {
+    "accept": 2,
+    "live_execution": false,
+    "matched": 768,
+    "refuse": 766,
+    "scope": "synthetic policy only"
+  },
+  "compiler": "this repository's compiler/ at the baseline commit (unchanged by this work)",
+  "evidence_flags_authenticated": false,
+  "lean_commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+  "lean_theorems": [
+    "refused_state_unchanged",
+    "accept_consumes_nonce",
+    "accept_other_nonces",
+    "used_nonce_refused",
+    "accepted_replay_refused",
+    "accept_reserves_margin",
+    "margin_covers",
+    "margin_le_notional",
+    "step_backed"
+  ],
+  "lean_version": "4.36.0",
+  "live_execution": false,
+  "negative_controls": {
+    "expiry slot refused": "rejected",
+    "margin reservation removed": "rejected",
+    "margin rounded down": "rejected",
+    "nonce check dropped": "rejected",
+    "nonce consumption removed": "rejected",
+    "refusal consumes the nonce": "rejected"
+  },
+  "paid_prover_calls": 0,
+  "proof_scope": "model-level: Nat transition with explicit u64 bound; no correspondence to Crust, generated code, Rust or bytes is proved",
+  "schema": "crust/private-perps-admission-evidence/v1",
+  "source_sha256": {
+    "DarkPoolAccounting.lean": "727feb21c5ce15ff3bdc148138716b1f43b65214d5c9732838f70d258265b6f7",
+    "OrderAdmission.lean": "89d74c588e7a25509981f4f72730a50bba7bf7be5d8b84e28e48cedbaead8178",
+    "admission.crust": "c13514f109342f2ea2b57f38cbaa1dbba3dde4ecbc71738f83ff945799a3c2b9",
+    "admission_replay.py": "391bdf4dfc0c088ce21226df4db628b009a92abdd3e53b74dda6b0c5fd2117b4",
+    "private_perps.crust": "2e6e6fa98439da0e1d49c192542d7b3723129c2d8111b6412f85c1da5be07b00",
+    "replay.py": "6430c81f344503e8520996230dd1b0afcb652286a496116c5fcaae4313d4c2c2"
+  }
+}

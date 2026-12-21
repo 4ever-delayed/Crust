@@ -1,0 +1,76 @@
+// Stateful order admission for the offline private-perps pilot. Synthetic fixtures only:
+// the evidence flags are supplied by the fixture and are not authenticated here. A true
+// verdict never submits an order; no keys, wallet, RPC or encryption are involved.
+//
+// Transition: (pre-state, intent, evidence) -> accepted post-state or a typed refusal.
+//
+// Units and widths. Every quantity is an unsigned 64-bit integer; arithmetic is checked and
+// this model never relies on a trap: each overflow is refused with a code first.
+//   size      base lots (> 0)
+//   price     quote units per base lot (> 0), from the oracle
+//   notional  size * price, quote units; refused if above U64_MAX
+//   imr_bps   initial margin in basis points, 1..10000
+//   margin    ceil(notional * imr_bps / 10000) quote units (rounded up; never above notional,
+//             so it always fits in u64)
+//   collateral, reserved  quote units of the single collateral type; free = collateral - reserved
+//
+// Boundaries. Expiry: accepted while slot <= expires (the expiry slot itself is accepted).
+// Oracle: fresh while price_slot <= slot and slot - price_slot <= max_age (age exactly max_age
+// is accepted). Key epoch: must equal the expected epoch exactly. Authorization: the grant
+// must name this intent's authority and market. Nonces are scoped to (authority, market).
+//
+// State held by the adapter: per authority (collateral, reserved); the set of consumed
+// (authority, market, nonce). The model decides every write: an accepted request consumes the
+// nonce and reserves the margin in the same transition; a refusal writes nothing.
+
+// ---- refusal codes, in check order ------------------------------------------------------
+// 1 bad params      2 invalid pre-state  3 envelope    4 wrong market   5 scope
+// 6 key epoch       7 expired            8 stale price 9 collateral evidence
+// 10 nonce used     11 notional overflow 12 insufficient margin
+
+fn params_ok(size: u64, price: u64, imr_bps: u64) -> bool {
+    size > 0 && price > 0 && 0 < imr_bps <= 10000
+}
+
+fn oracle_fresh(slot: u64, price_slot: u64, max_age: u64) -> bool {
+    price_slot <= slot && slot - price_slot <= max_age
+}
+
+fn notional_fits(size: u64, price: u64) -> bool {
+    size <= U64_MAX / price
+}
+
+fn margin(size: u64, price: u64, imr_bps: u64) -> u64 {
+    ceildiv(size * price, imr_bps, 10000)
+}
+
+fn admit(size: u64, price: u64, imr_bps: u64, collateral: u64, reserved: u64,
+         envelope_ok: bool, book_market: u64, market: u64, authority: u64,
+         scope_authority: u64, scope_market: u64, epoch: u64, expected_epoch: u64,
+         slot: u64, expires: u64, price_slot: u64, max_age: u64,
+         collateral_evidence: bool, nonce_used: bool) -> u64 {
+    if !params_ok(size, price, imr_bps) { 1 }
+    else if reserved > collateral { 2 }
+    else if !envelope_ok { 3 }
+    else if market != book_market { 4 }
+    else if scope_authority != authority || scope_market != market { 5 }
+    else if epoch != expected_epoch { 6 }
+    else if slot > expires { 7 }
+    else if !oracle_fresh(slot, price_slot, max_age) { 8 }
+    else if !collateral_evidence { 9 }
+    else if nonce_used { 10 }
+    else if !notional_fits(size, price) { 11 }
+    else if margin(size, price, imr_bps) > collateral - reserved { 12 }
+    else { 0 }
+}
+
+// ---- post-state: the adapter writes exactly these values ------------------------------
+fn post_reserved(code: u64, reserved: u64, size: u64, price: u64, imr_bps: u64) -> u64 {
+    if code == 0 { reserved + margin(size, price, imr_bps) } else { reserved }
+}
+
+fn post_nonce_used(code: u64, nonce_used: bool) -> bool {
+    code == 0 || nonce_used
+}
+
+fn post_collateral(code: u64, collateral: u64) -> u64 { collateral }
