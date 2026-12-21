@@ -1,0 +1,25 @@
+{
+  "axiom_report": [
+    "'deposit_backed' depends on axioms: [propext, Classical.choice, Quot.sound]",
+    "'withdraw_backed' depends on axioms: [propext, Classical.choice, Quot.sound]",
+    "'withdraw_over_ledger_unchanged' depends on axioms: [propext, Classical.choice, Quot.sound]"
+  ],
+  "compiler_base": "26db35eac2c308264a6a927b540cd6c1edeecd7e",
+  "lean_commit": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+  "lean_version": "4.36.0",
+  "live_execution": false,
+  "policy_replay": {
+    "accept": 2,
+    "live_execution": false,
+    "matched": 768,
+    "refuse": 766,
+    "scope": "synthetic policy only"
+  },
+  "proof_scope": "abstract accounting only; no implementation correspondence",
+  "schema": "crust/private-perps-pilot-evidence/v1",
+  "source_sha256": {
+    "DarkPoolAccounting.lean": "727feb21c5ce15ff3bdc148138716b1f43b65214d5c9732838f70d258265b6f7",
+    "private_perps.crust": "2e6e6fa98439da0e1d49c192542d7b3723129c2d8111b6412f85c1da5be07b00",
+    "replay.py": "6430c81f344503e8520996230dd1b0afcb652286a496116c5fcaae4313d4c2c2"
+  }
+}
