@@ -46,6 +46,9 @@ fees. Nothing here is deployed.
 
 ## Start here
 
+- **Agent onboarding.** Fetch [CRUST.md](CRUST.md) or
+  [https://crust.lean.trading/CRUST.md](https://crust.lean.trading/CRUST.md)
+  for the pinned CTC1 pipeline, language quick reference, and required report.
 - **Ten minutes, your chain.** [Coming to Crust](docs/COMING-FROM.md) maps
   Solana, Bitcoin, Ethereum and Zcash habits onto Crust and ends with a
   Lean-verified receipt.
