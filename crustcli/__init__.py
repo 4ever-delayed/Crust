@@ -3,7 +3,9 @@ prover and the receipt verifier.
 
     crust check   <file.crust>
     crust compile <file.crust> --chain <chain> --out-dir <dir>
-    crust compile <file.crust> --target python|ir-json --out <path>
+    crust compile <file.crust> --target python|ir-json|sbpf-* --out <path>
+    crust build   --list-targets
+    crust build   <file.crust> --target sbpf --kernel <name> --out <path>
     crust prove   <spec.crust> [--out <receipt.json>]
     crust verify  <receipt.json>
     crust verify-artifact <program.so> --abi <profile|layout.json>
