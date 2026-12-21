@@ -435,6 +435,11 @@ python3 -m crustcli cu-report /tmp/dot.so
 `cu-report` is a static sBPF ELF profiler: size, path CU bounds, spills and
 calls. It does not replace the LiteSVM measurement. [Usage](docs/cu-report.md).
 
+Rootbit programs can lower supported kernels through Crust, audit the
+sBPF, and compare frozen LiteSVM inputs with
+[`crust rootbit-compile`](docs/rootbit-bridge.md). Gzip packaging shrinks
+download size only; runtime CU changes only when the lowering changes.
+
 The source is one line, [`native/examples/dot5.crust`](native/examples/dot5.crust).
 This is a fixed-shape expression lowering with at most ten `u64` inputs, not a
 loop or vector compiler. [Method](docs/dot-product-cu.md).
