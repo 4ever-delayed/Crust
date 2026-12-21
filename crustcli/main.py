@@ -199,9 +199,65 @@ def _cmd_compile(args) -> int:
         return 2 if exc.code else 0
 
 
+def _import_rootbit_abi(args) -> int:
+    """Import ``rootbit-abi-1`` as a Crust manifest.
+
+    The native wire is packed inputs, so this path does not emit an Anchor
+    ``.crust`` skeleton or a discriminator-prefixed replay stub.
+    """
+    from compiler.abi_manifest import load_manifest
+    from compiler.anchor_idl import AnchorIdlError
+    try:
+        manifest = load_manifest(args.idl, abi_format="rootbit-abi-1")
+    except AnchorIdlError as exc:
+        print(f"crust: {exc}", file=sys.stderr)
+        return 2
+    except OSError as exc:
+        print(f"crust: {exc}", file=sys.stderr)
+        return 3
+    if args.json:
+        print(json.dumps(manifest, indent=2))
+        if not args.out_dir:
+            return 0
+    if args.check and not args.out_dir:
+        ix = manifest["instructions"][0]
+        print(f"{args.idl}: ok (rootbit-abi-1, {len(manifest['instructions'])} instructions, "
+              f"{len(ix['accounts'])} accounts, {len(manifest.get('errors') or [])} errors)")
+        return 0
+    if not args.out_dir:
+        print("crust: idl-import requires --out-dir unless --check or --json",
+              file=sys.stderr)
+        return 2
+    out = args.out_dir / "abi.json"
+    if out.exists() and not args.force:
+        print(f"crust: refusing to overwrite {out}", file=sys.stderr)
+        return 2
+    try:
+        args.out_dir.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    except OSError as exc:
+        print(f"crust: {exc}", file=sys.stderr)
+        return 3
+    print(f"{args.idl}: wrote {out} "
+          "(rootbit-abi-1 manifest; no .crust skeleton)")
+    return 0
+
+
 def _cmd_idl_import(args) -> int:
+    from compiler.abi_manifest import load_json
     from compiler.anchor_idl import AnchorIdlError, load_idl
     from compiler.anchor_skeleton import write_skeleton
+    from compiler.rootbit_abi import looks_like_rootbit_abi
+    try:
+        data = load_json(args.idl)
+    except AnchorIdlError as exc:
+        print(f"crust: {exc}", file=sys.stderr)
+        return 2
+    except OSError as exc:
+        print(f"crust: {exc}", file=sys.stderr)
+        return 3
+    if looks_like_rootbit_abi(data):
+        return _import_rootbit_abi(args)
     try:
         abi = load_idl(args.idl)
     except AnchorIdlError as exc:
@@ -854,7 +910,7 @@ def main(argv=None) -> int:
     p.set_defaults(func=_cmd_cu_report)
     p = sub.add_parser(
         "idl-import",
-        help="import an Anchor IDL and emit a Crust skeleton, abi.json, and replay stub")
+        help="import an Anchor IDL or rootbit-abi-1 JSON into a Crust ABI manifest")
     p.add_argument("idl", type=Path)
     p.add_argument("--out-dir", type=Path)
     p.add_argument("--check", action="store_true",

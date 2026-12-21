@@ -55,6 +55,14 @@ and matches the discriminators used by `native/draft_amm_anchor_client.py`.
 A Rootbit `decisions` export is documented in
 [rootbit-bridge.md](rootbit-bridge.md).
 
+`idl-import` also accepts a Rootbit `rootbit-abi-1` file. `--check`
+validates it and `--json` prints the `crust/anchor-abi/v1` manifest.
+`--out-dir` writes that manifest as `abi.json` and does not emit a
+`.crust` skeleton: the native instruction is packed inputs, not an
+Anchor discriminator plus Borsh. Export that manifest with `idl-export`.
+The v1 comparison fixture and the exact supported subset are in
+[../fixtures/rootbit-abi-1/v1/ABI-SUBSET.md](../fixtures/rootbit-abi-1/v1/ABI-SUBSET.md).
+
 Typed clients are a separate step: `crust client-gen abi.json --out-dir DIR`
 writes a Rust crate, a `no_std` CPI helper crate, and a TypeScript
 encoder. See [client-gen.md](client-gen.md).

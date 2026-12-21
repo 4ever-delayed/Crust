@@ -32,3 +32,13 @@ The Rootbit finance fixture is already `rootbit-abi-1`:
 ```sh
 python3 -m crustcli client-gen fixtures/rootbit/decisions.abi.json --out-dir /tmp/decisions-clients
 ```
+
+Rootbit inputs of type `pubkey` are copied as 32 bytes. `u128` and
+`i128` are accepted by the `rootbit-abi-1` size check and rejected by
+`client-gen`. The pinned vault comparison is
+[../fixtures/rootbit-abi-1/v1/ABI-SUBSET.md](../fixtures/rootbit-abi-1/v1/ABI-SUBSET.md):
+
+```sh
+cargo test --manifest-path fixtures/rootbit-abi-1/v1/examples/rust/Cargo.toml
+node --experimental-strip-types fixtures/rootbit-abi-1/v1/examples/ts/check.ts
+```
