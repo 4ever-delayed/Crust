@@ -5,10 +5,12 @@ Commands:
   search <query> [--max 5] [--open]
   validate
   append-handover <area> <text>
+  retro [--max-age-days 90] [--as-of YYYY-MM-DD] [--json]   (read-only)
 """
 from __future__ import annotations
 
 import argparse
+import json
 import datetime as _dt
 import fcntl
 import os
@@ -265,6 +267,186 @@ def append_handover(root: Path, area: str, text: str, now: _dt.datetime | None =
     return path
 
 
+
+# ------------------------------------------------------------------ retro
+
+RETRO_MAX_AGE_DEFAULT = 90
+RETRO_MARKERS = (".git", "crust.py", "studio", "CRUST.md")
+URL_RE = re.compile(r"\b[A-Za-z][A-Za-z0-9+.-]*://\S+")
+BACKTICK_RE = re.compile(r"`+([^`\n]+)`+")
+BARE_TOKEN_RE = re.compile(r"(?<![^\s(\[{\"'])([^\s]+)")
+SEGMENT_RE = re.compile(r"^[A-Za-z0-9_.+@-]+$")
+EXT_RE = re.compile(r"\.[A-Za-z][A-Za-z0-9]{0,9}$")
+LINE_SUFFIX_RE = re.compile(r"(?::\d+(?::\d+)?|#L\d+(?:-L?\d+)?)$")
+
+
+def evidence_root(kb_dir: Path) -> Path:
+    """Repo root that evidence paths are resolved against (read-only check)."""
+    parent = kb_dir.resolve().parent
+    if any((parent / m).exists() for m in RETRO_MARKERS):
+        return parent
+    return kb_dir.resolve()
+
+
+def _clean_token(tok: str) -> str:
+    tok = tok.strip("`\"'()[]{}<>|,;*")
+    tok = tok.rstrip(".:;,!?")
+    tok = LINE_SUFFIX_RE.sub("", tok)
+    while tok.startswith("./"):
+        tok = tok[2:]
+    return tok
+
+
+def evidence_candidates(evidence: str):
+    """Yield path-like tokens from an evidence string (URLs removed first)."""
+    text = URL_RE.sub(" ", evidence)
+    seen = set()
+    # Backticked spans and plain text, in document order.
+    spans, pos = [], 0
+    for m in BACKTICK_RE.finditer(text):
+        spans.append(text[pos:m.start()])
+        spans.append(m.group(1))
+        pos = m.end()
+    spans.append(text[pos:])
+    for span in spans:
+        for m in BARE_TOKEN_RE.finditer(span):
+            tok = _clean_token(m.group(1))
+            if tok and tok not in seen:
+                seen.add(tok)
+                yield tok
+
+
+def classify_evidence_path(tok: str, root: Path):
+    """Return ('repo', rel) for a repo-relative path, ('external', None) for
+    absolute/home/parent paths, or (None, None) if the token is not a path."""
+    if "://" in tok or "=" in tok or "*" in tok:
+        return None, None
+    if tok.startswith(("/", "~", "$")):
+        return ("external", None) if len(tok) > 1 and "/" in tok else (None, None)
+    parts = tok.split("/")
+    if ".." in parts:
+        return ("external", None) if len(parts) > 1 else (None, None)
+    parts = [p for p in parts if p not in ("", ".")]
+    if not parts or not all(SEGMENT_RE.match(p) for p in parts):
+        return None, None
+    if len(parts) == 1:
+        name = parts[0]
+        if "@" in name:
+            return None, None
+        if EXT_RE.search(name) and re.search(r"[A-Za-z_-]", name.rsplit(".", 1)[0]):
+            return "repo", name
+        if ("-" in name or "_" in name) and (root / name).exists() and not name.startswith("."):
+            return "repo", name  # extensionless root entry such as lean-toolchain
+        return None, None
+    if "@" in tok:
+        return None, None  # revision-pinned refs
+    first = parts[0]
+    if not (root / first).exists():
+        # Unknown top-level name: local notes folders, or owner/repo GitHub names.
+        return None, None
+    return "repo", "/".join(parts)
+
+
+def _inside(root: Path, rel: str) -> bool:
+    try:
+        target = (root / rel).resolve()
+    except OSError:
+        return False
+    return target == root or root in target.parents
+
+
+def retro(kb_dir: Path, as_of: _dt.date, max_age_days: int = RETRO_MAX_AGE_DEFAULT):
+    """Read-only review of lessons. Returns a report dict; never writes."""
+    kb_dir = kb_dir.resolve()
+    root = evidence_root(kb_dir)
+    ldir = kb_dir / LEARNINGS
+    files = sorted(ldir.glob("*.md")) if ldir.is_dir() else []
+    lessons = []
+    for f in files:
+        item = {"id": f.stem, "file": f"{LEARNINGS}/{f.name}", "verified_at": None,
+                "age_days": None, "evidence_paths": [], "external_paths": [],
+                "missing_evidence_paths": [], "flags": [], "proposed_actions": []}
+        try:
+            text = f.read_text(encoding="utf-8")
+            fields, fm_errors = parse_frontmatter(text)
+        except (OSError, UnicodeDecodeError) as exc:
+            fields, fm_errors = {}, [f"cannot read ({exc.__class__.__name__})"]
+        item["id"] = fields.get("id") or f.stem
+        va = fields.get("verified_at", "")
+        item["verified_at"] = va or None
+        vdate = None
+        if va and DATE_RE.match(va):
+            try:
+                vdate = _dt.date.fromisoformat(va)
+            except ValueError:
+                vdate = None
+        if fm_errors or not va or vdate is None or any(not fields.get(k) for k in REQUIRED_FIELDS):
+            item["flags"].append("invalid_frontmatter")
+            item["proposed_actions"].append(
+                "Fix frontmatter in " + item["file"] + " (run kb.py validate) and re-run retro")
+        if vdate is not None:
+            age = (as_of - vdate).days
+            item["age_days"] = age
+            if vdate > as_of:
+                item["flags"].append("future_verified_at")
+                item["proposed_actions"].append(
+                    f"Check verified_at {va}: it is later than as-of {as_of.isoformat()}; correct the date or re-verify")
+            elif age > max_age_days:
+                item["flags"].append("stale_verified_at")
+                item["proposed_actions"].append(
+                    f"Re-verify evidence and update verified_at (last verified {va}, {age} days before {as_of.isoformat()}, limit {max_age_days})")
+        for tok in evidence_candidates(fields.get("evidence", "")):
+            kind, rel = classify_evidence_path(tok, root)
+            if kind == "external":
+                item["external_paths"].append(tok)
+            elif kind == "repo":
+                item["evidence_paths"].append(rel)
+                if not _inside(root, rel) or not (root / rel).exists():
+                    item["missing_evidence_paths"].append(rel)
+                    item["flags"].append("missing_evidence_path")
+                    item["proposed_actions"].append(
+                        f"Update or replace missing evidence path {rel} (not found at the repo root), then re-verify and update verified_at")
+        item["flags"] = list(dict.fromkeys(item["flags"]))
+        lessons.append(item)
+    flagged = [l for l in lessons if l["flags"]]
+    return {
+        "read_only": True,
+        "as_of": as_of.isoformat(),
+        "max_age_days": max_age_days,
+        "evidence_root": "repo" if root != kb_dir else "kb",
+        "checked": len(lessons),
+        "flagged": len(flagged),
+        "lessons": lessons,
+        "note": "retro proposes human review only; it never edits lessons. A present evidence path is not proof the lesson still holds.",
+    }
+
+
+def format_retro(report) -> str:
+    lines = [f"retro: checked {report['checked']}, flagged {report['flagged']} "
+             f"(as_of {report['as_of']}, max_age_days {report['max_age_days']}; read-only)"]
+    if not report["flagged"]:
+        lines.append("OK: 0 lessons flagged")
+        return "\n".join(lines)
+    for l in report["lessons"]:
+        if not l["flags"]:
+            continue
+        lines.append(f"- {l['id']}: {', '.join(l['flags'])} (verified_at {l['verified_at']})")
+        for a in l["proposed_actions"]:
+            lines.append(f"    propose: {a}")
+    lines.append("No files were changed; proposals need dev's review.")
+    return "\n".join(lines)
+
+
+def _parse_as_of(value: str) -> _dt.date:
+    if not DATE_RE.match(value):
+        raise ValueError(f"--as-of {value!r} is not a YYYY-MM-DD date")
+    try:
+        return _dt.date.fromisoformat(value)
+    except ValueError:
+        raise ValueError(f"--as-of {value!r} is not a valid calendar date")
+
+
+
 # ------------------------------------------------------------------- cli
 
 def main(argv=None) -> int:
@@ -280,6 +462,11 @@ def main(argv=None) -> int:
     h = sub.add_parser("append-handover", help="append a timestamped handover entry")
     h.add_argument("area")
     h.add_argument("text")
+    r = sub.add_parser("retro", help="read-only review: flag stale/future verified_at and missing evidence paths")
+    r.add_argument("--max-age-days", type=int, default=RETRO_MAX_AGE_DEFAULT,
+                   help="flag lessons verified more than N days before --as-of (default 90)")
+    r.add_argument("--as-of", default=None, help="reference date YYYY-MM-DD (default: today)")
+    r.add_argument("--json", action="store_true", help="print the report as JSON")
     a = ap.parse_args(argv)
     root = Path(a.root).resolve()
 
@@ -323,6 +510,22 @@ def main(argv=None) -> int:
             return 2
         print(f"appended to {HANDOVERS}/{p.name}")
         return 0
+    if a.cmd == "retro":
+        if a.max_age_days < 0:
+            print("error: --max-age-days must be >= 0", file=sys.stderr)
+            return 2
+        try:
+            as_of = _parse_as_of(a.as_of) if a.as_of is not None else _dt.date.today()
+        except ValueError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
+        report = retro(root, as_of, a.max_age_days)
+        if a.json:
+            print(json.dumps(report, indent=2, sort_keys=True))
+        else:
+            print(format_retro(report))
+        return 1 if report["flagged"] else 0
+
     return 2
 
 

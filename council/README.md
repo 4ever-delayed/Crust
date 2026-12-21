@@ -14,7 +14,7 @@ INDEX.md           one line per lesson; search this first
 learnings/         one atomic lesson per file, <id>.md
 checklists/        reusable prompt checklists (crust-run-report, hub-service-change, external-repo-audit)
 handovers/         <area>.stand.md append-only handover logs (created by kb.py)
-kb.py              stdlib CLI: search, validate, append-handover
+kb.py              stdlib CLI: search, validate, append-handover, retro (read-only)
 test_kb.py         stdlib unittest suite
 ```
 
@@ -65,6 +65,23 @@ python3 kb.py append-handover hub "Hub auth committed locally at 4d12f66; rotati
 ```
 
 Appends one timestamped line to `handovers/<area>.stand.md`. Writes take an `fcntl.flock` lock and use `O_APPEND`, so earlier entries are never rewritten or duplicated. `<area>` must be a lowercase slug; `../`, `/`, dots, and symlinks are rejected.
+
+## Read-only retro check
+
+```
+python3 kb.py retro                                   # as of today, stale after 90 days
+python3 kb.py retro --as-of 2026-12-21 --max-age-days 90
+python3 kb.py retro --json                            # machine-readable report
+```
+
+`retro` never writes, creates, or edits any file. For each lesson in `learnings/` it flags:
+
+- `stale_verified_at`: `verified_at` is more than `--max-age-days` days before `--as-of`.
+- `future_verified_at`: `verified_at` is later than `--as-of`.
+- `missing_evidence_path`: a repo-relative path cited in `evidence` (for example `studio/hub.py`, `DEVELOPER-PREVIEW.md`, `lean-toolchain`) does not exist at the repo root.
+- `invalid_frontmatter`: the lesson cannot be checked as written (run `validate`).
+
+URLs, absolute or `~` paths (`/tmp/...`, `~/.cargo/...`), `../` paths, `@`-pinned refs, and relative paths whose first folder is not in the repo (local notes folders, `owner/repo` GitHub names) are not treated as repo paths. A bare name without an extension (such as `lean-toolchain`) counts as a repo path only while it exists. Each flag comes with a proposed action for dev to review; nothing is applied. Exit code is 0 when nothing is flagged, 1 when lessons are flagged, and 2 for invalid arguments.
 
 ## Human-gated retro and pruning
 
