@@ -39,7 +39,7 @@ def main():
         command.append(str(source))
         fidelity = "source-check-only"
         if mode == "compile":
-            if chain not in {"solana", "bitcoin", "ethereum", "zcash"}:
+            if chain not in {"solana", "bitcoin", "ethereum", "zcash", "cardano"}:
                 raise ValueError("compile mode requires a supported chain")
             package = tempfile.mkdtemp(prefix="crust-action-", dir=env["RUNNER_TEMP"])
             command += ["--chain", chain, "--out-dir", package, "--with-compact"]

@@ -4,13 +4,13 @@
 
 ### Code without blind trust.
 
-**A proof-oriented, Rust-inspired programming language for blockchains and financial systems.**
+**The proof-oriented language behind PQai, built for verifiable AI and blockchain policy.**
 
-Solana-first · Cryptographic boundaries · Deterministic semantics · Independent verification
+Solana-first · Five chain models · Checked arithmetic · Proofs you can replay yourself
 
 [![Preview checks](https://github.com/Solizardking/Crust/actions/workflows/preview-check.yml/badge.svg)](https://github.com/Solizardking/Crust/actions/workflows/preview-check.yml)
 
-[Start here](#start-here) · [Language specification](docs/language.md) · [Crust Studio](#crust-studio) · [Become a Crustacean](#crustaceans-everywhere) · [Security](SECURITY.md)
+[The numbers](#the-numbers) · [Quickstart](#quickstart) · [Five chains](#five-chains-one-language) · [Benchmarks](#benchmarks) · [Language](docs/language.md) · [Join in](#crustaceans-everywhere)
 
 **Developer preview** — publicly viewable, proprietary software.
 
@@ -18,58 +18,47 @@ Solana-first · Cryptographic boundaries · Deterministic semantics · Independe
 
 ---
 
+Most smart-contract bugs are claims nobody checked. Crust makes the claim part
+of the program: you write the logic, state what must hold, and get an artifact
+with evidence anyone can replay. Small native Solana programs, a Lean kernel
+for the proofs, and no wallet, key or RPC needed to try any of it.
+
+## The numbers
+
+Every figure below comes from a receipt committed in this repository, with the
+command to reproduce it. Each links to its scope; read that before quoting one.
+
+| What | Result | Against | Evidence |
+|---|---|---|---|
+| 14 finance workloads, one sBPF ELF | **154.41 mean CU**, lower on **140,000 of 140,000** cases | Rootbit v2.5.0: 237.24 mean CU (34.9% higher) | [Finance](#native-finance-all-14-workloads-against-rootbit) |
+| Same suite, fresh inputs incl. rejections | Cheaper on **274,400 of 274,400** paired cases, 0 output mismatches | Rootbit v2.5.0, same VM | [Sweep receipt](native/receipts/finance-full-14-op-sweep.json) |
+| Token transfer (CTC1) | **880 B, 95 CU** | Pinocchio 0.10.2: 1,688 B, 127 CU | [Matched replay](benchmarks/ctc1-pinocchio/README.md) |
+| Checked 5-term dot product | **664 B, 41.876 CU kernel = the instruction floor** (1.000×) | Its own first lowering: 904 B, 1.716× floor | [Dot product](#checked-dot-product-at-the-instruction-floor) |
+| Matrix and training kernels | Fastest on **7 of 7** CPU workloads on one machine | Candle, NumPy, PyTorch | [Crust ML](#crust-ml-faster-than-pytorch-numpy-candle-and-boros-checked-before-it-runs) |
+| Shipped-bytes proofs | 2 opcodes and every unknown opcode proved for **all 2^576 inputs** | The ELF's own specification | [Crust Verify](#crust-verify-proofs-about-the-shipped-bytes) |
+| Chain models | **5 chains, 23 obligations**, kernel-checked by Lean 4.36.0 | n/a | [Five chains](#five-chains-one-language) |
+| Crustacean messaging | **20 of 20** chain pairs routed offline, 80 misroutes and every replay refused, 25 obligations proved | n/a | [Crustacean](docs/omnichain-messaging.md) |
+
+These are local development measurements on pinned toolchains and synthetic
+inputs. None is a leaderboard result, an audit, or a statement about live
+fees. Nothing here is deployed.
+
 ## Start here
 
-- **Run a native Solana token transfer.** [CTC1 quickstart](benchmarks/README.md#native-solana-compute)
-  builds sBPF, moves 30 fixture units, then shows a stale nonce rejected in LiteSVM.
-  No wallet or RPC. Try the [TypeScript client](sdk/ctc1/README.md). See [all benchmark recipes](benchmarks/README.md).
-- **Follow the Solana-first roadmap.** [EdgeNet and PQ](docs/EDGENET-PQ-ROADMAP.md)
-  separates what's tested today from what still needs network rehearsal.
-
-
-New to Crust? Read the [public notebook](notebook.md) for a guided tour of the
-language, the proof workflow, and the matched Crust vs. Pinocchio benchmark.
-
-- **Try the payment-policy fixture.** The [quickstart](#quickstart) uses synthetic
-  evidence. No wallet, real payment, or network transaction is required.
-- **Check the evidence.** The [Solana model walkthrough](notebook.md#2-take-a-claim-to-the-checker)
-  replays five Lean goals; the [benchmark](https://github.com/Solizardking/Crust/pull/47)
-  compares one token-transfer workload, not entire frameworks.
+- **Ten minutes, your chain.** [Coming to Crust](docs/COMING-FROM.md) maps
+  Solana, Bitcoin, Ethereum and Zcash habits onto Crust and ends with a
+  Lean-verified receipt.
+- **Run a native Solana token transfer.** The [CTC1 quickstart](benchmarks/README.md#native-solana-compute)
+  builds sBPF, moves 30 fixture units, then shows a stale nonce rejected in
+  LiteSVM. There is a [TypeScript client](sdk/ctc1/README.md) too.
+- **Take the guided tour.** The [public notebook](notebook.md) walks through
+  the language, the proof workflow and the Pinocchio comparison.
+- **Reproduce a benchmark.** [All recipes](benchmarks/README.md).
+- **See where it is going.** [EdgeNet and PQ roadmap](docs/EDGENET-PQ-ROADMAP.md)
+  separates what is tested today from what still needs network rehearsal.
 
 The source is proprietary. Read the [license](LICENSE) before running or
 contributing code. Public visibility is not a grant of rights.
-
-## Pick your chain
-
-Coming from **Solana, Bitcoin, Ethereum or Zcash**? [Coming to Crust](docs/COMING-FROM.md)
-maps what you already know onto Crust and gets you to a Lean-verified
-receipt in about ten minutes. No wallet, RPC or keys needed.
-
-| You write today | Start with | Strongest result today |
-|---|---|---|
-| Anchor / Pinocchio | `chains/starter/spl_transfer.crust` | Native sBPF token: 880 B transfer at 95 CU; mint/burn at 97/95 CU; all 14 Rootbit finance workloads in one smaller ELF, lower CU on all 140,000 cases |
-| Bitcoin Script | `chains/starter/bitcoin_payment.crust` | Kernel-checked value conservation |
-| Solidity / Vyper | `chains/starter/eth_owned_counter.crust` | Kernel-checked owner gate and balance conservation |
-| Zcash | `chains/starter/sapling_policy.crust` | Fee/value arithmetic and spent-note gate |
-
-## The Crust manifesto
-
-The future of financial software should be inspectable, not a leap of faith.
-Crust brings the clarity of a strongly typed, Rust-inspired language together
-with formal specifications, explicit trust boundaries, and a Solana-first
-execution model.
-
-- **Express the intent.** Write policy and financial logic in native Crust.
-- **Make the boundaries explicit.** Distinguish chain identity, units, finality,
-  post-quantum authorization, and encryption. Unsupported protections reject;
-  they never silently fall back.
-- **Check the result.** Produce deterministic artifacts and replayable fixture
-  receipts. Generate proof obligations for an independent Lean checker.
-- **Keep control local.** The preview requires no wallet, custody, or live
-  transaction submission.
-
-Crust is its own language, compiler, and standard library. Lean checks formal
-properties; Rattle is a research reference, not the runtime or implementation.
 
 ## Quickstart
 
@@ -108,92 +97,54 @@ Crust also has typed function declarations, checked `u64` arithmetic,
 conditionals, matches, and a language-authored standard library. See the
 [language guide](docs/language.md).
 
-## One language. Distinct chains.
+## Five chains, one language
+
+One language, a separate execution model per chain, each written in Lean and
+checked by its kernel. The models share no consensus assumptions.
+
+| You write today | Start with | Strongest result today |
+|---|---|---|
+| Anchor / Pinocchio | `chains/starter/spl_transfer.crust` | Native sBPF: 880 B transfer at 95 CU; mint/burn at 97/95 CU; 14 finance workloads in one 10,184 B ELF |
+| Bitcoin Script | `chains/starter/bitcoin_payment.crust` | Kernel-checked value conservation |
+| Solidity / Vyper | `chains/starter/eth_owned_counter.crust` | Kernel-checked owner gate and balance conservation |
+| Zcash | `chains/starter/sapling_policy.crust` | Fee/value arithmetic and spent-note gate |
+| Cardano (Aiken / Plutus) | `chains/examples/cardano_spend.crust` | Kernel-checked eUTXO spend: value conservation, validator gate, validity window, missing input |
 
 | Target | Available today | Not implemented |
 |---|---|---|
-| Solana EdgeNet | Offline execution, receipt reconstruction, replay refusal, read-only genesis probe | sBPF deployment, TxV2 verification, live settlement |
-| Bitcoin | UTXO-oriented synthetic interface and depth fixture | Header/UTXO validation and settlement |
-| Ethereum | Synthetic finalized-evidence interface | EVM execution and receipt proof verification |
-| Zcash | Transparent depth fixture | Sapling viewing keys, shielded notes and proof verification |
+| Solana EdgeNet | Native sBPF fixed lowerings in LiteSVM, offline execution, receipt reconstruction, replay refusal, read-only genesis probe | Network deployment, TxV2 verification, live settlement |
+| Bitcoin | UTXO model and proofs, synthetic depth fixture | Header/UTXO validation and settlement |
+| Ethereum | Account model and proofs, synthetic finalized-evidence interface | EVM execution and receipt proof verification |
+| Zcash | Note/nullifier model and proofs, transparent depth fixture | Sapling viewing keys, shielded notes and proof verification |
+| Cardano | eUTXO model and proofs (validator verdict is an input) | Plutus/UPLC evaluation, native tokens, staking, settlement |
 
-These are separate evidence and runtime profiles, not a bridge or a claim
-that the four chains share a consensus mechanism.
+### Crustacean: the chains talk
 
-## The Crust stack
-
-```text
-Crust source (.crust)
-   |
-   +--> Lexer / parser / type checker --> Typed IR --> Python backend
-   |
-   +--> Fixture runtime --> Deterministic receipt --> Offline reconstruction
-   |
-   +--> Generated Lean obligations --> Independent kernel replay (separate)
-
-Crust Shield: detached PQ lab + opt-in, read-only EdgeNet identity probe
-```
-
-| Component | What it does |
-|---|---|
-| [Crust Compiler](compiler/) | Parses and type-checks original source; emits IR or Python. |
-| [Crust Standard Library](stdlib/) | Typed amount, protection, chain-profile and receipt helpers. |
-| [Crust Studio](studio/) | Local editor, four target profiles, trace, IR, receipt and obligation downloads. |
-| [Crust Prover](P0.md) | Small abstract Lean receipt/protection models; generated declarations require kernel replay. |
-| [Crust Conformance](docs/receipt-conformance.md) | Reconstructs complete fixture receipts and separates proof requests, checker evidence, and anchors. |
-| [Crust Shield](DEVELOPER-PREVIEW.md#shield-ml-dsa-44-and-edgenet) | Experimental library-backed ML-DSA-44 detached demo and separate EdgeNet genesis check. |
-
-### Crust Studio
-
-Learn by doing: edit the starter policy, type-check it, switch target profiles,
-and compare a correct payment with wrong-amount, wrong-recipient,
-wrong-finality, and replay fixtures. Download the resulting fixture record
-or generated Lean declarations to inspect them independently.
-
-The Studio is an authorized loopback preview, not a public hosting server.
-Its prover console generates obligations; it does not run Lean or label
-generated output as a kernel proof.
-
-- [Studio quickstart](docs/PUBLIC-QUICKSTART.md)
-- [Developer preview setup](DEVELOPER-PREVIEW.md)
-
-### Crust Shield and EdgeNet
-
-Install the pinned optional dependency in a virtual environment, then run:
+Crustacean is Crust's message layer. One `chain omni;` rule compiles to all
+five chain models, and the same five admission theorems are proved against
+each: an unverified message, an untrusted emitter, a wrong destination and a
+replay are refused; an eligible message is accepted. In the offline demo an
+86-byte frame crosses all 20 ordered chain pairs, the 80 wrong inboxes refuse
+it, and one value travels a ring through all five chains.
 
 ```bash
-python3 -m pip install -r requirements-pq.txt
-python3 shield_edgenet.py demo
-python3 shield_edgenet.py probe
+out=$(mktemp -d)
+python3 -m crustcli omni chains/omni/message.crust --out-dir "$out/build"
+python3 -m chains.omni.roundtrip "$out/build"
 ```
 
-The demo creates a disposable key and checks a detached synthetic ML-DSA-44
-signature. The explicit probe asks the fixed EdgeNet endpoint for its genesis
-hash. A matching response is a read-only identity check, not a consensus,
-feature-activation, or payment proof. Neither command submits a transaction.
-Encrypted payloads and PQ enforcement in live payment policies remain future work.
+This is the first concrete milestone toward a universal policy language, not
+a claim that every chain runs Crust today. It is offline routing between
+models: no bridge, light client, signature, token or network call, and the
+transport verdict is a fixture input. [Scope and path to testnet](docs/omnichain-messaging.md).
 
-**PQ Crust:** [offline publisher attestations](docs/pq-artifact.md) and
-[detached role-scoped ML-DSA-44 / hybrid signature verification](docs/pq-crust.md).
-These are separate from chain-native authorization, encryption, and finality.
+## Benchmarks
 
-**Crust Core / Crust Token:** [compact token balance-cell preview](docs/crust-token.md)
-with typed checked transfer arithmetic, explicit classical/hybrid detached
-fixture authorization, and a Pinocchio performance roadmap. The [native transfer benchmark](https://github.com/Solizardking/Crust/pull/47)
-is local and classical-only. It does not establish live fees, settlement or SPL compatibility.
-
-### Native Solana PDA + CPI probe
-
-[Build and replay the prototype](native/PDA-CPI.md): the Crust CLI emits
-a 1,208-byte sBPF v3 caller that derives a canonical PDA and uses it to sign
-a local CPI. See the [LiteSVM receipt](native/receipts/pda-cpi-litesvm.json).
-This is fixed lowering, not general PDA/CPI syntax or a network deployment.
-
-### Native finance workloads: all 14, measured against Rootbit
+### Native finance: all 14 workloads against Rootbit
 
 All 14 financial workloads in [Rootbit's](https://github.com/SrMessiSOL/rootbit)
-benchmark now compile from Crust to **one native sBPF ELF of 10,184 B**, with
-no Rootbit code linked. Rootbit's own 14-op build is 10,248 B. Rootbit's own
+benchmark compile from Crust to **one native sBPF ELF of 10,184 B**, with no
+Rootbit code linked. Rootbit v2.5.0's own 14-op build is 10,248 B. Rootbit's
 unmodified Rust harness (LiteSVM 0.18.1) replayed the full official corpus,
 140,000 accepted cases, and asserted the full output account on each.
 **Crust used fewer compute units on all 140,000 paired cases** (0 ties, 0
@@ -222,7 +173,7 @@ The wide operations use Crust's exact 128-bit `muldiv` and ceiling, with
 cheaper exact forms where the bounds allow (10^9 and 10^18 splits, a shared
 two-share path, an add-liquidity identity that skips a division). sBPF v3
 internal calls share that code across operations, which keeps the full suite
-smaller than Rootbit's.
+smaller than the Rootbit v2.5.0 build measured here.
 
 Read these numbers with their scope. This is a development measurement on
 the pinned harness, not a leaderboard result. The evidence is differential:
@@ -234,10 +185,67 @@ on every one of the 27,440 paired cases, rejections included
 sampling, so it shows "every case tried", not "every possible input". It is not a formal proof, and
 the source profiles are fixed lowerings, not general compilation.
 
+**Wider sampling since.** A five-seed sweep ran 280,000 fresh cases on both
+binaries in one LiteSVM: 0 output mismatches, and Crust was cheaper on all
+154,691 accepted and all 119,709 rejected paired cases
+([receipt](native/receipts/finance-full-14-op-sweep.json)). The narrowest
+margin was 1 CU, on a rejected Add Liquidity. The nightly gate repeats this on
+448,000 cases (439,040 paired) and fails on any tie or loss
+([receipt](native/receipts/finance-full-14-op-nightly.json)).
+
+**Rootbit has moved on.** These figures are against Rootbit v2.5.0
+(commit `e582f7d`). Rootbit has since published smaller builds, 8,840 B for
+v3.4 and 8,392 B for v3.5, both smaller than Crust's 10,184 B. Crust has not
+been measured against them here; a jointly frozen replay is being arranged in
+[rootbit PR 5](https://github.com/SrMessiSOL/rootbit/pull/5). No claim is
+made about the newer versions.
+
 Details, receipts and exact replay commands:
 [all 14 in one ELF](native/FINANCE-FULL.md) ([harness receipt](native/receipts/finance-full-14-op.json),
 [fresh lane](native/receipts/finance-full-14-op-fresh.json)) ·
 earlier partial ports: [six-op](native/FINANCE-PORT.md), [wide muldiv, Claim and Wallet](native/FINANCE-WIDE.md).
+
+### Checked dot product at the instruction floor
+
+A dot product is five multiplies and four adds. On Solana every sBPF
+instruction costs one compute unit, so the cost can be counted exactly rather
+than timed. The floor for the checked kernel is 19 instructions of loads,
+multiplies and adds, plus 4 per overflow-checked multiply (1 when its left
+factor is 0) and 4 for the checked adds: **41.876 CU on average** over the
+1,716 accepted cases of a 2,000-case seeded run.
+
+| Lowering | Mean CU | Kernel CU | Kernel ÷ floor | ELF |
+|---|---:|---:|---:|---:|
+| v0: copy every parameter to the frame | 94.876 | 71.876 | 1.716 | 904 B |
+| v1: read parameters where used | 74.876 | 51.876 | 1.239 | 744 B |
+| **v2: one expression, operands in registers** | **64.876** | **41.876** | **1.000** | **664 B** |
+| Q9 fixed point, 128-bit products | 303.639 | 280.639 | n/a | 2,248 B |
+
+Mean CU includes a fixed 23 CU of account guards, store and exit. Each step
+removes an exact, predictable amount: 20 CU for the ten parameter copies, then
+10 CU for the five spilled products. All four agree with the interpreter on
+every case, including the 284 that overflow and trap.
+
+```bash
+python3 native/dot_bench.py --asm
+```
+
+The source is one line, [`native/examples/dot5.crust`](native/examples/dot5.crust).
+This is a fixed-shape expression lowering with at most ten `u64` inputs, not a
+loop or vector compiler. [Method](docs/dot-product-cu.md).
+
+### Token transfer against Pinocchio
+
+| Build | Stripped ELF | Accept CU |
+|---|---:|---:|
+| **Crust fixed lowering** | **880 B** | **95** |
+| Pinocchio 0.10.2, opt-level=3 | 1,688 B | 127 |
+| Pinocchio 0.10.2, opt-level=z | 2,056 B | 259 |
+
+Against the better Pinocchio build, Crust is 47.9% smaller and uses 25.2%
+fewer CU on a successful transfer, across 147 matched cases. One workload,
+not a framework ranking: Crust emits a bespoke minimal ELF, and no SPL
+compatibility or fee saving follows. [Recipe and limits](benchmarks/ctc1-pinocchio/README.md).
 
 ### Crust ML: faster than PyTorch, NumPy, Candle and Boros, checked before it runs
 
@@ -289,7 +297,9 @@ claimed. Flip one comparison in the binary and the prover returns an input the
 edited program gets wrong, which the tests replay to confirm. The sBPF model is
 checked against LiteSVM; the compiler and compute units are outside the proof.
 
-### Native Solana: what works today
+## Native Solana
+
+### What works today
 
 Everything here runs locally with fixture keys. Nothing is deployed.
 
@@ -301,6 +311,7 @@ Everything here runs locally with fixture keys. Nothing is deployed.
 | Parameterized vault candidate | Explicit controller, token program and counter addresses; one-time initializer | [12 LiteSVM cases and 5 Lean model theorems](native/CTC1-VAULT.md#parameterized-candidate-still-offline); the emitted caller is not proved |
 | TypeScript client | Generated for the CTC1 transfer | [sdk/ctc1](sdk/ctc1/README.md) |
 | Finance workloads | All 14 native in one 10,184 B ELF; every corpus and fresh head-to-head case below Rootbit's CU | Table above |
+| Checked arithmetic | `+ - * / %` lowered natively with overflow traps; 5-term dot product in 664 B at its instruction floor | [Method and receipt recipe](docs/dot-product-cu.md) |
 | Finance proofs | Block Capacity, Vault Coverage and unknown opcodes proved for all inputs on the shipped bytes | [Crust Verify](verify/receipts/finance-proofs.json) |
 
 **Devnet is still blocked.** The 880-byte transfer program cannot create or
@@ -311,6 +322,94 @@ exact binaries before any rehearsal.
 ### Solana developer practice lab
 
 Run the [offline practice lab](examples/solana-practice/README.md) to replay the native CTC1 lifecycle, check SDK PDA vectors, test detached ML-DSA-44 artifact verification, and try Crust policies for NFTs, agents, perps and Bunker Mode. Only the token lifecycle runs in LiteSVM; the remaining exercises have separately labeled scopes.
+
+### Native Solana PDA + CPI probe
+
+[Build and replay the prototype](native/PDA-CPI.md): the Crust CLI emits
+a 1,208-byte sBPF v3 caller that derives a canonical PDA and uses it to sign
+a local CPI. See the [LiteSVM receipt](native/receipts/pda-cpi-litesvm.json).
+This is fixed lowering, not general PDA/CPI syntax or a network deployment.
+
+## The Crust manifesto
+
+The future of financial software should be inspectable, not a leap of faith.
+Crust brings the clarity of a strongly typed, Rust-inspired language together
+with formal specifications, explicit trust boundaries, and a Solana-first
+execution model.
+
+- **Express the intent.** Write policy and financial logic in native Crust.
+- **Make the boundaries explicit.** Distinguish chain identity, units, finality,
+  post-quantum authorization, and encryption. Unsupported protections reject;
+  they never silently fall back.
+- **Check the result.** Produce deterministic artifacts and replayable fixture
+  receipts. Generate proof obligations for an independent Lean checker.
+- **Keep control local.** The preview requires no wallet, custody, or live
+  transaction submission.
+
+Crust is its own language, compiler, and standard library. Lean checks formal
+properties; Rattle is a research reference, not the runtime or implementation.
+
+## The Crust stack
+
+```text
+Crust source (.crust)
+   |
+   +--> Lexer / parser / type checker --> Typed IR --> Python backend
+   |
+   +--> Fixture runtime --> Deterministic receipt --> Offline reconstruction
+   |
+   +--> Generated Lean obligations --> Independent kernel replay (separate)
+
+Crust Shield: detached PQ lab + opt-in, read-only EdgeNet identity probe
+```
+
+| Component | What it does |
+|---|---|
+| [Crust Compiler](compiler/) | Parses and type-checks original source; emits IR or Python. |
+| [Crust Standard Library](stdlib/) | Typed amount, protection, chain-profile and receipt helpers. |
+| [Crust Studio](studio/) | Local editor, target profiles, trace, IR, receipt and obligation downloads. |
+| [Crust Prover](P0.md) | Small abstract Lean receipt/protection models; generated declarations require kernel replay. |
+| [Crust Conformance](docs/receipt-conformance.md) | Reconstructs complete fixture receipts and separates proof requests, checker evidence, and anchors. |
+| [Crust Shield](DEVELOPER-PREVIEW.md#shield-ml-dsa-44-and-edgenet) | Experimental library-backed ML-DSA-44 detached demo and separate EdgeNet genesis check. |
+
+### Crust Studio
+
+Learn by doing: edit the starter policy, type-check it, switch target profiles,
+and compare a correct payment with wrong-amount, wrong-recipient,
+wrong-finality, and replay fixtures. Download the resulting fixture record
+or generated Lean declarations to inspect them independently.
+
+The Studio is an authorized loopback preview, not a public hosting server.
+Its prover console generates obligations; it does not run Lean or label
+generated output as a kernel proof.
+
+- [Studio quickstart](docs/PUBLIC-QUICKSTART.md)
+- [Developer preview setup](DEVELOPER-PREVIEW.md)
+
+### Crust Shield and EdgeNet
+
+Install the pinned optional dependency in a virtual environment, then run:
+
+```bash
+python3 -m pip install -r requirements-pq.txt
+python3 shield_edgenet.py demo
+python3 shield_edgenet.py probe
+```
+
+The demo creates a disposable key and checks a detached synthetic ML-DSA-44
+signature. The explicit probe asks the fixed EdgeNet endpoint for its genesis
+hash. A matching response is a read-only identity check, not a consensus,
+feature-activation, or payment proof. Neither command submits a transaction.
+Encrypted payloads and PQ enforcement in live payment policies remain future work.
+
+**PQ Crust:** [offline publisher attestations](docs/pq-artifact.md) and
+[detached role-scoped ML-DSA-44 / hybrid signature verification](docs/pq-crust.md).
+These are separate from chain-native authorization, encryption, and finality.
+
+**Crust Core / Crust Token:** [compact token balance-cell preview](docs/crust-token.md)
+with typed checked transfer arithmetic, explicit classical/hybrid detached
+fixture authorization, and a Pinocchio performance roadmap. The [native transfer benchmark](https://github.com/Solizardking/Crust/pull/47)
+is local and classical-only. It does not establish live fees, settlement or SPL compatibility.
 
 ## Verify the preview
 
@@ -330,9 +429,11 @@ correctness, deployed-bytecode equivalence, or production security.
 ## Crustaceans everywhere
 
 **The shell is stronger together. 🦞** Builders, researchers, designers,
-educators and developers across Solana, Bitcoin, Ethereum and Zcash are
+educators and developers across Solana, Bitcoin, Ethereum, Zcash and Cardano are
 welcome to take part in the community.
 
+- Solana builder? [Help shape Crust](https://github.com/Solizardking/Crust/issues/102):
+  tell us what breaks, what is slow and what you would build.
 - [Open an issue](https://github.com/Solizardking/Crust/issues/new/choose) for
   feedback, feature ideas, documentation improvements, non-sensitive bugs,
   or a proposed synthetic test.
