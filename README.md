@@ -284,10 +284,10 @@ code stayed the same. One source-compiled binary is used for every case:
 python3 -m crustcli compile native/examples/draft_amm.crust --target sbpf-draft-amm --out draft_amm.so
 ```
 
-That image is **5,936 bytes**, SHA-256
-`7b335bc3ed31adaa714c5503b46ad2d2f3bc80a98bcc3f5908a809f0262f2f8a`.
-The previous [PR #117](https://github.com/Solizardking/Crust/pull/117) image
-was 5,216 bytes. Rootbit 3.5 candidate remains smaller at 2,392 B in the
+That image is **4,744 bytes**, SHA-256
+`c30498e7d726846a1e931466e968a7621089cec0ffe44e4b5df8890a5612f56c`.
+The previous [PR #123](https://github.com/Solizardking/Crust/pull/123) image
+was 5,936 bytes. Rootbit 3.5 candidate remains smaller at 2,392 B in the
 0sumTX package.
 
 The 802-swap run is two one-unit boundary swaps plus eight pool sizes of
@@ -298,12 +298,12 @@ and the Crust #112 baseline come from the pinned
 not load a Rootbit ELF. Receipt:
 [`native/receipts/draft-amm-802.json`](native/receipts/draft-amm-802.json).
 
-![One-unit swaps at the u32 boundary: Crust main 77 and 85 CU, Rootbit 3.5 118 CU](benchmarks/graphics/draft-amm/boundary-swaps.png)
+![One-unit swaps at the u32 boundary: Crust main 72 and 80 CU, Rootbit 3.5 118 CU](benchmarks/graphics/draft-amm/boundary-swaps.png)
 
 | Starting Y | Crust #112 | Rootbit 3.5 | Crust main |
 | --- | ---: | ---: | ---: |
-| `4,294,967,295` (`2^32 − 1`) | 106 CU | 118 CU | **77 CU** |
-| `4,294,967,296` (`2^32`) | 139 CU | 118 CU | **85 CU** |
+| `4,294,967,295` (`2^32 − 1`) | 106 CU | 118 CU | **72 CU** |
+| `4,294,967,296` (`2^32`) | 139 CU | 118 CU | **80 CU** |
 
 X starts at 5,000,000,000. The swap amount is 454,805,675. The challenge
 target on the second swap was ≤ 117 CU. Both products fit in 64 bits.
@@ -312,30 +312,31 @@ target on the second swap was ≤ 117 CU. Both products fit in 64 bits.
 
 | Pool (each side) | Crust #112 mean CU | Rootbit 3.5 mean CU | Crust main mean CU | W/T/L vs Rootbit |
 | --- | ---: | ---: | ---: | ---: |
-| 500K | 109.50 | 121.00 | **78.00** | 100/0/0 |
-| 5M | 109.50 | 121.00 | **78.00** | 100/0/0 |
-| 50M | 109.50 | 121.00 | **78.00** | 100/0/0 |
-| 500M | 109.50 | 121.00 | **78.00** | 100/0/0 |
-| 5B | 130.29 | 121.00 | **83.04** | 100/0/0 |
-| 50B | 206.81 | 176.25 | **167.50** | 99/0/1 |
-| 500B | 209.79 | 179.37 | **176.46** | 84/0/16 |
-| 5T | 211.68 | 180.16 | **179.05** | 65/0/35 |
+| 500K | 109.50 | 121.00 | **73.00** | 100/0/0 |
+| 5M | 109.50 | 121.00 | **73.00** | 100/0/0 |
+| 50M | 109.50 | 121.00 | **73.00** | 100/0/0 |
+| 500M | 109.50 | 121.00 | **73.00** | 100/0/0 |
+| 5B | 130.29 | 121.00 | **78.04** | 100/0/0 |
+| 50B | 206.81 | 176.25 | **158.35** | 100/0/0 |
+| 500B | 209.79 | 179.37 | **171.01** | 91/9/0 |
+| 5T | 211.68 | 180.16 | **173.95** | 80/20/0 |
 
 Mean CU is lower than Rootbit 3.5 on every pool size, and lower than
-Crust #112 on every pool size. W/T/L is per swap: 50B, 500B and 5T still
-include swaps where Rootbit used fewer CU. All 802 swaps matched the
+Crust #112 on every pool size. W/T/L is per swap: 500B and 5T include
+ties, and no swap uses more CU than Rootbit. All 802 swaps matched the
 expected pool state.
 
 The CU drop comes from general sBPF lowering, not AMM source or ABI edits:
 `lddw` for 64-bit constants; a 64-bit product fast path whenever
 `a * b < 2^64`, including when one factor exceeds `u32`; a 32×64 product
 when exactly one factor is below `2^32`; exact wide 128-bit mul/div that
-keeps `vn0` in a register; constant-fee mul/div when the product fits;
-and fewer stack spills.
+keeps `vn0` in a register; a Knuth path that skips the high digit when
+that digit is zero; constant-fee mul/div when the product fits;
+live ABI loads and direct account stores; and no stack spills.
 
 Read these numbers with their scope. This is a local LiteSVM measurement
 on synthetic virtual reserves. The in-repo 100-swap fixture at 500K also
-reports mean **78.0 CU**
+reports mean **73.0 CU**
 ([receipt](native/receipts/draft-amm-replay.json)). The independent 0sumTX
 LiteSVM 0.13.1 Draft Compare rerun of this ELF is still a separate check.
 This is not a leaderboard result, a formal proof of the emitted bytes, or a
