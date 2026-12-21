@@ -41,8 +41,8 @@ def prepare(raw, expected_digest):
     if (data["id"] != "CRUST-REPLAY-01" or data["status"] != "reviewed"
             or data["network"] != "mainnet-beta"):
         raise ValueError("Bounty, review status or network does not match")
-    if type(data["lamports"]) is not int or not 0 < data["lamports"] <= 1_000_000_000:
-        raise ValueError("Amount outside the proposed 1 SOL cap")
+    if type(data["lamports"]) is not int or data["lamports"] != 694_200_000:
+        raise ValueError("Amount must equal the single 694,200,000-lamport award")
     for k, length in (("submission_sha256", 64), ("review_commit", 40)):
         if type(data[k]) is not str or not re.fullmatch(r"[0-9a-f]{%d}" % length, data[k]):
             raise ValueError("Invalid evidence digest or review commit")

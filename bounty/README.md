@@ -25,8 +25,7 @@ payment, then sign in your multisig wallet.
    in the manifest.
 4. On protected main, `bounty/approved-claim.json` has exactly these fields:
    `id` (CRUST-REPLAY-01), `status` (reviewed), `network` (mainnet-beta),
-   `treasury` and `recipient` (public addresses), `lamports` (positive integer
-   no greater than 1 SOL), `submission_sha256` (digest of reviewed submission),
+   `treasury` and `recipient` (public addresses), `lamports` (integer, exactly 694,200,000), `submission_sha256` (digest of reviewed submission),
    `review_commit` (full reviewed Crust commit). Verify the SHA-256 of the
    complete manifest, supply it to **Run workflow** and have the reviewer
    approve the job. No claim manifest is included by default.

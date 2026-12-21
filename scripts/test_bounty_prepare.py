@@ -6,7 +6,7 @@ from scripts.bounty_prepare import prepare
 GOOD = {"id": "CRUST-REPLAY-01", "status": "reviewed", "network": "mainnet-beta",
         "treasury": "CktRuQ2mttgRGkXJtyksdKHjUdc2C4TgDzyB98oEzy8",
         "recipient": "AT48RJadho32TXPKKanNAcUcDtgzqSokeikva1WgQLqp",
-        "lamports": 1_000_000_000, "submission_sha256": "a" * 64, "review_commit": "b" * 40}
+        "lamports": 694_200_000, "submission_sha256": "a" * 64, "review_commit": "b" * 40}
 
 
 def run(data):
@@ -20,8 +20,8 @@ class ReviewTests(unittest.TestCase):
         for key in ("signed", "broadcast", "funding_checked", "duplicate_payout_checked", "reviewer_approval_verified"):
             self.assertIs(r[key], False)
 
-    def test_rejects_amount_type_or_cap(self):
-        for amt in (True, 0, -1, 1_000_000_001, 1.0):
+    def test_rejects_amount_type_or_wrong_value(self):
+        for amt in (True, 0, -1, 694_199_999, 694_200_001, 694_200_000.0):
             with self.assertRaises(ValueError):
                 run(dict(GOOD, lamports=amt))
 
