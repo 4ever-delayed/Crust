@@ -1,7 +1,7 @@
 {
   "schema": "crust/draft-amm-802/v1",
   "scope": "local solders 0.29.0 LiteSVM replay of 2 one-unit boundary swaps plus 800 pool-size swaps; Rootbit CU from the pinned 0sumTX CSV, not a local Rootbit ELF rerun",
-  "commit": "54596cd4fa9f0d59e51e1b7f703662b6f6cc969a",
+  "commit": "996937eef7c20eb4debc3d025eb1607747033079",
   "pr": 123,
   "build": "python3 -m crustcli compile native/examples/draft_amm.crust --target sbpf-draft-amm --out draft_amm.so",
   "solders_version": "0.29.0",
