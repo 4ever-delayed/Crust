@@ -4,7 +4,7 @@ from .errors import CompileError
 from .parser import parse_source
 from .typecheck import check_module
 from .sbpf_finance_wide import (emit_muldiv,
-                                LDX, LDXB, STX, ADD, SUB, MUL, DIV,
+                                LDX, LDXB, STX, ADD, SUB, MUL, DIV, MOD,
                                 LSHI, RSHI, MOV, MOVI, OR, JA, JEQI, JNEI, JNE, JGT, JGE, EXIT)
 from .sbpf_finance_amm import CallAsm, JEQ, JLT, JLE
 
@@ -62,15 +62,35 @@ class Expressions:
     def call(self, name, args, scope, active=()):
         a = self.asm
         if name == "muldiv":
+            # Exact split: floor(x*b/d) = floor(x/d)*b + floor((x%d)*b/d).
+            # b <= d bounds the result by x; d <= 2^31 bounds the low product.
+            if (isinstance(args[1], A.IntLit) and isinstance(args[2], A.IntLit)
+                    and 0 <= args[1].value <= args[2].value <= 0x7fffffff
+                    and args[2].value != 0):
+                self.expr(args[0], scope, active)
+                a.op(MOVI, 3, i=args[1].value); a.op(MOVI, 4, i=args[2].value)
+                a.op(MOV, 2, 0); a.op(DIV, 2, 4); a.op(MUL, 2, 3)
+                a.op(MOD, 0, 4); a.op(MUL, 0, 3); a.op(DIV, 0, 4); a.op(ADD, 0, 2)
+                return
             slots = []
             for arg in args:
-                self.expr(arg, scope, active)
-                slots.append(self.slot())
-                a.op(STX, 10, 0, slots[-1])
-            for reg, slot in zip((6, 7, 8), slots):
-                a.op(LDX, reg, 10, slot)
-            a.call("md")
+                if isinstance(arg, A.Ident) and arg.name in scope:
+                    slots.append(scope[arg.name])
+                else:
+                    self.expr(arg, scope, active)
+                    slots.append((10, self.slot()))
+                    a.op(STX, 10, 0, slots[-1][1])
+            for reg, loc in zip((6, 7, 8), slots):
+                a.op(LDX, reg, *loc)
+            slow, done = a.fresh("md.slow"), a.fresh("md.fast.done")
+            a.jmp(JEQI, 8, 0, "arithmetic_error", 0)
+            a.op(MOV, 0, 6); a.op(OR, 0, 7); a.op(RSHI, 0, i=32)
+            a.jmp(JNEI, 0, 0, slow, 0)
+            a.op(MOV, 0, 6); a.op(MUL, 0, 7); a.op(DIV, 0, 8)
+            a.jmp(JA, 0, 0, done)
+            a.label(slow); a.call("md")
             a.jmp(JNEI, 5, 0, "arithmetic_error", 0)
+            a.label(done)
             return
         if name in active or name not in self.functions or len(active) >= 16:
             raise CompileError(f"unsupported draft AMM call: {name}")
@@ -126,8 +146,7 @@ class Expressions:
             a.label(done)
         elif isinstance(e, A.If) and isinstance(e.otherwise, A.Block):
             no, done = a.fresh("if.no"), a.fresh("if.done")
-            self.expr(e.cond, scope, active)
-            a.jmp(JEQI, 0, 0, no, 0)
+            self.jump_false(e.cond, scope, active, no)
             for block, label in ((e.then, no), (e.otherwise, done)):
                 if block.stmts or block.tail is None:
                     self.fail(block)
@@ -160,7 +179,37 @@ class Expressions:
         else:
             self.fail(e)
 
+    def jump_false(self, e, scope, active, label):
+        a = self.asm
+        if isinstance(e, A.BinOp) and e.op == "&&":
+            self.jump_false(e.left, scope, active, label)
+            self.jump_false(e.right, scope, active, label)
+        elif isinstance(e, A.BinOp) and e.op == "||":
+            rhs, yes = a.fresh("or.rhs"), a.fresh("or.yes")
+            self.jump_false(e.left, scope, active, rhs)
+            a.jmp(JA, 0, 0, yes)
+            a.label(rhs)
+            self.jump_false(e.right, scope, active, label)
+            a.label(yes)
+        elif isinstance(e, A.Compare) and len(e.ops) == 1:
+            op, right = e.ops[0]
+            if op in ("==", "!=") and isinstance(right, A.IntLit) and right.value <= 0x7fffffff:
+                self.expr(e.first, scope, active)
+                a.jmp(JNEI if op == "==" else JEQI, 0, 0, label, right.value)
+            else:
+                depth = self.depth
+                self.pair(e.first, right, scope, active)
+                a.jmp({"==": JNE, "!=": JEQ, "<": JGE, "<=": JGT, ">": JLE, ">=": JLT}[op], 2, 0, label)
+                self.depth = depth
+        else:
+            self.expr(e, scope, active)
+            a.jmp(JEQI, 0, 0, label, 0)
+
     def pair(self, left, right, scope, active):
+        if isinstance(left, A.Ident) and left.name in scope:
+            self.expr(right, scope, active)
+            self.asm.op(LDX, 2, *scope[left.name])
+            return
         self.expr(left, scope, active)
         slot = self.slot()
         self.asm.op(STX, 10, 0, slot)
