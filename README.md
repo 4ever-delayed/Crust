@@ -135,9 +135,9 @@ python3 -m crustcli verify-artifact /tmp/counter.so --abi counter --json --out /
 
 `idl-import` (alias `anchor-skeleton`) writes a Crust skeleton and ABI
 manifest. `idl-export` writes Anchor 0.30+ or Codama JSON from that
-manifest. `client-gen` emits typed Rust, a `no_std` CPI helper, and
-TypeScript. `bench` replays same-ABI ELFs in LiteSVM and prints a
-receipt. `verify-artifact` records only the replay and symbolic checks
+manifest or from a Rootbit `rootbit-abi-1` file. `client-gen` emits
+typed Rust, a `no_std` CPI helper, and TypeScript. `bench` replays
+same-ABI ELFs in LiteSVM and prints a receipt. `verify-artifact` records only the replay and symbolic checks
 that actually ran. See
 [docs/anchor-idl.md](docs/anchor-idl.md),
 [docs/client-gen.md](docs/client-gen.md),
