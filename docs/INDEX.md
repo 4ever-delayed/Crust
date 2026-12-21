@@ -3,10 +3,11 @@
 This index maps the developer preview. It does not add claims. Each linked
 page keeps its own scope: fixture replay, Lean model proofs, and local
 LiteSVM measurements are separate from bytecode proofs, audits, and
-deployments. Nothing in this repository is deployed.
+deployments. No page here claims a live deployment. `crust solana` is the
+one command that can deploy; see the [README](../README.md#deployment).
 
 Start with the [README](../README.md) and the
-[Solana/SVM quickstart](../README.md#crust-for-solanasvm-developers).
+[quickstart](../README.md#quickstart).
 The same README links a [German translation](../README.de.md), a
 [universal quickstart](../GETTING_STARTED.md), and localized pages for
 [Español](i18n/README.es.md), [Français](i18n/README.fr.md),
@@ -30,6 +31,9 @@ Agents onboarding to this preview should fetch [CRUST.md](../CRUST.md)
 | [verify-artifact.md](verify-artifact.md) | `crust verify-artifact`: offline sBPF ELF replay and symbolic check |
 | [cu-report.md](cu-report.md) | `crust cu-report`: static sBPF ELF size, path CU bounds, spills, and calls |
 | [rootbit-bridge.md](rootbit-bridge.md) | Rootbit source/IR to Crust sBPF, audit, peephole, frozen LiteSVM compare, gzip pack |
+| [../fixtures/rootbit-abi-1/v1/ABI-SUBSET.md](../fixtures/rootbit-abi-1/v1/ABI-SUBSET.md) | `rootbit-abi-1` adapter subset and the hand-written v1 fixture |
+| [../fixtures/rootbit-abi-1/v2/README.md](../fixtures/rootbit-abi-1/v2/README.md) | v2 fixture exported by the Rootbit compiler |
+| [../fixtures/crust-c/swap_quote/README.md](../fixtures/crust-c/swap_quote/README.md) | `crust check-c` / `prove-c` / `verify-c`: C11 subset analyzer and Lean prover |
 | [COMING-FROM.md](COMING-FROM.md) | Ten-minute paths from Solana, Bitcoin, Ethereum, and Zcash |
 | [PUBLIC-QUICKSTART.md](PUBLIC-QUICKSTART.md) | Local Studio policy lab |
 | [crust-workbench.md](crust-workbench.md) | Compact source and model coverage while editing |
@@ -159,7 +163,7 @@ statements.
 
 ## Workflows
 
-GitHub Actions status is listed in the
-[README CI table](../README.md#ci-workflows). Path-filtered workflows stay
+GitHub Actions badges and the main checks are in the
+[README](../README.md#ci-workflows). Path-filtered workflows stay
 idle until a matching change lands. Dispatch-only workflows do not run on
 every pull request.
