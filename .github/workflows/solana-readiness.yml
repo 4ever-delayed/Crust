@@ -9,6 +9,7 @@ on:
       - 'test_solana_practice.py'
       - 'stdlib/**'
       - 'test_native_finance_builtins.py'
+      - 'test_native_dot.py'
       - 'test_ctc1_lifecycle_walk.py'
       - 'test_pq*.py'
       - 'pq_shield.py'
