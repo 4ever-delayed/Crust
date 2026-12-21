@@ -42,6 +42,8 @@ python3 -m crustcli cu-report /tmp/dot.so --compare /tmp/other.so --json
 
 `--compare` reports right minus left: ELF bytes, `.text` bytes, instruction
 count, static CU min/max, spills, redundant moves, div/mod sites, and calls.
+A CU delta is omitted when either side's bound is not static. Path analysis
+starts at the ELF entry point, which is not always slot 0.
 
 Exit codes: **0** report written; **2** the file is not a usable sBPF ELF;
 **3** the path cannot be read.
@@ -55,9 +57,9 @@ Exit codes: **0** report written; **2** the file is not a usable sBPF ELF;
 | Instruction floor | The CU min, marked `static` when a terminating path exists. |
 | Path breakdown | Listed when the DAG has at most 32 terminating paths; otherwise `many`. |
 | Spills | `ldx*` / `stx*` / `st*` against `r10`, the frame pointer. |
-| Redundant moves | Identity `mov rX, rX`, duplicate consecutive copies, dead copies in a straight-line block. |
+| Redundant moves | Identity `mov64 rX, rX`, duplicate consecutive copies of the same width, dead copies in a straight-line block. `mov32 rX, rX` truncates and is not an identity. |
 | Div/mod | Every `div` and `mod`, 32-bit and 64-bit. |
-| Calls | `call` syscalls (`src = 0`), sBPF v3 internal calls (`src = 1`), and `callx`. |
+| Calls | sBPF v3/v4 internal calls (`src = 1`) and syscalls (`src = 0`); legacy calls resolved through ELF function symbols when present, otherwise marked unresolved. `callx` target register follows the ELF version: imm on v0/v1, src on v2, dst on v3/v4. |
 
 `--json` emits schema `crust/cu-report/v1` (or `crust/cu-report-compare/v1`)
 with sorted keys, so two runs on the same bytes match. `--asm` adds the
@@ -72,8 +74,10 @@ decoded listing.
 - **Unbounded** max: a cycle is reachable. The draft AMM `muldiv` helper
   contains the Knuth digit-correction loop, so the maximum is not a finite
   static number. The minimum is still the shortest reject.
-- **Dynamic** max: a `callx` target is unknown. The bound still counts the
-  `callx` instruction itself.
+- **Dynamic** max: a `callx` target is unknown, a legacy `call` cannot be
+  resolved, or a reachable branch exceeds the nested-call bound. The numeric
+  value, when present, is not a proven upper bound. `--compare` leaves the
+  CU max delta empty unless both sides are static.
 
 A data-dependent kernel such as the checked dot product has a static min and
 max over its branches (zero left factor skips a multiply check). The mean

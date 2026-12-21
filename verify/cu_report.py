@@ -28,7 +28,10 @@ ET_DYN, ET_EXEC = 3, 2
 EM_BPF, EM_SBPF = 247, 0x107
 PT_LOAD = 1
 PF_X = 1
+SHT_SYMTAB = 2
 SHT_STRTAB = 3
+SHT_DYNSYM = 11
+STT_FUNC = 2
 
 # Instruction classes / opcodes used by sBPF.
 LDDW = 0x18
@@ -83,12 +86,14 @@ DIVMOD_OPS = {
     0x37, 0x3F, 0x97, 0x9F,  # 64-bit
     0x34, 0x3C, 0x94, 0x9C,  # 32-bit
 }
-MOV_REG_OPS = {0xBF, 0xBC}
+MOV64_REG = 0xBF
+MOV32_REG = 0xBC
+MOV_REG_OPS = {MOV64_REG, MOV32_REG}
 ENDIAN_OPS = {0xD4: "le", 0xDC: "be"}
 
 MAX_ENUM_PATHS = 32
 MAX_STATES = 32768
-MAX_CALL_DEPTH = 16
+MAX_CALL_DEPTH = 64  # matches the sBPF VM nested-call bound
 
 
 class CuReportError(ValueError):
@@ -160,9 +165,11 @@ def parse_elf(data: bytes) -> dict:
             off = e_shoff + i * e_shentsize
             sh_name, sh_type, sh_flags, sh_addr, sh_offset, sh_size = struct.unpack_from(
                 "<IIQQQQ", data, off)
+            sh_link, sh_info, sh_addralign, sh_entsize = struct.unpack_from("<IIQQ", data, off + 40)
             raw.append({
                 "name_off": sh_name, "type": sh_type, "flags": sh_flags,
                 "addr": sh_addr, "offset": sh_offset, "size": sh_size,
+                "link": sh_link, "entsize": sh_entsize,
             })
         strtab = b""
         if 0 <= e_shstrndx < len(raw):
@@ -177,13 +184,15 @@ def parse_elf(data: bytes) -> dict:
             sections.append({
                 "name": name, "type": s["type"], "offset": s["offset"],
                 "size": s["size"], "addr": s["addr"],
+                "link": s.get("link", 0), "entsize": s.get("entsize", 0),
             })
 
-    text_off = text_size = None
+    text_off = text_size = text_vaddr = None
     text_source = None
     for s in sections:
         if s["name"] == ".text" and s["size"] >= 8:
             text_off, text_size, text_source = s["offset"], s["size"], "section:.text"
+            text_vaddr = s["addr"]
             break
     if text_off is None:
         exec_loads = [p for p in phdrs if p["type"] == PT_LOAD and (p["flags"] & PF_X) and p["filesz"] >= 8]
@@ -191,6 +200,7 @@ def parse_elf(data: bytes) -> dict:
             # Prefer a dedicated executable segment over a whole-file mapping.
             chosen = min(exec_loads, key=lambda p: (p["offset"] == 0, -p["filesz"]))
             text_off, text_size, text_source = chosen["offset"], chosen["filesz"], "phdr:executable"
+            text_vaddr = chosen["vaddr"]
             if text_off == 0:
                 mapped = _entry_file_offset(e_entry, phdrs)
                 if mapped is not None and mapped + 8 <= len(data):
@@ -207,6 +217,7 @@ def parse_elf(data: bytes) -> dict:
         # Crust's compact lowering: one PT_LOAD, code immediately after the 120-byte header.
         if len(data) > 120 and (len(data) - 120) >= 8:
             text_off, text_size, text_source = 120, len(data) - 120, "fallback:offset-120"
+            text_vaddr = e_entry
         else:
             raise CuReportError("could not locate an sBPF text segment")
     if text_off < 0 or text_size < 8 or text_off + text_size > len(data):
@@ -220,21 +231,31 @@ def parse_elf(data: bytes) -> dict:
         text = text[:aligned]
         text_size = aligned
 
+    if text_vaddr is None:
+        text_vaddr = _text_vaddr(text_off, phdrs, e_entry)
+    entry_pc = _entry_pc(e_entry, text_off, text_size, text_vaddr, phdrs)
+    version = _sbpf_version(e_flags)
+    functions = _function_registry(data, sections, text_vaddr, text_size)
+
     machine = {EM_BPF: "EM_BPF", EM_SBPF: "EM_SBPF"}[e_machine]
     return {
         "elf_bytes": len(data),
         "sha256": hashlib.sha256(data).hexdigest(),
         "machine": machine,
         "e_flags": e_flags,
+        "sbpf_version": version,
         "entry": e_entry,
+        "entry_pc": entry_pc,
         "type": e_type,
         "text_offset": text_off,
+        "text_vaddr": text_vaddr,
         "text_bytes": text_size,
         "text_source": text_source,
         "program_headers": len(phdrs),
         "section_headers": len(sections),
         "sections": [{"name": s["name"], "offset": s["offset"], "size": s["size"]}
                      for s in sections if s["name"]],
+        "functions": functions,
         "text": text,
     }
 
@@ -248,14 +269,143 @@ def _entry_file_offset(entry, phdrs):
     return None
 
 
+def _sbpf_version(e_flags):
+    """sBPF version from ELF e_flags, matching anza-xyz/sbpf."""
+    return e_flags if e_flags in (0, 1, 2, 3, 4) else None
+
+
+def _static_syscalls(version):
+    return version in (3, 4)
+
+
+def _text_vaddr(text_off, phdrs, e_entry):
+    for p in phdrs:
+        if p["type"] != PT_LOAD:
+            continue
+        if p["offset"] <= text_off < p["offset"] + p["filesz"]:
+            return p["vaddr"] + (text_off - p["offset"])
+    return e_entry
+
+
+def _entry_pc(e_entry, text_off, text_size, text_vaddr, phdrs):
+    """Translate the ELF entry address into a text-relative instruction PC."""
+    rel = None
+    if text_vaddr is not None and text_vaddr <= e_entry < text_vaddr + text_size:
+        rel = e_entry - text_vaddr
+    else:
+        mapped = _entry_file_offset(e_entry, phdrs)
+        if mapped is not None and text_off <= mapped < text_off + text_size:
+            rel = mapped - text_off
+    if rel is None:
+        raise CuReportError("ELF entry point is outside the sBPF text")
+    if rel % 8:
+        raise CuReportError("ELF entry point is not instruction-aligned")
+    return rel // 8
+
+
+def murmur3_32(data: bytes, seed: int = 0) -> int:
+    """MurmurHash3 x86 32-bit, seed 0: the sBPF ``hash_symbol_name`` function."""
+    c1, c2 = 0xCC9E2D51, 0x1B873593
+    h = seed & 0xFFFFFFFF
+    nblocks = len(data) // 4
+    for i in range(nblocks):
+        k = int.from_bytes(data[i * 4:(i + 1) * 4], "little")
+        k = (k * c1) & 0xFFFFFFFF
+        k = ((k << 15) | (k >> 17)) & 0xFFFFFFFF
+        k = (k * c2) & 0xFFFFFFFF
+        h ^= k
+        h = ((h << 13) | (h >> 19)) & 0xFFFFFFFF
+        h = (h * 5 + 0xE6546B64) & 0xFFFFFFFF
+    tail = data[nblocks * 4:]
+    k = 0
+    if len(tail) >= 3:
+        k ^= tail[2] << 16
+    if len(tail) >= 2:
+        k ^= tail[1] << 8
+    if len(tail) >= 1:
+        k ^= tail[0]
+        k = (k * c1) & 0xFFFFFFFF
+        k = ((k << 15) | (k >> 17)) & 0xFFFFFFFF
+        k = (k * c2) & 0xFFFFFFFF
+        h ^= k
+    h ^= len(data)
+    h ^= h >> 16
+    h = (h * 0x85EBCA6B) & 0xFFFFFFFF
+    h ^= h >> 13
+    h = (h * 0xC2B2AE35) & 0xFFFFFFFF
+    h ^= h >> 16
+    return h
+
+
+def _function_registry(data, sections, text_vaddr, text_size):
+    """Map legacy call hashes to text PCs using ELF function symbols."""
+    registry = {}
+    if text_vaddr is None:
+        return registry
+    by_index = list(sections)
+    for sec in sections:
+        if sec["type"] not in (SHT_SYMTAB, SHT_DYNSYM):
+            continue
+        entsize = sec["entsize"] or 24
+        if entsize < 24 or sec["link"] >= len(by_index):
+            continue
+        strtab_sec = by_index[sec["link"]]
+        str_off, str_size = strtab_sec["offset"], strtab_sec["size"]
+        if str_off + str_size > len(data) or sec["offset"] + sec["size"] > len(data):
+            continue
+        strtab = data[str_off:str_off + str_size]
+        count = sec["size"] // entsize
+        for i in range(count):
+            off = sec["offset"] + i * entsize
+            st_name, st_info, _st_other, _st_shndx, st_value, _st_size = struct.unpack_from(
+                "<IBBHQQ", data, off)
+            if (st_info & 0x0F) != STT_FUNC or st_value == 0:
+                continue
+            if not (text_vaddr <= st_value < text_vaddr + text_size):
+                continue
+            if st_name >= len(strtab):
+                continue
+            name = strtab[st_name:].split(b"\0", 1)[0]
+            if not name:
+                continue
+            pc = (st_value - text_vaddr) // 8
+            registry[murmur3_32(name)] = pc
+    return registry
+
+
+def _callx_reg(version, dst, src, imm):
+    if version in (3, 4):
+        return dst
+    if version == 2:
+        return src
+    return imm & 0x0F
+
+
+def _classify_call(insn, pc, version, functions):
+    """Return (kind, target_pc_or_None). kind is internal, syscall, or unresolved."""
+    imm = insn["imm"]
+    if _static_syscalls(version):
+        if insn["src"] == 1:
+            return "internal", pc + 1 + imm
+        return "syscall", None
+    key = imm & 0xFFFFFFFF
+    if key in functions:
+        return "internal", functions[key]
+    if functions:
+        # Registry is present: hashes that are not local functions are syscalls.
+        return "syscall", None
+    return "unresolved", None
+
+
 def _sext32(imm):
     return imm - (1 << 32) if imm >= (1 << 31) else imm
 
 
-def decode_text(text: bytes) -> list[dict]:
+def decode_text(text: bytes, version=3, functions=None) -> list[dict]:
     """Decode an 8-byte-slot sBPF text section. ``lddw`` occupies two slots."""
     if len(text) % 8:
         raise CuReportError("sBPF text length is not a multiple of 8")
+    functions = functions or {}
     nslots = len(text) // 8
     insns = []
     pc = 0
@@ -284,7 +434,14 @@ def decode_text(text: bytes) -> list[dict]:
             "off": off,
             "imm": imm,
             "imm64": imm64 if opcode == LDDW else _sext32(imm),
+            "version": version,
         }
+        if opcode == CALLX:
+            insn["callx_reg"] = _callx_reg(version, dst, src, imm)
+        if opcode == CALL:
+            call_kind, call_target = _classify_call(insn, pc, version, functions)
+            insn["call_kind"] = call_kind
+            insn["call_target"] = call_target
         insn["text"] = format_insn(insn)
         insns.append(insn)
         pc += slots
@@ -350,12 +507,18 @@ def format_insn(insn: dict) -> str:
             return f"{m} r{d}, r{s}, {off:+d}"
         return f"{m} r{d}, {imm}, {off:+d}"
     if m == "call":
-        if s == 1:
-            return f"call {imm:+d}  ; internal"
+        kind = insn.get("call_kind")
+        if kind == "internal":
+            target = insn.get("call_target")
+            if _static_syscalls(insn.get("version")):
+                return f"call {imm:+d}  ; internal"
+            return f"call {imm & 0xFFFFFFFF:#x}  ; internal pc {target}"
+        if kind == "unresolved":
+            return f"call {imm & 0xFFFFFFFF:#x}  ; unresolved"
         return f"call {imm & 0xFFFFFFFF:#x}  ; syscall"
     if m == "callx":
-        # sBPF callx uses the source register as the target.
-        return f"callx r{s}"
+        reg = insn.get("callx_reg", s)
+        return f"callx r{reg}"
     if m == "exit":
         return "exit"
     if m in ("neg", "neg32", "le", "be"):
@@ -390,8 +553,11 @@ def _successors(insn, pc, nslots):
     if insn["class"] == "jmp":
         return [("next", nxt), ("jump", _jump_target(insn, pc))]
     if m == "call":
-        if insn["src"] == 1:
-            return [("call", _call_target(insn, pc), nxt)]
+        kind = insn.get("call_kind")
+        if kind == "internal":
+            return [("call", insn.get("call_target"), nxt)]
+        if kind == "unresolved":
+            return [("unresolved-call", None)]
         return [("syscall", nxt)]
     if m == "callx":
         return [("callx", nxt)]
@@ -400,7 +566,7 @@ def _successors(insn, pc, nslots):
     return [("next", nxt)]
 
 
-def analyze_paths(insns: list[dict]) -> dict:
+def analyze_paths(insns: list[dict], start: int | None = None) -> dict:
     """Static min/max instruction-CU from the entry, following internal calls.
 
     Each decoded instruction counts as 1 CU. A loop makes the maximum
@@ -411,7 +577,10 @@ def analyze_paths(insns: list[dict]) -> dict:
         return _empty_paths("no instructions")
     by_pc = _by_pc(insns)
     nslots = insns[-1]["pc"] + insns[-1]["slots"]
-    start = insns[0]["pc"]
+    if start is None:
+        start = insns[0]["pc"]
+    if start not in by_pc:
+        return _empty_paths("ELF entry PC is not a decoded instruction")
 
     # Min: BFS on (pc, stack). First top-level exit is the shortest path.
     min_cu, min_path, min_ok, saw_callx, saw_loop, unresolved = _min_path(
@@ -475,6 +644,8 @@ def _step_state(by_pc, nslots, pc, stack):
             if len(stack) >= MAX_CALL_DEPTH:
                 return None, "call-depth"
             out.append((target, stack + (ret,), "call"))
+        elif tag == "unresolved-call":
+            return None, "unresolved-call"
         elif tag in ("next", "jump", "syscall", "callx"):
             target = item[1]
             if tag != "callx" and target not in by_pc and target != nslots:
@@ -519,58 +690,79 @@ def _min_path(by_pc, nslots, start):
 
 
 def _max_path(by_pc, nslots, start):
-    """Longest path; unbounded if a cycle is reachable."""
+    """Longest path; unbounded if a cycle is reachable. Iterative, no Python recursion."""
     memo = {}
     visiting = set()
-    cycle = {"hit": False}
-    unresolved = {"hit": False}
-
-    def dfs(pc, stack):
+    cycle = False
+    unresolved = False
+    # Frame: [pc, stack, succs, idx, best, best_path]
+    frames = [[start, tuple(), None, 0, None, None]]
+    while frames:
+        fr = frames[-1]
+        pc, stack, succs, idx, best, best_path = fr
         key = (pc, stack)
-        if key in visiting:
-            cycle["hit"] = True
-            return None
-        if key in memo:
-            return memo[key]
-        visiting.add(key)
-        stepped, err = _step_state(by_pc, nslots, pc, stack)
-        if err:
-            unresolved["hit"] = True
-            visiting.remove(key)
-            memo[key] = None
-            return None
-        best = None
-        best_path = None
-        halted = False
-        for nxt, nstack, tag in stepped:
+        if succs is None:
+            if key in memo:
+                frames.pop()
+                _apply_subpath(frames, memo[key], pc)
+                continue
+            if key in visiting:
+                cycle = True
+                memo[key] = None
+                frames.pop()
+                continue
+            visiting.add(key)
+            stepped, err = _step_state(by_pc, nslots, pc, stack)
+            if err:
+                unresolved = True
+                visiting.discard(key)
+                memo[key] = None
+                frames.pop()
+                continue
+            fr[2] = stepped
+            continue
+        if idx < len(succs):
+            nxt, nstack, tag = succs[idx]
+            fr[3] = idx + 1
             if tag == "halt":
-                halted = True
-                cand, cand_path = 1, (pc,)
-            else:
-                sub = dfs(nxt, nstack)
-                if sub is None:
-                    continue
-                cand, cand_path = 1 + sub[0], (pc,) + sub[1]
-            if best is None or cand > best:
-                best, best_path = cand, cand_path
-        visiting.remove(key)
-        if best is None and not halted:
-            memo[key] = None
-            return None
-        memo[key] = (best, best_path)
-        return memo[key]
+                if best is None or 1 > best:
+                    fr[4], fr[5] = 1, (pc,)
+                continue
+            child = (nxt, nstack)
+            if child in visiting:
+                cycle = True
+                continue
+            if child in memo:
+                _apply_subpath(frames, memo[child], pc)
+                continue
+            frames.append([nxt, nstack, None, 0, None, None])
+            continue
+        visiting.discard(key)
+        memo[key] = None if best is None else (best, best_path)
+        frames.pop()
+        _apply_subpath(frames, memo[key], pc)
 
-    result = dfs(start, tuple())
-    if cycle["hit"]:
+    result = memo.get((start, tuple()))
+    if cycle:
         return None, None, "unbounded", "a cycle is reachable from the entry"
+    if unresolved:
+        if result is None:
+            return None, None, "dynamic", "unresolved control-flow target"
+        return result[0], list(result[1]), "dynamic", "a reachable branch is unresolved; maximum is not a proven upper bound"
     if result is None:
-        reason = "no terminating path" if not unresolved["hit"] else "unresolved control-flow target"
-        return None, None, "dynamic", reason
-    insn0 = by_pc[start]
-    # If any reachable instruction is callx, max is dynamic: the callee is unknown.
+        return None, None, "dynamic", "no terminating path"
     if _reachable_callx(by_pc, nslots, start):
         return result[0], list(result[1]), "dynamic", "callx target is unknown; bound counts the callx itself"
     return result[0], list(result[1]), "static", None
+
+
+def _apply_subpath(frames, sub, child_pc):
+    if not frames or sub is None:
+        return
+    parent = frames[-1]
+    cand, cand_path = 1 + sub[0], (parent[0],) + sub[1]
+    if parent[4] is None or cand > parent[4]:
+        parent[4], parent[5] = cand, cand_path
 
 
 def _reachable_callx(by_pc, nslots, start):
@@ -596,29 +788,39 @@ def _reachable_callx(by_pc, nslots, start):
 
 def _enumerate_paths(by_pc, nslots, start):
     found = []
-    overflow = {"hit": False}
-
-    def walk(pc, stack, path, seen_local):
-        if overflow["hit"]:
-            return
-        if len(found) >= MAX_ENUM_PATHS:
-            overflow["hit"] = True
-            return
-        key = (pc, stack)
-        if key in seen_local:
-            overflow["hit"] = True  # loop: path set is not a finite DAG listing
-            return
-        stepped, err = _step_state(by_pc, nslots, pc, stack)
-        if err or not stepped:
-            return
-        for nxt, nstack, tag in stepped:
+    overflow = False
+    # Iterative DFS: (pc, stack, path, seen, succs, idx)
+    stack = [[start, tuple(), (start,), frozenset(), None, 0]]
+    while stack:
+        if overflow:
+            break
+        fr = stack[-1]
+        pc, callstack, path, seen, succs, idx = fr
+        key = (pc, callstack)
+        if succs is None:
+            if len(found) >= MAX_ENUM_PATHS:
+                overflow = True
+                break
+            if key in seen:
+                overflow = True
+                break
+            stepped, err = _step_state(by_pc, nslots, pc, callstack)
+            if err or not stepped:
+                stack.pop()
+                continue
+            fr[4] = stepped
+            fr[3] = seen | {key}
+            continue
+        if idx < len(succs):
+            nxt, nstack, tag = succs[idx]
+            fr[5] = idx + 1
             if tag == "halt":
                 found.append({"cu": len(path), "kind": "static", "pcs": list(path)})
             else:
-                walk(nxt, nstack, path + (nxt,), seen_local | {key})
-
-    walk(start, tuple(), (start,), set())
-    if overflow["hit"]:
+                stack.append([nxt, nstack, path + (nxt,), fr[3], None, 0])
+            continue
+        stack.pop()
+    if overflow:
         return [], "many"
     found.sort(key=lambda p: (p["cu"], p["pcs"]))
     return found, "enumerated"
@@ -641,21 +843,21 @@ def diagnose(insns: list[dict]) -> dict:
             spills.append(_site(insn, "load"))
         elif opcode in STX_OPS | ST_OPS and insn["dst"] == 10:
             spills.append(_site(insn, "store"))
-        if opcode in MOV_REG_OPS and insn["dst"] == insn["src"]:
+        if opcode == MOV64_REG and insn["dst"] == insn["src"]:
             copies.append(_site(insn, "identity"))
         if opcode in DIVMOD_OPS:
             divmod_sites.append(_site(insn, insn["mnemonic"]))
         if insn["mnemonic"] == "call":
-            kind = "internal" if insn["src"] == 1 else "syscall"
+            kind = insn.get("call_kind") or "syscall"
             site = _site(insn, kind)
             if kind == "internal":
-                site["target"] = _call_target(insn, pc)
+                site["target"] = insn.get("call_target")
             else:
                 site["syscall_id"] = insn["imm"] & 0xFFFFFFFF
             calls.append(site)
         elif insn["mnemonic"] == "callx":
             site = _site(insn, "indirect")
-            site["target_reg"] = insn["src"]
+            site["target_reg"] = insn.get("callx_reg", insn["src"])
             calls.append(site)
 
     copies.extend(_redundant_block_copies(insns, jump_targets))
@@ -687,6 +889,7 @@ def diagnose(insns: list[dict]) -> dict:
             "count": len(calls),
             "syscall": sum(1 for c in calls if c["kind"] == "syscall"),
             "internal": sum(1 for c in calls if c["kind"] == "internal"),
+            "unresolved": sum(1 for c in calls if c["kind"] == "unresolved"),
             "indirect": sum(1 for c in calls if c["kind"] == "indirect"),
             "sites": calls,
         },
@@ -722,7 +925,7 @@ def _redundant_block_copies(insns, jump_targets):
 def _scan_block_copies(block):
     extra = []
     for a, b in zip(block, block[1:]):
-        if (a["opcode"] in MOV_REG_OPS and b["opcode"] in MOV_REG_OPS
+        if (a["opcode"] == b["opcode"] and a["opcode"] in MOV_REG_OPS
                 and a["dst"] == b["dst"] and a["src"] == b["src"]
                 and a["form"] == "reg" and b["form"] == "reg"):
             extra.append(_site(b, "duplicate"))
@@ -779,7 +982,7 @@ def _reg_use(insn):
         reads.update(range(1, 10))
         writes.update(range(0, 10))
     elif m == "callx":
-        reads.add(s)
+        reads.add(insn.get("callx_reg", s))
         reads.update(range(1, 6))
         writes.update(range(0, 6))
     elif m == "exit":
@@ -789,9 +992,9 @@ def _reg_use(insn):
 
 def analyze_elf(data: bytes, path: str | None = None, include_asm: bool = False) -> dict:
     image = parse_elf(data)
-    insns = decode_text(image["text"])
+    insns = decode_text(image["text"], version=image["sbpf_version"], functions=image["functions"])
     diag = diagnose(insns)
-    paths = analyze_paths(insns)
+    paths = analyze_paths(insns, start=image["entry_pc"])
     report = {
         "schema": SCHEMA,
         "path": path,
@@ -799,6 +1002,8 @@ def analyze_elf(data: bytes, path: str | None = None, include_asm: bool = False)
         "sha256": image["sha256"],
         "machine": image["machine"],
         "sbpf_flags": image["e_flags"],
+        "sbpf_version": image["sbpf_version"],
+        "entry_pc": image["entry_pc"],
         "text_bytes": image["text_bytes"],
         "text_offset": image["text_offset"],
         "text_source": image["text_source"],
@@ -847,8 +1052,10 @@ def compare_reports(left: dict, right: dict) -> dict:
         ("elf_bytes", left["elf_bytes"], right["elf_bytes"]),
         ("text_bytes", left["text_bytes"], right["text_bytes"]),
         ("instruction_count", left["instruction_count"], right["instruction_count"]),
-        ("cu_min", left["cu"]["min"], right["cu"]["min"]),
-        ("cu_max", left["cu"]["max"], right["cu"]["max"]),
+        ("cu_min", left["cu"]["min"] if left["cu"]["min_kind"] == "static" else None,
+         right["cu"]["min"] if right["cu"]["min_kind"] == "static" else None),
+        ("cu_max", left["cu"]["max"] if left["cu"]["max_kind"] == "static" else None,
+         right["cu"]["max"] if right["cu"]["max_kind"] == "static" else None),
         ("spills", left["spills"]["count"], right["spills"]["count"]),
         ("redundant_moves", left["redundant_moves"]["count"], right["redundant_moves"]["count"]),
         ("div_mod", left["div_mod"]["count"], right["div_mod"]["count"]),
@@ -861,7 +1068,7 @@ def compare_reports(left: dict, right: dict) -> dict:
         "delta": {name: delta(a, b) for name, a, b in keys},
         "notes": [
             "Delta is right minus left.",
-            "A null CU delta means at least one side is unbounded or undecidable.",
+            "A null CU delta means at least one side is unbounded, dynamic, or undecidable.",
         ],
     }
 
@@ -887,7 +1094,8 @@ def format_report(report: dict, asm: bool = False) -> str:
     lines.append(f"  spills        {sp['count']}  ({sp['loads']} ldx / {sp['stores']} stx against r10)")
     lines.append(f"  copies        {mv['count']} redundant moves")
     lines.append(f"  div/mod       {dm['count']}")
-    lines.append(f"  calls         {cl['count']}  ({cl['syscall']} syscall, {cl['internal']} internal, {cl['indirect']} callx)")
+    unresolved = cl.get("unresolved", 0)
+    lines.append(f"  calls         {cl['count']}  ({cl['syscall']} syscall, {cl['internal']} internal, {cl['indirect']} callx, {unresolved} unresolved)")
     breakdown = "  ".join(f"{k} {v}" for k, v in sorted(report["by_mnemonic"].items(), key=lambda kv: (-kv[1], kv[0])))
     lines.append(f"  breakdown     {breakdown}")
     _append_sites(lines, "spill sites", sp["sites"])
@@ -914,15 +1122,17 @@ def format_compare(cmp: dict, asm: bool = False) -> str:
         ("ELF bytes", left["elf_bytes"], right["elf_bytes"], delta["elf_bytes"]),
         (".text bytes", left["text_bytes"], right["text_bytes"], delta["text_bytes"]),
         ("instructions", left["instruction_count"], right["instruction_count"], delta["instruction_count"]),
-        ("CU min", left["cu"]["min"], right["cu"]["min"], delta["cu_min"]),
-        ("CU max", left["cu"]["max"], right["cu"]["max"], delta["cu_max"]),
+        ("CU min", _fmt_cu(left["cu"]["min"], left["cu"]["min_kind"]),
+         _fmt_cu(right["cu"]["min"], right["cu"]["min_kind"]), delta["cu_min"]),
+        ("CU max", _fmt_cu(left["cu"]["max"], left["cu"]["max_kind"]),
+         _fmt_cu(right["cu"]["max"], right["cu"]["max_kind"]), delta["cu_max"]),
         ("spills", left["spills"]["count"], right["spills"]["count"], delta["spills"]),
         ("copies", left["redundant_moves"]["count"], right["redundant_moves"]["count"], delta["redundant_moves"]),
         ("div/mod", left["div_mod"]["count"], right["div_mod"]["count"], delta["div_mod"]),
         ("calls", left["calls"]["count"], right["calls"]["count"], delta["calls"]),
     ]
     for name, a, b, d in rows:
-        lines.append(f"  {name:16} {_cell(a):>10} {_cell(b):>10} {_delta(d):>10}")
+        lines.append(f"  {name:16} {_cell(a):>18} {_cell(b):>18} {_delta(d):>10}")
     lines.append("  delta = right - left. Static instruction CU; not a LiteSVM receipt.")
     if asm:
         for side in (left, right):

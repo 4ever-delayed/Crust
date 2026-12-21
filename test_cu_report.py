@@ -95,7 +95,7 @@ def sample_external_code():
         _insn(0xB7, dst=4, imm=7),                   # mov r4, 7
         _insn(0x3F, dst=4, src=2),                   # div r4, r2
         _insn(0x85, src=0, imm=0x207559BD),          # syscall
-        _insn(0x8D, src=5),                          # callx r5
+        _insn(0x8D, dst=5),                          # callx r5 (v3 uses dst)
         _insn(0x15, dst=4, off=1, imm=0),            # jeq r4, 0, +1
         _insn(0xB7, dst=0, imm=1),
         _insn(0x95),                                 # exit
@@ -135,6 +135,8 @@ class ParseAndDecode(unittest.TestCase):
         self.assertEqual(insns[0]["mnemonic"], "lddw")
         self.assertEqual(insns[0]["slots"], 2)
         self.assertEqual(insns[0]["imm64"], 0x2222222211111111)
+        self.assertEqual(image["entry_pc"], 0)
+        self.assertEqual(image["sbpf_version"], 3)
 
     def test_stripped_rust_like_elf_without_sections(self):
         code = sample_external_code()
@@ -199,6 +201,8 @@ class ExternalAndCompare(unittest.TestCase):
         self.assertEqual(report["div_mod"]["count"], 1)
         kinds = {s["kind"] for s in report["calls"]["sites"]}
         self.assertEqual(kinds, {"syscall", "indirect"})
+        callx = next(s for s in report["calls"]["sites"] if s["kind"] == "indirect")
+        self.assertEqual(callx["target_reg"], 5)
         self.assertTrue(report["cu"]["callx"])
         self.assertEqual(report["cu"]["max_kind"], "dynamic")
         self.assertIn("asm", analyze_elf(rust_like_elf(sample_external_code()), include_asm=True))
@@ -244,6 +248,108 @@ class SyntheticStraightLine(unittest.TestCase):
         self.assertEqual(report["cu"]["max"], 3)
         self.assertEqual(report["cu"]["instruction_floor"]["kind"], "static")
         self.assertEqual(report["cu"]["paths"][0]["cu"], 3)
+
+    def test_long_straight_line_does_not_recurse(self):
+        code = b"".join([_insn(0xB7, dst=0, imm=1)] * 1100 + [_insn(0x95)])
+        report = analyze_elf(crust_like_elf(code))
+        self.assertEqual(report["instruction_count"], 1101)
+        self.assertEqual(report["cu"]["min"], 1101)
+        self.assertEqual(report["cu"]["max"], 1101)
+        self.assertEqual(report["cu"]["max_kind"], "static")
+
+
+class ReviewFixes(unittest.TestCase):
+    def test_path_analysis_starts_at_elf_entry(self):
+        # slot 0 is a one-instruction exit; entry is the two-instruction path at slot 1.
+        code = b"".join([
+            _insn(0x95),
+            _insn(0xB7, dst=0, imm=1),
+            _insn(0x95),
+        ])
+        elf = bytearray(crust_like_elf(code))
+        entry = (1 << 32) + 8
+        elf[24:32] = struct.pack("<Q", entry)
+        report = analyze_elf(bytes(elf))
+        self.assertEqual(report["entry_pc"], 1)
+        self.assertEqual(report["cu"]["min"], 2)
+        self.assertEqual(report["cu"]["max"], 2)
+
+    def test_unresolved_branch_marks_max_dynamic(self):
+        # Early exit of 2 insns, plus a chain of 65 internal calls that exceeds the VM bound.
+        rows = [_insn(0x15, dst=1, off=1, imm=0),  # jeq r1, 0, +1 -> exit
+                _insn(0x95)]
+        # 65 nested internal calls ending in exit, starting at slot 2.
+        call_base = 2
+        for i in range(65):
+            # each call targets the next instruction (relative 0)
+            rows.append(_insn(0x85, src=1, imm=0))
+        rows.append(_insn(0x95))
+        report = analyze_elf(crust_like_elf(b"".join(rows)))
+        self.assertEqual(report["cu"]["min"], 2)
+        self.assertEqual(report["cu"]["max_kind"], "dynamic")
+        self.assertIsNotNone(report["cu"]["max_reason"])
+
+    def test_mov32_identity_is_not_redundant(self):
+        code = b"".join([
+            _insn(0xB7, dst=0, imm=-1),
+            _insn(0xBC, dst=0, src=0),  # mov32 r0, r0 truncates
+            _insn(0x95),
+        ])
+        report = analyze_elf(crust_like_elf(code))
+        self.assertEqual(report["redundant_moves"]["count"], 0)
+
+    def test_mov64_then_mov32_is_not_a_duplicate_copy(self):
+        code = b"".join([
+            _insn(0xBF, dst=0, src=1),
+            _insn(0xBC, dst=0, src=1),
+            _insn(0x95),
+        ])
+        report = analyze_elf(crust_like_elf(code))
+        kinds = {s["kind"] for s in report["redundant_moves"]["sites"]}
+        self.assertNotIn("duplicate", kinds)
+
+    def test_legacy_call_without_symbols_is_unresolved(self):
+        code = b"".join([
+            _insn(0x85, src=0, imm=0x12345678),
+            _insn(0x95),
+        ])
+        elf = bytearray(crust_like_elf(code))
+        elf[48:52] = struct.pack("<I", 0)  # SBPF v0
+        report = analyze_elf(bytes(elf))
+        self.assertEqual(report["sbpf_version"], 0)
+        self.assertEqual(report["calls"]["unresolved"], 1)
+        self.assertEqual(report["calls"]["syscall"], 0)
+        self.assertEqual(report["cu"]["max_kind"], "dynamic")
+
+    def test_legacy_callx_uses_immediate_register(self):
+        code = b"".join([
+            _insn(0x8D, dst=0, src=0, imm=5),
+            _insn(0x95),
+        ])
+        elf = bytearray(crust_like_elf(code))
+        elf[48:52] = struct.pack("<I", 0)
+        report = analyze_elf(bytes(elf))
+        self.assertEqual(report["calls"]["sites"][0]["target_reg"], 5)
+        self.assertIn("callx r5", report["calls"]["sites"][0]["text"])
+
+    def test_compare_suppresses_dynamic_max_delta(self):
+        left = analyze_elf(crust_like_elf(b"".join([
+            _insn(0x8D, dst=5),
+            _insn(0x95),
+        ])), path="callx.so")
+        right = analyze_elf(crust_like_elf(b"".join([
+            _insn(0xB7, dst=0, imm=0),
+            _insn(0xB7, dst=0, imm=1),
+            _insn(0x95),
+        ])), path="plain.so")
+        cmp = compare_reports(left, right)
+        self.assertEqual(left["cu"]["max_kind"], "dynamic")
+        self.assertEqual(right["cu"]["max_kind"], "static")
+        self.assertIsNone(cmp["delta"]["cu_max"])
+        from verify.cu_report import format_compare
+        text = format_compare(cmp)
+        self.assertIn("dynamic", text)
+        self.assertIn("n/a", text)
 
 
 if __name__ == "__main__":
