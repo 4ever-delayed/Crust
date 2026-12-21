@@ -9,6 +9,10 @@ prover and the receipt verifier.
     crust prove   <spec.crust> [--out <receipt.json>]
     crust verify  <receipt.json>
     crust verify-artifact <program.so> --abi <profile|layout.json>
+    crust check-c <file.c> [--spec <spec.json>] [--json]
+    crust prove-c <file.c> --spec <spec.json> [--out <receipt.json>]
+                  [--obligations-out <manifest.json>]
+    crust verify-c <receipt.json>
     crust gate
     crust cu-report <elf> [--compare <other_elf>] [--json] [--asm]
     crust rootbit-compile <file.root|ir.json> --out-dir <dir>
