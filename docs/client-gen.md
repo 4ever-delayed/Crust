@@ -18,7 +18,7 @@ node --experimental-strip-types /tmp/amm-clients/ts/client.test.ts
 | --- | --- |
 | `rust/` | Std client: instruction bytes, account metas, `cargo test` |
 | `cpi/` | `#![no_std]` CPI helpers for Rust / Anchor programs |
-| `ts/` | TypeScript encoder; `u64` values are `bigint` |
+| `ts/` | TypeScript encoder; `u64` values are `bigint`, `pubkey` values are 32-byte `Uint8Array` |
 
 The CPI crate only packs bytes and metas. It does not sign, open RPC,
 or deploy. Variable-length arguments are rejected rather than guessed.
