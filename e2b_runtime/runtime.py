@@ -33,7 +33,7 @@ ALLOWED_SBPF_TARGETS = (
     "sbpf-canary",
     "sbpf-anton",
 )
-ALLOWED_CHAINS = ("solana", "bitcoin", "ethereum", "zcash")
+ALLOWED_CHAINS = ("solana", "bitcoin", "ethereum", "zcash", "cardano")
 
 
 def run(argv, cwd):

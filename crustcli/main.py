@@ -431,7 +431,7 @@ def main(argv=None) -> int:
     ])
     p.add_argument("--out", type=Path)
     p.add_argument("--chain",
-                   choices=["solana", "bitcoin", "ethereum", "zcash"])
+                   choices=["solana", "bitcoin", "ethereum", "zcash", "cardano"])
     p.add_argument("--out-dir", type=Path)
     p.add_argument("--with-compact", action="store_true", help="also emit compact source for chain specs")
     p.set_defaults(func=_cmd_compile)
