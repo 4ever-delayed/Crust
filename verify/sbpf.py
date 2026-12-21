@@ -258,8 +258,9 @@ def prove(image, opcode, spec, timeout_ms=60_000, assume=None):
     def on_exit(kind, s):
         result["paths"] += 1
         if kind == "unbounded":
-            result["status"] = "unknown"
-            result["reason"] = "a path exceeded the step bound"
+            if result["status"] == "proved":  # a counterexample already found stays final
+                result["status"] = "unknown"
+                result["reason"] = "a path exceeded the step bound"
             return
         if kind == "fault":
             ok = z3.BoolVal(False)
@@ -297,7 +298,8 @@ def prove(image, opcode, spec, timeout_ms=60_000, assume=None):
     try:
         eng.run(State(template(op_word, v, acct)), on_exit)
     except Unsupported as e:
-        result["status"], result["reason"] = "unknown", str(e)
+        if result["status"] == "proved":  # never overwrite a counterexample
+            result["status"], result["reason"] = "unknown", str(e)
     result["seconds"] = round(time.time() - started, 2)
     return result
 

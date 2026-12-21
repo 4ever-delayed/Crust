@@ -149,5 +149,19 @@ class Receipt(unittest.TestCase):
             self.assertTrue(row["fastest"], work)
 
 
+class BenchmarkHost(unittest.TestCase):
+    def test_lanes_the_host_cannot_run_are_not_selected(self):
+        from ml.bench import lane_supported
+        self.assertTrue(lane_supported("avx2", {"avx2"}))
+        self.assertFalse(lane_supported("avx512", {"avx2"}))
+        self.assertTrue(lane_supported("avx512", {"avx2", "avx512f"}))
+        self.assertFalse(lane_supported("avx2", set()))
+
+    def test_every_shipped_variant_names_a_known_isa(self):
+        from ml.bench import lane_supported
+        for isa, _ in build.VARIANTS.values():
+            lane_supported(isa, set())
+
+
 if __name__ == "__main__":
     unittest.main()
