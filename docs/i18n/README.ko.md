@@ -1,323 +1,210 @@
 <p align="center">
-  <img src="../../docs/assets/crust-hero.svg" alt="Crust: .crust 명세가 Lean 4를 거쳐 sBPF v3, IDL, 클라이언트가 된다" width="100%">
+  <img src="../assets/readme-hero.svg" alt="Crust. 명세를 작성하고 증거를 확인하세요. usdc_checkout 명세의 의무 3개 중 3개가 모델 수준에서 증명되었습니다." width="100%">
 </p>
-
-<p align="center">
-  <a href="../../README.md">English</a>
-  · <a href="../../README.de.md">Deutsch</a>
-  · <a href="../../GETTING_STARTED.md">Universal Quickstart</a>
-  · <a href="README.es.md">Español</a>
-  · <a href="README.fr.md">Français</a>
-  · <a href="README.zh-CN.md">中文</a>
-  · <a href="README.ja.md">日本語</a>
-  · <a href="README.ko.md"><strong>한국어</strong></a>
-</p>
-
-> **Crust는 형식 검증된 Solana sBPF v3 툴체인입니다.** 명세를 한 번 작성하고 Lean 4로 증명한 뒤, sBPF v3 바이너리, Anchor/Codama IDL, Rust와 TypeScript 클라이언트를 생성합니다.
 
 <p align="center">
   <a href="https://github.com/Solizardking/Crust/actions/workflows/preview-check.yml"><img src="https://github.com/Solizardking/Crust/actions/workflows/preview-check.yml/badge.svg" alt="Preview checks"></a>
   <a href="https://github.com/Solizardking/Crust/actions/workflows/x402-settlement.yml"><img src="https://github.com/Solizardking/Crust/actions/workflows/x402-settlement.yml/badge.svg" alt="x402 settlement"></a>
-  <a href="https://github.com/Solizardking/Crust/actions/workflows/ctc1-developer-preview.yml"><img src="https://github.com/Solizardking/Crust/actions/workflows/ctc1-developer-preview.yml/badge.svg" alt="CTC1 Rust developer preview"></a>
+  <a href="https://github.com/Solizardking/Crust/actions/workflows/ctc1-developer-preview.yml"><img src="https://github.com/Solizardking/Crust/actions/workflows/ctc1-developer-preview.yml/badge.svg" alt="CTC1 developer preview"></a>
 </p>
-
-개발자 프리뷰입니다. 독점 소프트웨어이며, 공개되어 있다고 해서 라이선스가 부여되지는 않습니다. 코드를 실행하거나 기여하기 전에 [라이선스](../../LICENSE)를 읽으십시오.
-
-증명이 확인하는 대상은 모델입니다. `crust bench` 결과는 합성 입력에 대한 로컬 측정입니다. 이 저장소는 프로그램을 배포하지 않습니다. 이 수치는 네트워크 수수료가 아니고, 감사 결과가 아니며, 공개 순위가 아닙니다.
-
-영어 전문은 [README.md](../../README.md)입니다. 단순화된 기술 영어 안내는 [GETTING_STARTED.md](../../GETTING_STARTED.md)입니다. 문서 색인은 [docs/INDEX.md](../../docs/INDEX.md)입니다.
 
 <p align="center">
-  <img src="../../docs/assets/crust-pipeline.svg" alt="단계: 명세, 증명, 검증, sBPF v3, IDL, 클라이언트, 측정" width="100%">
+  <a href="#quickstart"><strong>빠른 시작</strong></a>
+  · <a href="#what-is-proved">증명된 내용</a>
+  · <a href="#benchmarks">벤치마크</a>
+  · <a href="../INDEX.md">문서</a>
+  · <a href="https://crust.lean.trading">웹사이트</a>
 </p>
 
-## 시작하기
+# Crust
 
-모든 명령은 저장소 루트에서 실행합니다. `./crust`와 `python3 -m crustcli`는 같은 프로그램입니다. 지갑도 RPC 엔드포인트도 필요하지 않습니다.
+Crust는 규칙을 검사할 수 있는 Solana 프로그램을 위한 언어이자 툴체인입니다. 규칙을 `.crust` 파일에 작성하면 Lean 4가 증명합니다. 이와 별도로, 지원되는 프로그램을 작은 sBPF v3 바이너리로 컴파일하고, 그 바이너리를 검사하고, Rust와 TypeScript 클라이언트를 생성할 수 있습니다.
 
-<a id="install"></a>
+모든 결과에는 무엇을 검사했고 무엇을 검사하지 않았는지 기록한 영수증이 함께 제공됩니다.
 
-### 1. 설치
+> [!IMPORTANT]
+> Crust는 개발자 프리뷰이며 독점 소프트웨어입니다. 이 저장소를 읽을 수는 있지만, 코드를 실행하거나 재사용하려면 서면 허가가 필요합니다. [라이선스](../../LICENSE)를 참고하세요.
 
-Python 3.10 이상을 사용합니다. LiteSVM용 [`native/requirements-replay.txt`](../../native/requirements-replay.txt)는 `solders==0.29.0`을 고정합니다. `./crust prove`에는 Lean 4.36.0이 필요합니다. [`lean-toolchain`](../../lean-toolchain)의 한 줄은 `leanprover/lean4:v4.36.0`입니다.
+## 예시
+
+이 결제 규칙에서는 결제가 최종 확정되고, 민트와 가맹점과 참조 번호가 일치하며, 금액이 정확할 때만 주문이 완료됩니다.
+
+```crust
+spec usdc_checkout {
+  chain solana;
+  fn fulfill(finalized: bool, mintOk: bool, merchantOk: bool, referenceOk: bool,
+             paid: u64, due: u64) -> bool {
+    finalized && mintOk && merchantOk && referenceOk && due > 0 && paid == due
+  }
+  obligation wrong_mint_denied {
+    statement: "∀ (f m r : Bool) (paid due : Nat), fulfill f false m r paid due = false";
+    proof: "by intros; simp [fulfill]";
+  }
+  // two more obligations in chains/demos/usdc_checkout.crust
+}
+```
+
+```console
+$ ./crust prove chains/demos/usdc_checkout.crust --out /tmp/usdc.json
+wrong_mint_denied: proved via lean-local
+quote_match: proved via lean-local
+one_usdc_fixture: proved via lean-local
+receipt -> /tmp/usdc.json
+VERIFIED: 3/3 obligations proved (model-level)
+```
+
+<a id="crust-for-solanasvm-developers"></a>
+
+<a id="quickstart"></a>
+
+## 빠른 시작
+
+저장소 루트에서 실행하세요. Python 3.10 이상이 필요합니다. 지갑이나 RPC 엔드포인트는 필요하지 않습니다.
+
+**1. 명세를 검사합니다.** Python 표준 라이브러리만 사용합니다.
+
+```bash
+./crust check chains/demos/usdc_checkout.crust
+```
+
+**2. 명세를 증명합니다.** [`lean-toolchain`](../../lean-toolchain)에 지정된 Lean 4.36.0을 설치한 다음 실행하세요.
+
+```bash
+./crust prove chains/demos/usdc_checkout.crust --out /tmp/usdc.json
+./crust verify /tmp/usdc.json
+```
+
+**3. 프로그램을 빌드하고 바이트를 검사합니다.** Solana 테스트 VM과 Z3 솔버가 필요합니다.
 
 ```bash
 python3 -m pip install --only-binary=:all: -r native/requirements-replay.txt
+python3 -m pip install z3-solver
+./crust compile native/examples/counter.crust --target sbpf-counter --out /tmp/counter.so
+./crust verify-artifact /tmp/counter.so --abi counter --spec counter.crust --out /tmp/counter.json
 ```
 
-<a id="prove"></a>
-
-### 2. 증명
-
-다음 명령은 x402 정산 명세를 증명하고 영수증을 씁니다.
+**4. 클라이언트를 생성합니다.** Crust ABI, Anchor IDL 또는 Rootbit 매니페스트를 입력으로 사용합니다.
 
 ```bash
-./crust prove chains/demos/x402_settlement.crust --out /tmp/x402_settlement.receipt.json
-./crust verify /tmp/x402_settlement.receipt.json
-./crust verify chains/demos/receipts/x402_settlement.receipt.json
-lean -DwarningAsError=true native/X402Settlement.lean
-```
-
-명세는 의무 19개를 선언합니다. `main`에 커밋된 영수증은 **19 / 19** 증명, 실패 0, 미시도 0입니다. 충실도 레이블은 `model-level`입니다. 검사기는 Lean 4.36.0입니다.
-
-| 필드 | 값 |
-| --- | --- |
-| 스키마 | `crust/verification-receipt/v1` |
-| 판정 | `proved` |
-| 의무 | **19 / 19** proved, 0 failed, 0 not attempted |
-| 충실도 | `model-level` |
-| 검사기 | Lean 4.36.0 |
-| 소스 SHA-256 | `de639764a48a77bac0f66f168a808c3cef8af6debffc37699ad793d0c09a7d0d` |
-
-커밋된 파일은 [`chains/demos/receipts/x402_settlement.receipt.json`](../../chains/demos/receipts/x402_settlement.receipt.json)입니다.
-
-<a id="verify"></a>
-
-### 3. 검증
-
-`verify`는 영수증에 포함된 소스를 다시 컴파일하고 커널을 다시 실행합니다. 종료 코드 0은 영수증 재검사가 통과했다는 뜻입니다. 이 명령은 프로그램을 배포하지 않습니다.
-
-<a id="export"></a>
-
-### 4. IDL과 클라이언트 내보내기
-
-커밋된 픽스처 [`fixtures/rootbit-abi-1/v1/`](../../fixtures/rootbit-abi-1/v1/)를 사용합니다. 매니페스트는 [`manifest.rootbit-abi-1.json`](../../fixtures/rootbit-abi-1/v1/manifest.rootbit-abi-1.json)입니다. 같은 절차는 [`ABI-SUBSET.md`](../../fixtures/rootbit-abi-1/v1/ABI-SUBSET.md)에 있습니다.
-
-```bash
-./crust idl-import fixtures/rootbit-abi-1/v1/manifest.rootbit-abi-1.json --check
-./crust idl-import fixtures/rootbit-abi-1/v1/manifest.rootbit-abi-1.json --json > /tmp/vault.abi.json
-./crust idl-export /tmp/vault.abi.json --format anchor > /tmp/vault.idl.json
-./crust idl-export /tmp/vault.abi.json --format codama > /tmp/vault.codama.json
-./crust client-gen /tmp/vault.abi.json --out-dir /tmp/vault-clients
-```
-
-| 명령 | 입력 | 출력 |
-| --- | --- | --- |
-| `idl-import --check` | `manifest.rootbit-abi-1.json` | 터미널의 검사. 새 파일은 없습니다. |
-| `idl-import --json` | 같은 매니페스트 | 표준 출력의 `crust/anchor-abi/v1` 매니페스트 |
-| `idl-export --format anchor` | `/tmp/vault.abi.json` | Anchor 0.30+ IDL JSON |
-| `idl-export --format codama` | `/tmp/vault.abi.json` | Codama JSON |
-| `client-gen --out-dir` | `/tmp/vault.abi.json` | `rust/`, `cpi/`(`#![no_std]`), `ts/` |
-
-이 파일을 가져와도 `.crust` 골격은 쓰지 않습니다. 클라이언트는 명령 바이트와 계정 메타를 담습니다. 서명하지 않고, RPC를 열지 않으며, 트랜잭션을 보내지 않습니다.
-
-같은 명령은 x402 ABI와 초안 AMM의 Anchor IDL도 받습니다.
-
-```bash
-./crust idl-import fixtures/anchor/draft_amm.idl.json --check
-./crust idl-import fixtures/anchor/x402_settlement.idl.json --json > /tmp/x402.abi.json
-./crust idl-export sdk/x402-settlement/abi.json --format anchor --out /tmp/x402_settlement.idl.json
-./crust idl-export sdk/x402-settlement/abi.json --format codama --out /tmp/x402_settlement.codama.json
 ./crust client-gen sdk/x402-settlement/abi.json --out-dir /tmp/x402-clients
-./crust client-gen fixtures/rootbit/decisions.abi.json --out-dir /tmp/decisions-clients
 ```
 
-안내: [Anchor IDL](../../docs/anchor-idl.md), [클라이언트 생성](../../docs/client-gen.md), [측정](../../docs/crust-bench.md).
+[쉬운 영어로 된 빠른 시작](../../GETTING_STARTED.md)과 [AI 에이전트용 안내서](../../CRUST.md)도 있습니다.
 
-<a id="bench"></a>
-
-### 5. 측정
-
-먼저 1단계를 끝냅니다. 다음 명령은 초안 AMM을 컴파일하고, ELF를 프로파일하며, 두 데모를 LiteSVM에서 다시 실행합니다.
-
-```bash
-./crust compile native/examples/draft_amm.crust --target sbpf-draft-amm --out /tmp/draft_amm.so
-./crust cu-report /tmp/draft_amm.so
-./crust bench draft-amm
-./crust bench schedule-b --json --out /tmp/schedule-b.bench.json
-```
-
-## `.crust` 명세
-
-수락 술어와 보존 쌍은 [`chains/demos/x402_settlement.crust`](../../chains/demos/x402_settlement.crust)에 있습니다.
-
-```crust
-// Crust chain spec: hardened x402 A2A escrow and exact-payment settlement.
-//
-// The helpers are the admission predicates for create / release / refund /
-// record. Obligations are statements about those predicates in the Lean
-// model emitted by `crust prove`. They are model-level: they do not prove
-// a deployed program, a facilitator, or a live payment.
-spec x402_settlement {
-  chain solana;
-
-  fn conserveSplit(recipient: u64, fee: u64, escrow: u64) -> bool {
-    recipient + fee == escrow
-  }
-
-  fn admitRelease(pending: bool, callerIsSender: bool, callerIsArbiter: bool,
-                  recipientOwnerOk: bool, nonceFresh: bool, beforeExpiry: bool) -> bool {
-    pending && (callerIsSender || callerIsArbiter) && recipientOwnerOk && nonceFresh && beforeExpiry
-  }
-
-  fn admitRefund(pending: bool, expired: bool, refundToSender: bool) -> bool {
-    pending && expired && refundToSender
-  }
-
-  fn exactBind(paid: u64, required: u64, mintOk: bool, payToOk: bool, nonceFresh: bool) -> bool {
-    required > 0 && paid == required && mintOk && payToOk && nonceFresh
-  }
-
-  fn admitCreate(amount: u64, expiresAt: u64, now: u64, nonceFresh: bool) -> bool {
-    amount > 0 && expiresAt > now && nonceFresh
-  }
-
-  obligation conservation_holds {
-    statement: "∀ (recipient fee escrow : Nat), conserveSplit recipient fee escrow = true → recipient + fee = escrow";
-    proof: "by intro recipient fee escrow h; simp [conserveSplit] at h; exact h";
-  }
-
-  obligation conservation_rejects_mismatch {
-    statement: "∀ (recipient fee escrow : Nat), recipient + fee ≠ escrow → conserveSplit recipient fee escrow = false";
-    proof: "by intro recipient fee escrow h; simp [conserveSplit, h]";
-  }
-```
-
-## Lean 4 증명
-
-독립 모델은 [`native/X402Settlement.lean`](../../native/X402Settlement.lean)입니다. 정리는 26개이고 `sorry`는 없습니다. 다음 발췌는 검사된 수수료부터 `split_conserves`까지의 보존입니다.
-
-```lean
-/-- Checked fee: `amount * feeBps` must fit in `u64`, then floor-divide by 10_000. -/
-def checkedFee (amount feeBps : Nat) : Option Nat :=
-  if 0 < amount ∧ amount < U64_BOUND ∧ feeBps ≤ FEE_BPS_MAX ∧
-      amount * feeBps < U64_BOUND then
-    some ((amount * feeBps) / FEE_BPS_MAX)
-  else none
-
-/-- Split escrow into recipient proceeds and fee. Fails closed on overflow. -/
-def split (amount feeBps : Nat) : Option (Nat × Nat) :=
-  match checkedFee amount feeBps with
-  | none => none
-  | some fee =>
-    if fee ≤ amount ∧ (amount - fee) + fee = amount then
-      some (amount - fee, fee)
-    else none
-
-def createEscrow (sender recipient arbiter mint amount feeBps nonce signatureHash
-    expiresAt now : Nat) (ledger : Ledger) : Option (Escrow × Ledger) :=
-  if sender ≠ 0 ∧ recipient ≠ 0 ∧ mint ≠ 0 ∧ 0 < amount ∧ amount < U64_BOUND ∧
-      feeBps ≤ FEE_BPS_MAX ∧ now < expiresAt ∧ unused ledger nonce signatureHash = true then
-    some ({ sender, recipient, arbiter, mint, amount, feeBps, nonce, signatureHash,
-            status := PENDING, expiresAt }, ledger)
-  else none
-
-def releaseEscrow (escrow : Escrow) (caller recipientOwner mint now : Nat)
-    (ledger : Ledger) : Option (Escrow × Nat × Nat × Ledger) :=
-  if escrow.status = PENDING ∧ now < escrow.expiresAt ∧
-      (caller = escrow.sender ∨ caller = escrow.arbiter) ∧
-      recipientOwner = escrow.recipient ∧ mint = escrow.mint ∧
-      unused ledger escrow.nonce escrow.signatureHash = true then
-    match split escrow.amount escrow.feeBps with
-    | none => none
-    | some (recipientAmount, feeAmount) =>
-      some ({ escrow with status := RELEASED }, recipientAmount, feeAmount,
-            consume ledger escrow.nonce escrow.signatureHash)
-  else none
-
-def refundEscrow (escrow : Escrow) (caller refundTo now : Nat) : Option Escrow :=
-  if escrow.status = PENDING ∧ escrow.expiresAt ≤ now ∧
-      refundTo = escrow.sender ∧ caller = escrow.sender then
-    some { escrow with status := REFUNDED }
-  else none
-
-def recordPayment (payment : Payment) (ledger : Ledger) : Option Ledger :=
-  if 0 < payment.required ∧ payment.paid = payment.required ∧
-      payment.mint = payment.requiredMint ∧ payment.payTo = payment.requiredPayTo ∧
-      unused ledger payment.nonce payment.signatureHash = true then
-    some (consume ledger payment.nonce payment.signatureHash)
-  else none
-
-/-! ## Conservation -/
-
-theorem fee_le_amount (amount feeBps fee : Nat)
-    (h : checkedFee amount feeBps = some fee) : fee ≤ amount := by
-  unfold checkedFee at h
-  split at h
-  · next hg =>
-    cases h
-    have hbps : feeBps ≤ FEE_BPS_MAX := hg.2.2.1
-    have hdiv : (amount * feeBps) / FEE_BPS_MAX ≤ (amount * FEE_BPS_MAX) / FEE_BPS_MAX :=
-      Nat.div_le_div_right (Nat.mul_le_mul_left amount hbps)
-    have hsimp : (amount * FEE_BPS_MAX) / FEE_BPS_MAX = amount :=
-      Nat.mul_div_cancel amount (by decide : 0 < FEE_BPS_MAX)
-    exact Nat.le_trans hdiv (Nat.le_of_eq hsimp)
-  · contradiction
-
-theorem split_conserves (amount feeBps recipient fee : Nat)
-    (h : split amount feeBps = some (recipient, fee)) :
-    recipient + fee = amount ∧ fee ≤ amount := by
-  unfold split at h
-  cases hf : checkedFee amount feeBps with
-  | none => simp [hf] at h
-  | some fee' =>
-    simp [hf] at h
-    by_cases hg : fee' ≤ amount ∧ (amount - fee') + fee' = amount
-    · simp [hg] at h
-      rcases h with ⟨hr, hfee⟩
-      subst hr hfee
-      exact ⟨hg.2, fee_le_amount amount feeBps fee' hf⟩
-    · simp [hg] at h
-```
-
-파일 전체는 `lean -DwarningAsError=true native/X402Settlement.lean`으로 검사합니다. 이 모델은 생성된 ELF 바이트의 증명이 아닙니다.
-
-## 대조가 끝난 측정
+## 전체 구성
 
 <p align="center">
-  <img src="../../docs/assets/crust-benchmarks.svg" alt="풀 규모별 평균 CU: 여덟 규모 모두에서 Crust main이 Rootbit 3.5보다 낮고 패배는 없다" width="100%">
+  <img src="../assets/readme-lanes.svg" alt="세 가지 독립된 작업 흐름. 모델 증명: 명세, prove, 영수증, verify. 프로그램 빌드와 검사: 커널, compile, verify-artifact, bench. 클라이언트 생성: ABI 또는 IDL, idl-export, client-gen." width="100%">
 </p>
 
-802회 스왑 영수증은 [`native/receipts/draft-amm-802.json`](../../native/receipts/draft-amm-802.json)입니다. 현재 `sbpf-draft-amm` 이미지에 대한 `cu-report`가 이 해시를 재현합니다.
+이 작업 흐름들은 서로 독립적입니다. 명세를 증명해도 컴파일되지 않고, 프로그램을 컴파일해도 증명되지 않습니다. 네이티브 컴파일은 임의의 Crust 코드가 아니라 [정해진 14가지 프로그램 형태](../language.md)만 받습니다. 목록은 `./crust build --list-targets`로 확인하세요.
 
-| 항목 | 값 |
-| --- | --- |
-| 802회 스왑의 패배 | **0** |
-| ELF | **4,744바이트**, 명령 570개, 스택 접근 0 |
-| SHA-256 | `c30498e7d726846a1e931466e968a7621089cec0ffe44e4b5df8890a5612f56c` |
-| 초기화 | **37 CU** |
-| 저장소 안 500K·100회 스왑 | 평균 **73.0 CU** |
-
-| 풀(한쪽) | Crust #112 평균 | Rootbit 3.5 평균 | Crust main 평균 | W/T/L |
-| --- | ---: | ---: | ---: | ---: |
-| 500K | 109.50 | 121.00 | **73.00** | 100/0/0 |
-| 5M | 109.50 | 121.00 | **73.00** | 100/0/0 |
-| 50M | 109.50 | 121.00 | **73.00** | 100/0/0 |
-| 500M | 109.50 | 121.00 | **73.00** | 100/0/0 |
-| 5B | 130.29 | 121.00 | **78.04** | 100/0/0 |
-| 50B | 206.81 | 176.25 | **158.35** | 100/0/0 |
-| 500B | 209.79 | 179.37 | **171.01** | 91/9/0 |
-| 5T | 211.68 | 180.16 | **173.95** | 80/20/0 |
-
-| 시작 Y | Crust #112 | Rootbit 3.5 | Crust main |
-| --- | ---: | ---: | ---: |
-| 4,294,967,295 (`2^32 − 1`) | 106 CU | 118 CU | **72 CU** |
-| 4,294,967,296 (`2^32`) | 139 CU | 118 CU | **80 CU** |
-
-X는 5,000,000,000에서 시작합니다. 입력량은 454,805,675입니다. 최소 출력량은 357,116,778입니다.
-
-Crust CU는 로컬 solders 0.29.0입니다. Rootbit CU는 고정된 CSV의 `rootbit_cu` 열입니다(Rootbit v3.5 후보, LiteSVM 0.13.1). 이 재실행은 Rootbit ELF를 읽지 않습니다. W/T/L은 스왑마다 셉니다. 무승부는 CU가 같은 것이며 패배가 아닙니다. 802회 스왑은 모두 기대한 풀 상태와 일치했습니다.
-
-| 데모 | ELF | 명령 수 | 수락 CU(평균 / 최소 / 최대) | 거부 CU(평균 / 최소 / 최대) | 통과 |
-| --- | ---: | ---: | --- | --- | --- |
-| `draft-amm` | 4,744 B | 570 | 72.6311 / 37 / 74 (103) | 46.25 / 28 / 63 (4) | yes |
-| `schedule-b` | 1,648 B | 189 | 117.7368 / 115 / 141 (19) | 26.0 / 26 / 26 (1) | yes |
-
-초안 AMM의 SHA-256은 `c30498e7d726846a1e931466e968a7621089cec0ffe44e4b5df8890a5612f56c`입니다. Schedule B의 SHA-256은 `96c4eb644fb3108c786cf516e5948ec1bf7e91d6c24b1d381386dab0d13d3d8b`입니다.
-
-이 CU를 14개 금융 작업 묶음과 섞지 마십시오. 그 ELF는 별개입니다. 10,184 B, 평균 CU **154.4093**, Rootbit v2.5.0 평균 CU **237.2446**, 커밋 `e582f7d8cfd868076718add547b241a0d04b6fce`에서 **140,000**승, 무승부 0, 패배 0. 그 이후 Rootbit 빌드는 더 작습니다. 이 저장소는 그 이후 빌드에 대한 측정을 보고하지 않습니다. 초안 AMM 표는 v3.5 후보 CSV이며, 커널과 VM이 다릅니다.
-
-재현: [benchmarks/draft-amm-802](../../benchmarks/draft-amm-802/README.md). 금융 묶음 영수증: [`native/receipts/finance-full-14-op.json`](../../native/receipts/finance-full-14-op.json).
-
-| 측정 | 커밋된 결과 | 위치 |
+| 하고 싶은 일 | 명령 | 안내 |
 | --- | --- | --- |
-| CTC1 토큰 전송 대 Pinocchio 0.10.2 | **880 B**, 수락 CU **95** | [benchmarks/ctc1-pinocchio](../../benchmarks/ctc1-pinocchio/README.md) |
-| 검사가 있는 5항 내적 | 명령 하한의 664 B ELF | [docs/dot-product-cu.md](../../docs/dot-product-cu.md) |
+| 명세의 규칙 증명 | `crust prove`, `crust verify` | [툴체인](../crust-toolchain.md) |
+| C 함수의 버그를 찾거나 없음을 증명 | `crust prove-c`, `crust verify-c` | [Crust-C 예제](../../fixtures/crust-c/swap_quote/README.md) |
+| sBPF v3 프로그램 빌드 | `crust compile` | [언어와 타깃](../language.md) |
+| 컴파일된 `.so` 검사 | `crust verify-artifact` | [산출물 검증](../verify-artifact.md) |
+| 컴퓨트 유닛 사용처 확인 | `crust cu-report`, `crust bench` | [CU 보고서](../cu-report.md), [bench](../crust-bench.md) |
+| IDL 변환과 클라이언트 생성 | `crust idl-import`, `idl-export`, `client-gen` | [IDL](../anchor-idl.md), [클라이언트](../client-gen.md) |
+| Rootbit 프로그램 다루기 | `crust rootbit-compile`, `rootbit-audit` | [Rootbit 브리지](../rootbit-bridge.md) |
 
-## 라이선스
+<a id="what-is-proved"></a>
 
-Copyright © 2026 Solana Clawd. 모든 권리를 보유합니다.
+## 증명된 내용
 
-이 공개 저장소는 독점 소프트웨어입니다. 공개된 아이디어와 피드백은 환영합니다. 소스의 사용, 수정, 배포는 [라이선스](../../LICENSE)를 따릅니다. 이 프리뷰는 라이브 어댑터, 트랜잭션 서명, 정산, 자산 보관, 체인 배포를 제공하지 않습니다. 민감한 사항은 [SECURITY.md](../../SECURITY.md)로 보고하십시오. 공동체 규범: [CODE_OF_CONDUCT.md](../../CODE_OF_CONDUCT.md). 기여 규칙: [CONTRIBUTING.md](../../CONTRIBUTING.md).
+증명은 그 증명이 명시한 대상에만 적용됩니다. 이 저장소에 있는 증거의 종류와 각각의 한계는 다음과 같습니다.
 
-<p align="center"><strong>CRUST — 명세를 작성한다. 증거를 확인한다.</strong></p>
+| 증거 | 다루는 범위 | 다루지 않는 범위 | 예 |
+| --- | --- | --- | --- |
+| **모델 증명** | Lean 4가 명세에 관한 명제를 검사 | 컴파일된 프로그램 | [x402 정산](../x402-settlement.md): 의무 19개 중 19개 |
+| **C 부분집합 증명** | Lean 4가 Crust의 C11 모델에서 C 함수를 검사 | C 컴파일러가 만든 기계어 | [`swap_quote`](../../fixtures/crust-c/swap_quote/README.md): 오버플로 버그를 찾고 수정본을 증명 |
+| **바이트코드 검사** | ELF와 명세가 어긋나는 입력을 Z3가 찾지 못함 | 컴퓨트 유닛, 시스템 호출, CPI, 런타임 | Counter, [금융 연산 두 가지](../../verify/receipts/finance-proofs.json), 알 수 없는 오피코드 |
+| **특정 ELF 증명** | Lean 4가 특정 880바이트 전송 프로그램을 검사 | 로더, 그리고 증명이 전제하는 sBPF 규칙 | [CTC1 전송](../crust-token-native.md) |
+| **로컬 측정** | 테스트 VM에서 명시된 입력의 컴퓨트 유닛 | 그 밖의 입력, 수수료, 실제 네트워크 동작 | [벤치마크](#benchmarks) |
+
+컴파일러 자체는 검증되지 않았으며, 이 가운데 어떤 것도 보안 감사가 아닙니다.
+
+<a id="native-solana-compute"></a>
+
+<a id="benchmarks"></a>
+
+## 벤치마크
+
+<p align="center">
+  <img src="../assets/readme-bench.svg" alt="평균 컴퓨트 유닛이며 낮을수록 좋습니다. 토큰 전송: Crust 95, Pinocchio 127. 금융: Crust 154.4, Rootbit 237.2. 500K 풀의 Draft AMM: Crust 73, Rootbit 121." width="100%">
+</p>
+
+승인된 토큰 전송, 모든 금융 사례, AMM 스왑의 평균 컴퓨트 유닛입니다. 각 행은 서로 다른 프로그램이고 테스트 세트도 다르므로 행끼리 비교하지 마세요.
+
+| 프로그램 | Crust | 비교 대상 | 결과 | 증거 |
+| --- | ---: | ---: | --- | --- |
+| 토큰 전송 | **95 CU**, 880 B | Pinocchio 0.10.2: 127 CU, 1,688 B | 빌드마다 147개 사례 | [방법](../../benchmarks/ctc1-pinocchio/README.md) |
+| 금융 연산 14가지 | **154.4 CU**, 10,184 B | Rootbit v2.5.0: 237.2 CU, 10,248 B | 140,000개 사례 모두에서 더 낮음 | [영수증](../../native/receipts/finance-full-14-op.json) |
+| Draft AMM, 500K~5T 풀 | **73.0~174.0 CU**, 4,744 B | Rootbit v3.5 candidate: 121.0~180.2 CU | 771건 더 낮음, 29건 같음, 0건 더 높음 | [영수증](../../native/receipts/draft-amm-802.json) |
+
+수치를 인용할 때는 다음 한계를 함께 밝혀 주세요.
+
+- **AMM 비교에는 두 가지 VM 버전이 쓰였습니다.** Crust는 solders 0.29.0에서 실행했습니다. Rootbit 수치는 LiteSVM 0.13.1로 측정해 공개된 [0sumTX 데이터 세트](https://github.com/0sumTX/rootbit-amm-replay/blob/443a66affb037ba8a357e188c9227373f999d4f2/results/pool-sizes.csv)에서 가져왔습니다.
+- **금융 비교 대상은 이전 버전의 Rootbit입니다.** 이후 버전은 측정하지 않았습니다.
+- **토큰 전송은 범위가 좁은 프로그램 하나입니다.** 프레임워크 전체를 비교한 것이 아닙니다.
+
+<details>
+<summary><strong>풀 규모별 Draft AMM 결과</strong></summary>
+
+규모마다 스왑이 100회입니다. 2^32 − 1과 2^32에서의 경계 스왑 두 번을 더해 영수증은 총 802회입니다. 이 두 번은 72 CU와 80 CU가 들었고, Rootbit은 둘 다 118입니다.
+
+| 풀(한쪽) | Crust 평균 CU | Rootbit 평균 CU | 더 낮음 / 같음 / 더 높음 |
+| --- | ---: | ---: | ---: |
+| 500K | 73.00 | 121.00 | 100 / 0 / 0 |
+| 5M | 73.00 | 121.00 | 100 / 0 / 0 |
+| 50M | 73.00 | 121.00 | 100 / 0 / 0 |
+| 500M | 73.00 | 121.00 | 100 / 0 / 0 |
+| 5B | 78.04 | 121.00 | 100 / 0 / 0 |
+| 50B | 158.35 | 176.25 | 100 / 0 / 0 |
+| 500B | 171.01 | 179.37 | 91 / 9 / 0 |
+| 5T | 173.95 | 180.16 | 80 / 20 / 0 |
+
+ELF SHA-256: `c30498e7d726846a1e931466e968a7621089cec0ffe44e4b5df8890a5612f56c`. [실행을 재현](../../benchmarks/draft-amm-802/README.md)하거나 `./crust bench draft-amm`으로 저장소의 작은 세트를 다시 실행할 수 있습니다.
+
+</details>
+
+## 저장소 구성
+
+| 경로 | 내용 |
+| --- | --- |
+| [`crustcli/`](../../crustcli/), [`compiler/`](../../compiler/) | `crust` 명령, 파서, 타입 검사기, sBPF 백엔드 |
+| [`chains/`](../../chains/) | Solana, Bitcoin, Ethereum, Zcash, Cardano 명세. Solana를 제외한 네 가지는 모델만 제공 |
+| [`native/`](../../native/) | sBPF 예제 소스, Lean 모델, 벤치마크 영수증 |
+| [`verify/`](../../verify/) | 바이트코드 검사기 |
+| [`crust_c/`](../../crust_c/) | C11 부분집합 분석기와 증명기 |
+| [`sdk/`](../../sdk/) | x402 정산과 CTC1 토큰용으로 생성된 클라이언트 |
+| [`fixtures/rootbit-abi-1/`](../../fixtures/rootbit-abi-1/) | Rootbit 테스트 픽스처: [v1](../../fixtures/rootbit-abi-1/v1/ABI-SUBSET.md)은 어댑터용, [v2](../../fixtures/rootbit-abi-1/v2/README.md)는 Rootbit 컴파일러가 내보낸 것 |
+| [`studio/`](../../studio/), [`editors/vscode/`](../../editors/vscode/README.md) | 로컬 브라우저 편집기와 VS Code 지원 |
+
+다른 체인에서 오셨나요? [이 안내서](../COMING-FROM.md)부터 시작하세요. 나머지는 모두 [문서 색인](../INDEX.md)에 있습니다.
+
+## 배포
+
+증명, 컴파일, 검사, 벤치마크 명령은 로컬에서 실행되며 트랜잭션에 서명하거나 전송하지 않습니다.
+
+`crust solana`는 예외입니다. 키 쌍을 만들고, 테스트용 SOL을 요청하고, 컴파일된 프로그램을 EdgeNet, Devnet 또는 Mainnet에 배포할 수 있습니다. Mainnet 배포에는 `--confirm-mainnet`이 필요합니다. 네이티브 타깃은 실험 단계이며 감사를 받지 않았으므로 실제 자금을 맡기지 마세요.
+
+<a id="ci-workflows"></a>
+
+## 테스트
+
+```bash
+python3 -m unittest -q
+python3 -m unittest discover -s conformance/tests -p 'check_*.py' -q
+```
+
+CI는 [금융 회귀](https://github.com/Solizardking/Crust/actions/workflows/finance-regression.yml), [네이티브 성능](https://github.com/Solizardking/Crust/actions/workflows/native-performance.yml), [Solana 준비 상태](https://github.com/Solizardking/Crust/actions/workflows/solana-readiness.yml) 검사도 실행합니다. 일부는 관련 파일이 바뀔 때만 실행됩니다.
+
+## 의견, 보안, 라이선스
+
+아이디어와 버그 제보는 [issues](https://github.com/Solizardking/Crust/issues)에서 환영합니다. 코드를 기여하려면 먼저 서면 합의가 필요하며, 자세한 내용은 [CONTRIBUTING.md](../../CONTRIBUTING.md)에 있습니다. 보안 문제는 [SECURITY.md](../../SECURITY.md)를 통해 비공개로 알려 주세요.
+
+Copyright © 2026 Solana Clawd. All rights reserved. Crust는 독점 소프트웨어이며, 공개되어 있다고 해서 사용 라이선스가 부여되는 것은 아닙니다. Crust는 Solana Foundation 및 Solana Labs와 독립적입니다.
+
+**다른 언어:** [English](../../README.md) · [Deutsch](../../README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [中文](README.zh-CN.md) · [日本語](README.ja.md). 이 페이지는 번역본이며 영어판보다 오래되었을 수 있습니다. 내용이 다르면 영어판이 우선합니다.

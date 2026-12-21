@@ -1,323 +1,210 @@
 <p align="center">
-  <img src="../../docs/assets/crust-hero.svg" alt="Crust：.crust 规格经 Lean 4 生成 sBPF v3、IDL 与客户端" width="100%">
+  <img src="../assets/readme-hero.svg" alt="Crust。编写规格，核对证据。usdc_checkout 规格的 3 / 3 项义务已在模型层面得到证明。" width="100%">
 </p>
-
-<p align="center">
-  <a href="../../README.md">English</a>
-  · <a href="../../README.de.md">Deutsch</a>
-  · <a href="../../GETTING_STARTED.md">Universal Quickstart</a>
-  · <a href="README.es.md">Español</a>
-  · <a href="README.fr.md">Français</a>
-  · <a href="README.zh-CN.md"><strong>中文</strong></a>
-  · <a href="README.ja.md">日本語</a>
-  · <a href="README.ko.md">한국어</a>
-</p>
-
-> **Crust 是一条经过形式化验证的 Solana sBPF v3 工具链。** 规格写一次，用 Lean 4 证明，再生成 sBPF v3 二进制、Anchor/Codama IDL，以及 Rust 与 TypeScript 客户端。
 
 <p align="center">
   <a href="https://github.com/Solizardking/Crust/actions/workflows/preview-check.yml"><img src="https://github.com/Solizardking/Crust/actions/workflows/preview-check.yml/badge.svg" alt="Preview checks"></a>
   <a href="https://github.com/Solizardking/Crust/actions/workflows/x402-settlement.yml"><img src="https://github.com/Solizardking/Crust/actions/workflows/x402-settlement.yml/badge.svg" alt="x402 settlement"></a>
-  <a href="https://github.com/Solizardking/Crust/actions/workflows/ctc1-developer-preview.yml"><img src="https://github.com/Solizardking/Crust/actions/workflows/ctc1-developer-preview.yml/badge.svg" alt="CTC1 Rust developer preview"></a>
+  <a href="https://github.com/Solizardking/Crust/actions/workflows/ctc1-developer-preview.yml"><img src="https://github.com/Solizardking/Crust/actions/workflows/ctc1-developer-preview.yml/badge.svg" alt="CTC1 developer preview"></a>
 </p>
-
-开发者预览。专有软件：仓库公开可见并不授予许可。运行或贡献代码之前，请阅读[许可](../../LICENSE)。
-
-证明检查的是模型。`crust bench` 的结果是在合成输入上的本地测量。本仓库没有部署任何程序。这些数字不是网络手续费，不是审计结论，也不是公开排名。
-
-完整英文说明见 [README.md](../../README.md)。简化技术英语入门见 [GETTING_STARTED.md](../../GETTING_STARTED.md)。文档索引见 [docs/INDEX.md](../../docs/INDEX.md)。
 
 <p align="center">
-  <img src="../../docs/assets/crust-pipeline.svg" alt="工具链阶段：规格、证明、验证、sBPF v3、IDL、客户端、基准" width="100%">
+  <a href="#quickstart"><strong>快速入门</strong></a>
+  · <a href="#what-is-proved">证明了什么</a>
+  · <a href="#benchmarks">基准测试</a>
+  · <a href="../INDEX.md">文档</a>
+  · <a href="https://crust.lean.trading">网站</a>
 </p>
 
-## 入门
+# Crust
 
-每条命令都在仓库根目录执行。`./crust` 与 `python3 -m crustcli` 是同一个程序。不需要钱包，也不需要 RPC 端点。
+Crust 是面向 Solana 程序的语言和工具链，让程序规则可以被检查。把规则写进 `.crust` 文件，由 Lean 4 证明。另外，您可以把受支持的程序编译成小巧的 sBPF v3 二进制文件，检查这些文件，并生成 Rust 和 TypeScript 客户端。
 
-<a id="install"></a>
+每个结果都附有一份收据，写明检查了什么、没有检查什么。
 
-### 1. 安装
+> [!IMPORTANT]
+> Crust 是开发者预览版，属于专有软件。您可以阅读本仓库，但运行或复用代码需要书面许可。请参阅[许可](../../LICENSE)。
 
-使用 Python 3.10 或更高版本。LiteSVM 依赖由 [`native/requirements-replay.txt`](../../native/requirements-replay.txt) 固定为 `solders==0.29.0`。运行 `./crust prove` 需要 Lean 4.36.0。[`lean-toolchain`](../../lean-toolchain) 中的一行是 `leanprover/lean4:v4.36.0`。
+## 示例
+
+这条结账规则规定：只有付款已最终确认，铸币地址、商户和参考号都匹配，并且金额完全一致时，订单才算完成：
+
+```crust
+spec usdc_checkout {
+  chain solana;
+  fn fulfill(finalized: bool, mintOk: bool, merchantOk: bool, referenceOk: bool,
+             paid: u64, due: u64) -> bool {
+    finalized && mintOk && merchantOk && referenceOk && due > 0 && paid == due
+  }
+  obligation wrong_mint_denied {
+    statement: "∀ (f m r : Bool) (paid due : Nat), fulfill f false m r paid due = false";
+    proof: "by intros; simp [fulfill]";
+  }
+  // two more obligations in chains/demos/usdc_checkout.crust
+}
+```
+
+```console
+$ ./crust prove chains/demos/usdc_checkout.crust --out /tmp/usdc.json
+wrong_mint_denied: proved via lean-local
+quote_match: proved via lean-local
+one_usdc_fixture: proved via lean-local
+receipt -> /tmp/usdc.json
+VERIFIED: 3/3 obligations proved (model-level)
+```
+
+<a id="crust-for-solanasvm-developers"></a>
+
+<a id="quickstart"></a>
+
+## 快速入门
+
+请在仓库根目录运行以下命令。需要 Python 3.10 或更高版本，不需要钱包，也不需要 RPC 端点。
+
+**1. 检查规格。** 只用到 Python 标准库。
+
+```bash
+./crust check chains/demos/usdc_checkout.crust
+```
+
+**2. 证明规格。** 安装 [`lean-toolchain`](../../lean-toolchain) 中指定的 Lean 4.36.0，然后运行：
+
+```bash
+./crust prove chains/demos/usdc_checkout.crust --out /tmp/usdc.json
+./crust verify /tmp/usdc.json
+```
+
+**3. 构建程序并检查其字节。** 需要 Solana 测试虚拟机和 Z3 求解器：
 
 ```bash
 python3 -m pip install --only-binary=:all: -r native/requirements-replay.txt
+python3 -m pip install z3-solver
+./crust compile native/examples/counter.crust --target sbpf-counter --out /tmp/counter.so
+./crust verify-artifact /tmp/counter.so --abi counter --spec counter.crust --out /tmp/counter.json
 ```
 
-<a id="prove"></a>
-
-### 2. 证明
-
-下面的命令证明 x402 结算规格，并写出收据：
+**4. 生成客户端**，来源可以是 Crust ABI、Anchor IDL 或 Rootbit 清单：
 
 ```bash
-./crust prove chains/demos/x402_settlement.crust --out /tmp/x402_settlement.receipt.json
-./crust verify /tmp/x402_settlement.receipt.json
-./crust verify chains/demos/receipts/x402_settlement.receipt.json
-lean -DwarningAsError=true native/X402Settlement.lean
-```
-
-该规格声明 19 条证明义务。`main` 上已提交的收据为 **19 / 19** 已证明，0 失败，0 未尝试。保真度标签是 `model-level`。检查器是 Lean 4.36.0。
-
-| 字段 | 值 |
-| --- | --- |
-| 模式 | `crust/verification-receipt/v1` |
-| 结论 | `proved` |
-| 证明义务 | **19 / 19** proved, 0 failed, 0 not attempted |
-| 保真度 | `model-level` |
-| 检查器 | Lean 4.36.0 |
-| 源文件 SHA-256 | `de639764a48a77bac0f66f168a808c3cef8af6debffc37699ad793d0c09a7d0d` |
-
-已提交文件：[`chains/demos/receipts/x402_settlement.receipt.json`](../../chains/demos/receipts/x402_settlement.receipt.json)。
-
-<a id="verify"></a>
-
-### 3. 验证
-
-`verify` 会重新编译收据中嵌入的源码，并再次运行内核。退出码 0 表示收据通过检查。该命令不会部署程序。
-
-<a id="export"></a>
-
-### 4. 导出 IDL 与客户端
-
-使用已提交的测试夹具目录 [`fixtures/rootbit-abi-1/v1/`](../../fixtures/rootbit-abi-1/v1/)。清单文件是 [`manifest.rootbit-abi-1.json`](../../fixtures/rootbit-abi-1/v1/manifest.rootbit-abi-1.json)。同样的步骤写在 [`ABI-SUBSET.md`](../../fixtures/rootbit-abi-1/v1/ABI-SUBSET.md)。
-
-```bash
-./crust idl-import fixtures/rootbit-abi-1/v1/manifest.rootbit-abi-1.json --check
-./crust idl-import fixtures/rootbit-abi-1/v1/manifest.rootbit-abi-1.json --json > /tmp/vault.abi.json
-./crust idl-export /tmp/vault.abi.json --format anchor > /tmp/vault.idl.json
-./crust idl-export /tmp/vault.abi.json --format codama > /tmp/vault.codama.json
-./crust client-gen /tmp/vault.abi.json --out-dir /tmp/vault-clients
-```
-
-| 命令 | 输入 | 输出 |
-| --- | --- | --- |
-| `idl-import --check` | `manifest.rootbit-abi-1.json` | 终端上的检查结果。不写新文件。 |
-| `idl-import --json` | 同一份清单 | 标准输出上的 `crust/anchor-abi/v1` 清单 |
-| `idl-export --format anchor` | `/tmp/vault.abi.json` | Anchor 0.30+ IDL JSON |
-| `idl-export --format codama` | `/tmp/vault.abi.json` | Codama JSON |
-| `client-gen --out-dir` | `/tmp/vault.abi.json` | `rust/`、`cpi/`（`#![no_std]`）与 `ts/` |
-
-导入该文件不会写出 `.crust` 骨架。客户端只打包指令字节和账户元数据。它们不签名、不打开 RPC、也不提交交易。
-
-同一组命令也接受 x402 ABI 与草稿 AMM 的 Anchor IDL：
-
-```bash
-./crust idl-import fixtures/anchor/draft_amm.idl.json --check
-./crust idl-import fixtures/anchor/x402_settlement.idl.json --json > /tmp/x402.abi.json
-./crust idl-export sdk/x402-settlement/abi.json --format anchor --out /tmp/x402_settlement.idl.json
-./crust idl-export sdk/x402-settlement/abi.json --format codama --out /tmp/x402_settlement.codama.json
 ./crust client-gen sdk/x402-settlement/abi.json --out-dir /tmp/x402-clients
-./crust client-gen fixtures/rootbit/decisions.abi.json --out-dir /tmp/decisions-clients
 ```
 
-说明：[Anchor IDL](../../docs/anchor-idl.md)、[客户端生成](../../docs/client-gen.md)、[基准](../../docs/crust-bench.md)。
+另有[简明英语快速入门](../../GETTING_STARTED.md)和[面向 AI 智能体的操作手册](../../CRUST.md)。
 
-<a id="bench"></a>
-
-### 5. 基准
-
-先完成第 1 步。下面的命令编译草稿 AMM，分析 ELF，并在 LiteSVM 中重放两个演示：
-
-```bash
-./crust compile native/examples/draft_amm.crust --target sbpf-draft-amm --out /tmp/draft_amm.so
-./crust cu-report /tmp/draft_amm.so
-./crust bench draft-amm
-./crust bench schedule-b --json --out /tmp/schedule-b.bench.json
-```
-
-## `.crust` 规格
-
-准入谓词与守恒对写在 [`chains/demos/x402_settlement.crust`](../../chains/demos/x402_settlement.crust)：
-
-```crust
-// Crust chain spec: hardened x402 A2A escrow and exact-payment settlement.
-//
-// The helpers are the admission predicates for create / release / refund /
-// record. Obligations are statements about those predicates in the Lean
-// model emitted by `crust prove`. They are model-level: they do not prove
-// a deployed program, a facilitator, or a live payment.
-spec x402_settlement {
-  chain solana;
-
-  fn conserveSplit(recipient: u64, fee: u64, escrow: u64) -> bool {
-    recipient + fee == escrow
-  }
-
-  fn admitRelease(pending: bool, callerIsSender: bool, callerIsArbiter: bool,
-                  recipientOwnerOk: bool, nonceFresh: bool, beforeExpiry: bool) -> bool {
-    pending && (callerIsSender || callerIsArbiter) && recipientOwnerOk && nonceFresh && beforeExpiry
-  }
-
-  fn admitRefund(pending: bool, expired: bool, refundToSender: bool) -> bool {
-    pending && expired && refundToSender
-  }
-
-  fn exactBind(paid: u64, required: u64, mintOk: bool, payToOk: bool, nonceFresh: bool) -> bool {
-    required > 0 && paid == required && mintOk && payToOk && nonceFresh
-  }
-
-  fn admitCreate(amount: u64, expiresAt: u64, now: u64, nonceFresh: bool) -> bool {
-    amount > 0 && expiresAt > now && nonceFresh
-  }
-
-  obligation conservation_holds {
-    statement: "∀ (recipient fee escrow : Nat), conserveSplit recipient fee escrow = true → recipient + fee = escrow";
-    proof: "by intro recipient fee escrow h; simp [conserveSplit] at h; exact h";
-  }
-
-  obligation conservation_rejects_mismatch {
-    statement: "∀ (recipient fee escrow : Nat), recipient + fee ≠ escrow → conserveSplit recipient fee escrow = false";
-    proof: "by intro recipient fee escrow h; simp [conserveSplit, h]";
-  }
-```
-
-## Lean 4 证明
-
-独立模型是 [`native/X402Settlement.lean`](../../native/X402Settlement.lean)：26 条定理，没有 `sorry`。下面的摘录是守恒证明，从经过检查的费用划分直到 `split_conserves`：
-
-```lean
-/-- Checked fee: `amount * feeBps` must fit in `u64`, then floor-divide by 10_000. -/
-def checkedFee (amount feeBps : Nat) : Option Nat :=
-  if 0 < amount ∧ amount < U64_BOUND ∧ feeBps ≤ FEE_BPS_MAX ∧
-      amount * feeBps < U64_BOUND then
-    some ((amount * feeBps) / FEE_BPS_MAX)
-  else none
-
-/-- Split escrow into recipient proceeds and fee. Fails closed on overflow. -/
-def split (amount feeBps : Nat) : Option (Nat × Nat) :=
-  match checkedFee amount feeBps with
-  | none => none
-  | some fee =>
-    if fee ≤ amount ∧ (amount - fee) + fee = amount then
-      some (amount - fee, fee)
-    else none
-
-def createEscrow (sender recipient arbiter mint amount feeBps nonce signatureHash
-    expiresAt now : Nat) (ledger : Ledger) : Option (Escrow × Ledger) :=
-  if sender ≠ 0 ∧ recipient ≠ 0 ∧ mint ≠ 0 ∧ 0 < amount ∧ amount < U64_BOUND ∧
-      feeBps ≤ FEE_BPS_MAX ∧ now < expiresAt ∧ unused ledger nonce signatureHash = true then
-    some ({ sender, recipient, arbiter, mint, amount, feeBps, nonce, signatureHash,
-            status := PENDING, expiresAt }, ledger)
-  else none
-
-def releaseEscrow (escrow : Escrow) (caller recipientOwner mint now : Nat)
-    (ledger : Ledger) : Option (Escrow × Nat × Nat × Ledger) :=
-  if escrow.status = PENDING ∧ now < escrow.expiresAt ∧
-      (caller = escrow.sender ∨ caller = escrow.arbiter) ∧
-      recipientOwner = escrow.recipient ∧ mint = escrow.mint ∧
-      unused ledger escrow.nonce escrow.signatureHash = true then
-    match split escrow.amount escrow.feeBps with
-    | none => none
-    | some (recipientAmount, feeAmount) =>
-      some ({ escrow with status := RELEASED }, recipientAmount, feeAmount,
-            consume ledger escrow.nonce escrow.signatureHash)
-  else none
-
-def refundEscrow (escrow : Escrow) (caller refundTo now : Nat) : Option Escrow :=
-  if escrow.status = PENDING ∧ escrow.expiresAt ≤ now ∧
-      refundTo = escrow.sender ∧ caller = escrow.sender then
-    some { escrow with status := REFUNDED }
-  else none
-
-def recordPayment (payment : Payment) (ledger : Ledger) : Option Ledger :=
-  if 0 < payment.required ∧ payment.paid = payment.required ∧
-      payment.mint = payment.requiredMint ∧ payment.payTo = payment.requiredPayTo ∧
-      unused ledger payment.nonce payment.signatureHash = true then
-    some (consume ledger payment.nonce payment.signatureHash)
-  else none
-
-/-! ## Conservation -/
-
-theorem fee_le_amount (amount feeBps fee : Nat)
-    (h : checkedFee amount feeBps = some fee) : fee ≤ amount := by
-  unfold checkedFee at h
-  split at h
-  · next hg =>
-    cases h
-    have hbps : feeBps ≤ FEE_BPS_MAX := hg.2.2.1
-    have hdiv : (amount * feeBps) / FEE_BPS_MAX ≤ (amount * FEE_BPS_MAX) / FEE_BPS_MAX :=
-      Nat.div_le_div_right (Nat.mul_le_mul_left amount hbps)
-    have hsimp : (amount * FEE_BPS_MAX) / FEE_BPS_MAX = amount :=
-      Nat.mul_div_cancel amount (by decide : 0 < FEE_BPS_MAX)
-    exact Nat.le_trans hdiv (Nat.le_of_eq hsimp)
-  · contradiction
-
-theorem split_conserves (amount feeBps recipient fee : Nat)
-    (h : split amount feeBps = some (recipient, fee)) :
-    recipient + fee = amount ∧ fee ≤ amount := by
-  unfold split at h
-  cases hf : checkedFee amount feeBps with
-  | none => simp [hf] at h
-  | some fee' =>
-    simp [hf] at h
-    by_cases hg : fee' ≤ amount ∧ (amount - fee') + fee' = amount
-    · simp [hg] at h
-      rcases h with ⟨hr, hfee⟩
-      subst hr hfee
-      exact ⟨hg.2, fee_le_amount amount feeBps fee' hf⟩
-    · simp [hg] at h
-```
-
-用 `lean -DwarningAsError=true native/X402Settlement.lean` 检查完整文件。该模型并不证明生成出的 ELF 字节。
-
-## 已核对的基准
+## 各部分如何配合
 
 <p align="center">
-  <img src="../../docs/assets/crust-benchmarks.svg" alt="按池规模的平均 CU：八种规模上 Crust main 都低于 Rootbit 3.5，且没有失利" width="100%">
+  <img src="../assets/readme-lanes.svg" alt="三个独立流程。证明模型：规格、prove、收据、verify。构建并检查程序：内核、compile、verify-artifact、bench。生成客户端：ABI 或 IDL、idl-export、client-gen。" width="100%">
 </p>
 
-802 次交换的收据是 [`native/receipts/draft-amm-802.json`](../../native/receipts/draft-amm-802.json)。对当前 `sbpf-draft-amm` 镜像运行 `cu-report` 会复现这个哈希。
+这些流程彼此独立。证明规格不会编译它，编译程序也不会证明它。原生编译只接受 [14 种特定的程序形式](../language.md)，而不是任意 Crust 代码。用 `./crust build --list-targets` 列出它们。
 
-| 项目 | 数值 |
-| --- | --- |
-| 802 次交换中的失利 | **0** |
-| ELF | **4,744 字节**，570 条指令，0 次栈访问 |
-| SHA-256 | `c30498e7d726846a1e931466e968a7621089cec0ffe44e4b5df8890a5612f56c` |
-| 初始化 | **37 CU** |
-| 仓库内 500K、100 次交换夹具 | 平均 **73.0 CU** |
-
-| 池（每侧） | Crust #112 平均 | Rootbit 3.5 平均 | Crust main 平均 | W/T/L |
-| --- | ---: | ---: | ---: | ---: |
-| 500K | 109.50 | 121.00 | **73.00** | 100/0/0 |
-| 5M | 109.50 | 121.00 | **73.00** | 100/0/0 |
-| 50M | 109.50 | 121.00 | **73.00** | 100/0/0 |
-| 500M | 109.50 | 121.00 | **73.00** | 100/0/0 |
-| 5B | 130.29 | 121.00 | **78.04** | 100/0/0 |
-| 50B | 206.81 | 176.25 | **158.35** | 100/0/0 |
-| 500B | 209.79 | 179.37 | **171.01** | 91/9/0 |
-| 5T | 211.68 | 180.16 | **173.95** | 80/20/0 |
-
-| 起始 Y | Crust #112 | Rootbit 3.5 | Crust main |
-| --- | ---: | ---: | ---: |
-| 4,294,967,295 (`2^32 − 1`) | 106 CU | 118 CU | **72 CU** |
-| 4,294,967,296 (`2^32`) | 139 CU | 118 CU | **80 CU** |
-
-X 从 5,000,000,000 开始。输入数量是 454,805,675。最小输出是 357,116,778。
-
-Crust 的 CU 来自本地 solders 0.29.0。Rootbit 的 CU 是已固定 CSV 的 `rootbit_cu` 列（Rootbit v3.5 候选，LiteSVM 0.13.1）。这次重放不加载 Rootbit ELF。W/T/L 按每次交换计数。平局是 CU 相等，不是失利。802 次交换都与预期池状态一致。
-
-| 演示 | ELF | 指令数 | 接受 CU（平均 / 最小 / 最大） | 拒绝 CU（平均 / 最小 / 最大） | 通过 |
-| --- | ---: | ---: | --- | --- | --- |
-| `draft-amm` | 4,744 B | 570 | 72.6311 / 37 / 74 (103) | 46.25 / 28 / 63 (4) | yes |
-| `schedule-b` | 1,648 B | 189 | 117.7368 / 115 / 141 (19) | 26.0 / 26 / 26 (1) | yes |
-
-草稿 AMM 的 SHA-256 是 `c30498e7d726846a1e931466e968a7621089cec0ffe44e4b5df8890a5612f56c`。Schedule B 的 SHA-256 是 `96c4eb644fb3108c786cf516e5948ec1bf7e91d6c24b1d381386dab0d13d3d8b`。
-
-不要把这些 CU 与 14 项金融负载套件混在一起。那是另一个 ELF：10,184 B，平均 CU **154.4093**，对照 Rootbit v2.5.0 的平均 CU **237.2446**，在提交 `e582f7d8cfd868076718add547b241a0d04b6fce` 上 **140,000** 胜、0 平、0 负。更晚的 Rootbit 构建更小。本仓库没有报告针对那些更晚构建的测量。草稿 AMM 表来自 v3.5 候选 CSV，内核和虚拟机都不同。
-
-复现步骤：[benchmarks/draft-amm-802](../../benchmarks/draft-amm-802/README.md)。金融套件收据：[`native/receipts/finance-full-14-op.json`](../../native/receipts/finance-full-14-op.json)。
-
-| 测量 | 已提交结果 | 位置 |
+| 我想要 | 命令 | 指南 |
 | --- | --- | --- |
-| CTC1 代币转账对照 Pinocchio 0.10.2 | **880 B**，接受 CU **95** | [benchmarks/ctc1-pinocchio](../../benchmarks/ctc1-pinocchio/README.md) |
-| 带检查的 5 项点积 | 664 B ELF，位于指令下界 | [docs/dot-product-cu.md](../../docs/dot-product-cu.md) |
+| 证明规格中的规则 | `crust prove`, `crust verify` | [工具链](../crust-toolchain.md) |
+| 查找或排除 C 函数中的错误 | `crust prove-c`, `crust verify-c` | [Crust-C 示例](../../fixtures/crust-c/swap_quote/README.md) |
+| 构建 sBPF v3 程序 | `crust compile` | [语言与目标](../language.md) |
+| 检查编译好的 `.so` | `crust verify-artifact` | [验证产物](../verify-artifact.md) |
+| 查看计算单元花在哪里 | `crust cu-report`, `crust bench` | [CU 报告](../cu-report.md)、[bench](../crust-bench.md) |
+| 转换 IDL 并生成客户端 | `crust idl-import`, `idl-export`, `client-gen` | [IDL](../anchor-idl.md)、[客户端](../client-gen.md) |
+| 处理 Rootbit 程序 | `crust rootbit-compile`, `rootbit-audit` | [Rootbit 桥接](../rootbit-bridge.md) |
 
-## 许可
+<a id="what-is-proved"></a>
 
-Copyright © 2026 Solana Clawd. 保留所有权利。
+## 证明了什么
 
-这个公开仓库是专有软件。公开的想法和反馈欢迎提交。源码的使用、修改和分发仍受[许可](../../LICENSE)约束。本预览不提供在线适配器、交易签名、结算、托管或链上部署。敏感问题请通过 [SECURITY.md](../../SECURITY.md) 报告。社区行为：[CODE_OF_CONDUCT.md](../../CODE_OF_CONDUCT.md)。贡献规则：[CONTRIBUTING.md](../../CONTRIBUTING.md)。
+证明只覆盖它所指明的对象。下面列出本仓库中的证据类型，以及各自的边界。
 
-<p align="center"><strong>CRUST — 写下规格。核对证据。</strong></p>
+| 证据 | 覆盖范围 | 不覆盖 | 示例 |
+| --- | --- | --- | --- |
+| **模型证明** | Lean 4 检查关于规格的命题 | 编译后的程序 | [x402 结算](../x402-settlement.md)：19 / 19 项义务 |
+| **C 子集证明** | Lean 4 在 Crust 的 C11 模型中检查一个 C 函数 | C 编译器生成的机器码 | [`swap_quote`](../../fixtures/crust-c/swap_quote/README.md)：找出一个溢出错误，并证明修复版本 |
+| **字节码检查** | Z3 找不到使 ELF 与其规格不一致的输入 | 计算单元、系统调用、CPI、运行时 | Counter、[两项金融运算](../../verify/receipts/finance-proofs.json)以及未知操作码 |
+| **特定 ELF 证明** | Lean 4 检查一个特定的 880 字节转账程序 | 加载器，以及证明所假定的 sBPF 规则 | [CTC1 转账](../crust-token-native.md) |
+| **本地测量** | 测试虚拟机中所列输入的计算单元 | 其他输入、手续费、真实网络上的行为 | [基准测试](#benchmarks) |
+
+编译器本身未经验证，以上内容也都不是安全审计。
+
+<a id="native-solana-compute"></a>
+
+<a id="benchmarks"></a>
+
+## 基准测试
+
+<p align="center">
+  <img src="../assets/readme-bench.svg" alt="平均计算单元，越低越好。代币转账：Crust 95，Pinocchio 127。金融：Crust 154.4，Rootbit 237.2。500K 池规模的 Draft AMM：Crust 73，Rootbit 121。" width="100%">
+</p>
+
+以下为平均计算单元，分别统计被接受的代币转账、全部金融用例和 AMM 兑换。每一行都是不同的程序，使用各自的测试集，因此请不要在行与行之间比较。
+
+| 程序 | Crust | 对比对象 | 结果 | 证据 |
+| --- | ---: | ---: | --- | --- |
+| 代币转账 | **95 CU**, 880 B | Pinocchio 0.10.2: 127 CU, 1,688 B | 每个构建 147 个用例 | [方法](../../benchmarks/ctc1-pinocchio/README.md) |
+| 14 项金融运算 | **154.4 CU**, 10,184 B | Rootbit v2.5.0: 237.2 CU, 10,248 B | 全部 140,000 个用例都更低 | [收据](../../native/receipts/finance-full-14-op.json) |
+| Draft AMM，500K 至 5T 池 | **73.0 至 174.0 CU**，4,744 B | Rootbit v3.5 candidate：121.0 至 180.2 CU | 771 次更低，29 次相同，0 次更高 | [收据](../../native/receipts/draft-amm-802.json) |
+
+引用这些数字时，请一并说明以下限制：
+
+- **AMM 对比使用了两个虚拟机版本。** Crust 在 solders 0.29.0 上运行。Rootbit 的数字来自公开的 [0sumTX 数据集](https://github.com/0sumTX/rootbit-amm-replay/blob/443a66affb037ba8a357e188c9227373f999d4f2/results/pool-sizes.csv)，用 LiteSVM 0.13.1 测得。
+- **金融对比针对的是较早的 Rootbit 版本。** 没有测量后续版本。
+- **代币转账只是一个范围很窄的程序，** 不是对整个框架的比较。
+
+<details>
+<summary><strong>按池规模列出的 Draft AMM 结果</strong></summary>
+
+每种规模有 100 次兑换。另有两次边界兑换，分别在 2^32 − 1 和 2^32，收据合计 802 次。这两次分别花费 72 和 80 CU，Rootbit 两次均为 118。
+
+| 池（每侧） | Crust 平均 CU | Rootbit 平均 CU | 更低 / 相同 / 更高 |
+| --- | ---: | ---: | ---: |
+| 500K | 73.00 | 121.00 | 100 / 0 / 0 |
+| 5M | 73.00 | 121.00 | 100 / 0 / 0 |
+| 50M | 73.00 | 121.00 | 100 / 0 / 0 |
+| 500M | 73.00 | 121.00 | 100 / 0 / 0 |
+| 5B | 78.04 | 121.00 | 100 / 0 / 0 |
+| 50B | 158.35 | 176.25 | 100 / 0 / 0 |
+| 500B | 171.01 | 179.37 | 91 / 9 / 0 |
+| 5T | 173.95 | 180.16 | 80 / 20 / 0 |
+
+ELF SHA-256：`c30498e7d726846a1e931466e968a7621089cec0ffe44e4b5df8890a5612f56c`。您可以[复现这次运行](../../benchmarks/draft-amm-802/README.md)，或用 `./crust bench draft-amm` 重放仓库内较小的测试集。
+
+</details>
+
+## 仓库内容
+
+| 路径 | 内容 |
+| --- | --- |
+| [`crustcli/`](../../crustcli/), [`compiler/`](../../compiler/) | `crust` 命令、解析器、类型检查器和 sBPF 后端 |
+| [`chains/`](../../chains/) | Solana、Bitcoin、Ethereum、Zcash 和 Cardano 的规格。除 Solana 外的四条链都只有模型 |
+| [`native/`](../../native/) | sBPF 示例源码、Lean 模型和基准收据 |
+| [`verify/`](../../verify/) | 字节码检查器 |
+| [`crust_c/`](../../crust_c/) | C11 子集的分析器和证明器 |
+| [`sdk/`](../../sdk/) | 为 x402 结算和 CTC1 代币生成的客户端 |
+| [`fixtures/rootbit-abi-1/`](../../fixtures/rootbit-abi-1/) | Rootbit 测试夹具：[v1](../../fixtures/rootbit-abi-1/v1/ABI-SUBSET.md) 用于适配器，[v2](../../fixtures/rootbit-abi-1/v2/README.md) 由 Rootbit 编译器导出 |
+| [`studio/`](../../studio/), [`editors/vscode/`](../../editors/vscode/README.md) | 本地浏览器编辑器和 VS Code 支持 |
+
+来自其他链？请从[这份指南](../COMING-FROM.md)开始。其余内容见[文档索引](../INDEX.md)。
+
+## 部署
+
+证明、编译、检查和基准测试命令都在本地运行，绝不签名或发送交易。
+
+`crust solana` 是例外。它可以创建密钥对、申请测试 SOL，并把编译好的程序部署到 EdgeNet、Devnet 或 Mainnet。部署到 Mainnet 必须加上 `--confirm-mainnet`。原生目标仍是实验性的，且未经审计，请不要投入真实资金。
+
+<a id="ci-workflows"></a>
+
+## 测试
+
+```bash
+python3 -m unittest -q
+python3 -m unittest discover -s conformance/tests -p 'check_*.py' -q
+```
+
+CI 还会运行[金融回归](https://github.com/Solizardking/Crust/actions/workflows/finance-regression.yml)、[原生性能](https://github.com/Solizardking/Crust/actions/workflows/native-performance.yml)和 [Solana 就绪](https://github.com/Solizardking/Crust/actions/workflows/solana-readiness.yml)检查。其中一些只在相关文件变更时运行。
+
+## 反馈、安全与许可
+
+欢迎在 [issues](https://github.com/Solizardking/Crust/issues) 中提出想法和报告错误。贡献代码前需要先签订书面协议，说明见 [CONTRIBUTING.md](../../CONTRIBUTING.md)。安全问题请通过 [SECURITY.md](../../SECURITY.md) 私下报告。
+
+Copyright © 2026 Solana Clawd。保留所有权利。Crust 是专有软件，公开可见并不等于授予使用许可。Crust 独立于 Solana Foundation 和 Solana Labs。
+
+**其他语言：** [English](../../README.md) · [Deutsch](../../README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [日本語](README.ja.md) · [한국어](README.ko.md)。本页为译文，可能落后于英文版。如有出入，以英文版为准。
