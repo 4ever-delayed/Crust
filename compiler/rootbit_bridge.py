@@ -14,6 +14,7 @@ import struct
 from pathlib import Path
 
 from compiler.errors import CompileError
+from compiler.rootbit_match import RootbitMatchError, require_exact_kernel
 from compiler.rootbit_parse import (
     KERNELS,
     RootbitParseError,
@@ -99,7 +100,10 @@ def compile_rootbit(
         program = load_rootbit(source_path)
     except RootbitParseError:
         raise
-    chosen = kernel or program.kernel or infer_kernel(program)
+    try:
+        chosen = require_exact_kernel(program, kernel)
+    except RootbitMatchError as exc:
+        raise RootbitBridgeError(exc.message, exc.line) from exc
     if chosen not in KERNELS:
         raise RootbitBridgeError(
             f"unknown kernel {chosen!r}; expected one of {', '.join(KERNELS)}"
@@ -116,6 +120,7 @@ def compile_rootbit(
         "source_kind": program.source_kind,
         "program": program.name,
         "kernel": chosen,
+        "match": "exact" if chosen != "wide-expr" else "source-driven",
         "target": KERNEL_TARGET[chosen],
         "elf_bytes": len(elf),
         "sha256": sha256_bytes(elf),
@@ -134,6 +139,7 @@ def compile_rootbit(
             "ELF bytes are Crust's native sBPF lowering of the emitted .crust source.",
             "LiteSVM CU is filled only when --fixtures is supplied and Solders is installed.",
             "Download compression (gzip) does not change runtime CU.",
+            "Fixed kernels compile only after an exact source or IR match.",
             "This is a local checked-kernel bridge, not a general Rootbit compiler.",
         ],
     }
@@ -154,32 +160,16 @@ def compile_rootbit(
 
 
 def infer_kernel(program: RootbitProgram) -> str:
-    text = program.joined_source().lower()
-    names = set(program.input_names())
-    account_fields = [fld.name for acct in program.accounts for fld in acct.fields]
-
-    if _looks_like_token(program, text):
-        return "token"
-    if _looks_like_counter(program, text):
-        return "counter"
-    if _looks_like_draft_amm(program, text):
-        return "draft-amm"
-    if _looks_like_finance_abi(program):
-        if _looks_like_finance_full(program, text):
-            return "finance-full"
-        return "finance"
-    if _looks_like_wide_expr(program):
-        return "wide-expr"
-    raise RootbitBridgeError(
-        "could not match a supported Crust kernel "
-        "(token, counter, draft-amm, finance, finance-full, wide-expr). "
-        "Pass --kernel or emit JSON IR with a kernel field."
-    )
+    try:
+        return require_exact_kernel(program)
+    except RootbitMatchError as exc:
+        raise RootbitBridgeError(exc.message, exc.line) from exc
 
 
 def emit_crust(program: RootbitProgram, kernel: str) -> str:
     if kernel == "wide-expr":
         return emit_wide_expr(program)
+    # Fixed images are emitted only after require_exact_kernel succeeds.
     path = KERNEL_SOURCE[kernel]
     return path.read_text(encoding="utf-8")
 

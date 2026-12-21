@@ -24,6 +24,11 @@ VAULT = EX / "vault_coverage.root"
 ADD = EX / "add_liquidity.root"
 PRORATA = EX / "prorata.root"
 PRORATA_IR = EX / "prorata.ir.json"
+COUNTER = EX / "counter.root"
+TOKEN = EX / "token.root"
+DRAFT = EX / "draft_amm.root"
+FINANCE = EX / "finance.root"
+FINANCE_FULL = EX / "finance_full.root"
 
 
 def run_cli(argv):
@@ -45,9 +50,14 @@ class ParseTests(unittest.TestCase):
         self.assertEqual(program.name, "vault_coverage")
         self.assertEqual(infer_kernel(program), "wide-expr")
 
-    def test_add_liquidity_maps_to_finance_full(self):
-        program = parse_rootbit(ADD.read_text(encoding="utf-8"))
+    def test_finance_full_exact_spec_matches(self):
+        program = parse_rootbit(FINANCE_FULL.read_text(encoding="utf-8"))
         self.assertEqual(infer_kernel(program), "finance-full")
+
+    def test_partial_add_liquidity_is_not_finance_full(self):
+        program = parse_rootbit(ADD.read_text(encoding="utf-8"))
+        with self.assertRaises(Exception):
+            infer_kernel(program)
 
     def test_hash_comments_and_fail_closed(self):
         parse_rootbit("# note\n" + VAULT.read_text(encoding="utf-8"))
@@ -65,12 +75,24 @@ class CompileTests(unittest.TestCase):
         self.assertEqual(result["receipt"]["download"]["raw_elf_bytes"], len(result["elf"]))
         self.assertFalse(result["receipt"]["runtime"]["cu_measured"])
 
-    def test_add_liquidity_emits_finance_full(self):
-        result = compile_rootbit(ADD)
+    def test_finance_full_emits_native_image(self):
+        result = compile_rootbit(FINANCE_FULL)
         self.assertEqual(result["kernel"], "finance-full")
+        self.assertEqual(result["receipt"]["match"], "exact")
         from compiler.sbpf_finance_full import compile_finance_full
         native = compile_finance_full((ROOT / "native/examples/finance_amm.crust").read_text())
         self.assertEqual(result["elf"], native)
+
+    def test_fixed_kernel_specs_compile(self):
+        for path, kernel in (
+            (COUNTER, "counter"),
+            (TOKEN, "token"),
+            (DRAFT, "draft-amm"),
+            (FINANCE, "finance"),
+        ):
+            result = compile_rootbit(path)
+            self.assertEqual(result["kernel"], kernel)
+            self.assertEqual(result["receipt"]["match"], "exact")
 
     def test_json_ir_prorata(self):
         result = compile_rootbit(PRORATA_IR)
@@ -113,7 +135,7 @@ class PackTests(unittest.TestCase):
 
 class AuditAndPeepTests(unittest.TestCase):
     def test_audit_separates_cu_and_download_and_profiles_add_liquidity(self):
-        elf = compile_rootbit(ADD)["elf"]
+        elf = compile_rootbit(FINANCE_FULL)["elf"]
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "finance.so"
             path.write_bytes(elf)
@@ -125,7 +147,7 @@ class AuditAndPeepTests(unittest.TestCase):
         self.assertTrue(report["add_liquidity"]["asm"])
 
     def test_add_liquidity_profile_on_decoded_image(self):
-        elf = compile_rootbit(ADD)["elf"]
+        elf = compile_rootbit(FINANCE_FULL)["elf"]
         image = parse_elf(elf)
         insns = decode_text(image["text"], version=image["sbpf_version"], functions=image["functions"])
         profile = profile_add_liquidity(insns, image)
@@ -173,7 +195,7 @@ class LiteSVMTests(unittest.TestCase):
         self.assertGreater(report["before"]["summary"]["rejected"]["cases"], 0)
 
     def test_add_liquidity_litesvm_accept_and_reject(self):
-        result = compile_rootbit(ADD, fixtures=EX / "add_liquidity.fixtures.json")
+        result = compile_rootbit(FINANCE_FULL, fixtures=EX / "add_liquidity.fixtures.json")
         self.assertEqual(result["receipt"]["litesvm"]["mismatches"], 0)
         self.assertTrue(result["receipt"]["runtime"]["cu_measured"])
         report = compare_elfs(
@@ -192,12 +214,110 @@ class LiteSVMTests(unittest.TestCase):
         self.assertEqual(stages, {True, False})
 
     def test_peephole_verify_on_finance_identity(self):
-        elf = compile_rootbit(ADD)["elf"]
+        elf = compile_rootbit(FINANCE_FULL)["elf"]
         new, report = optimize_elf(elf)
         # Even a no-op rewrite must keep LiteSVM outputs identical.
         checked = compare_elfs(elf, new, profile="add-liquidity", seed=7, generated=4)
         self.assertEqual(checked["output_mismatches"], 0)
         self.assertEqual(hashlib.sha256(elf).hexdigest(), report["before"]["sha256"])
+
+
+def _root_to_ir(path: Path, kernel: str) -> dict:
+    program = parse_rootbit(path.read_text(encoding="utf-8"))
+    body = []
+    for stmt in program.stmts:
+        item = {"op": stmt.kind}
+        if stmt.target:
+            item["target"] = stmt.target
+        if stmt.expr:
+            item["expr"] = stmt.expr
+        if stmt.cond:
+            item["cond"] = stmt.cond
+        if stmt.error:
+            item["error"] = stmt.error
+        if stmt.name:
+            item["name"] = stmt.name
+        body.append(item)
+    return {
+        "schema": "crust/rootbit-ir/v1",
+        "program": program.name,
+        "kernel": kernel,
+        "inputs": [{"name": item.name, "type": item.type} for item in program.inputs],
+        "accounts": [
+            {
+                "name": account.name,
+                "flags": list(account.flags),
+                "fields": [{"name": field.name, "type": field.type} for field in account.fields],
+            }
+            for account in program.accounts
+        ],
+        "body": body,
+    }
+
+
+class ExactMatchRegressionTests(unittest.TestCase):
+    def _assert_cli_refuses(self, source: Path):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "out.so"
+            code, _, err = run_cli(["rootbit-compile", str(source), "--out", str(out)])
+            self.assertNotEqual(code, 0, err)
+            self.assertFalse(out.exists())
+            self.assertTrue(err)
+
+    def test_mutated_fixed_kernel_sources_are_refused(self):
+        mutations = [
+            (COUNTER, "state.value = state.value + 1", "state.value = state.value + 2"),
+            (COUNTER, "state.value = state.value + 1", "state.value = state.value - 1"),
+            (TOKEN, "require amount > 0", "require amount > 1"),
+            (TOKEN, "source.balance = source.balance - amount", "source.balance = source.balance + amount"),
+            (FINANCE, "out.p = a-b-c-d", "out.p = a-b-c+d"),
+            (FINANCE, "require op >= 9", "require op >= 8"),
+            (FINANCE_FULL, "require op <= 14", "require op <= 13"),
+            (FINANCE_FULL, "require e > 0", "require e > 1"),
+            (DRAFT, "require q >= arg2 else 6000", "require q > arg2 else 6000"),
+            (DRAFT, "let net = arg1 - muldiv(arg1, 3, 1000)", "let net = arg1 - muldiv(arg1, 4, 1000)"),  # pragma: allowlist secret
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            for index, (path, old, new) in enumerate(mutations):
+                text = path.read_text(encoding="utf-8")
+                self.assertIn(old, text, path.name)
+                mutated = Path(tmp) / f"mut_{index}.root"
+                mutated.write_text(text.replace(old, new, 1), encoding="utf-8")
+                with self.assertRaises(Exception):
+                    compile_rootbit(mutated)
+                self._assert_cli_refuses(mutated)
+
+    def test_mutated_fixed_kernel_ir_is_refused(self):
+        payload = _root_to_ir(COUNTER, "counter")
+        payload["body"][0]["expr"] = "state.value + 2"
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "counter.ir.json"
+            path.write_text(json.dumps(payload), encoding="utf-8")
+            with self.assertRaises(Exception):
+                compile_rootbit(path)
+            self._assert_cli_refuses(path)
+
+    def test_kernel_flag_cannot_override_mismatch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "forced.so"
+            code, _, err = run_cli([
+                "rootbit-compile", str(VAULT), "--kernel", "finance-full", "--out", str(out),
+            ])
+            self.assertEqual(code, 2, err)
+            self.assertFalse(out.exists())
+            self.assertIn("does not exactly match", err)
+
+    def test_partial_add_liquidity_cli_emits_no_elf(self):
+        self._assert_cli_refuses(ADD)
+
+    def test_exact_counter_ir_compiles(self):
+        payload = _root_to_ir(COUNTER, "counter")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "counter.ir.json"
+            path.write_text(json.dumps(payload), encoding="utf-8")
+            result = compile_rootbit(path)
+            self.assertEqual(result["kernel"], "counter")
+            self.assertEqual(result["receipt"]["match"], "exact")
 
 
 if __name__ == "__main__":

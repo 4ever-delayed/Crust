@@ -31,13 +31,13 @@ From the Crust repository root:
 ```sh
 python3 -m crustcli rootbit-compile examples/rootbit-bridge/vault_coverage.root \
   --out-dir /tmp/rb-vault
-python3 -m crustcli rootbit-compile examples/rootbit-bridge/add_liquidity.root \
+python3 -m crustcli rootbit-compile examples/rootbit-bridge/finance_full.root \
   --out-dir /tmp/rb-add --fixtures examples/rootbit-bridge/add_liquidity.fixtures.json
-python3 -m crustcli rootbit-audit /tmp/rb-add/add_liquidity.so \
-  --source examples/rootbit-bridge/add_liquidity.root
-python3 -m crustcli rootbit-compare --before /tmp/rb-add/add_liquidity.so \
-  --after /tmp/rb-add/add_liquidity.so --profile add-liquidity --seed 4242
-python3 -m crustcli rootbit-peep /tmp/rb-add/add_liquidity.so --report-only
+python3 -m crustcli rootbit-audit /tmp/rb-add/finance_full.so \
+  --source examples/rootbit-bridge/finance_full.root
+python3 -m crustcli rootbit-compare --before /tmp/rb-add/finance_full.so \
+  --after /tmp/rb-add/finance_full.so --profile add-liquidity --seed 4242
+python3 -m crustcli rootbit-peep /tmp/rb-add/finance_full.so --report-only
 python3 -m crustcli rootbit-pack /tmp/rb-vault/vault_coverage.so \
   --out /tmp/rb-vault/vault_coverage.so.gz
 ```
@@ -54,20 +54,47 @@ and `crust rootbit-peep` inspect the shipped sBPF bytes.
 - a JSON receipt with raw ELF size, SHA-256, and LiteSVM CU only when
   `--fixtures` is supplied and Solders 0.29.0 is installed
 
+## Exact-match guarantee
+
+Fixed kernels (`token`, `counter`, `draft-amm`, `finance`, `finance-full`)
+emit a bundled Crust image. `rootbit-compile` does that only after the
+supplied Rootbit source or JSON IR matches the admitted specification
+exactly: same inputs, account flags and fields, and the same statements,
+including operators, constants, guards, and store expressions.
+
+A changed operator, constant, rejection condition, or return expression
+is refused. The command exits non-zero, prints an explicit error, and
+writes no `.so`. `--kernel` can confirm the matched kernel; it cannot
+force a bundled image onto a program that does not match. JSON IR
+`kernel` is checked the same way. There is no implicit fixture-selection
+mode.
+
+The admitted fixed-kernel inputs are:
+
+- [`counter.root`](../examples/rootbit-bridge/counter.root)
+- [`token.root`](../examples/rootbit-bridge/token.root)
+- [`draft_amm.root`](../examples/rootbit-bridge/draft_amm.root)
+- [`finance.root`](../examples/rootbit-bridge/finance.root)
+- [`finance_full.root`](../examples/rootbit-bridge/finance_full.root)
+
+`wide-expr` is source-driven translation, not a bundled image. The
+emitted Crust function is taken from the supplied straight-line
+expression. A partial Add Liquidity program is not accepted as
+`finance-full`.
+
 ## Supported kernels
 
 | Pattern | Crust target | Notes |
 | --- | --- | --- |
-| Isolated checked `u64` expression, including Vault Coverage `gross - reserved - owed - pending` | `sbpf-wide-expr` | 48-byte account, 80-byte instruction, result in bytes 0..7 |
-| Add Liquidity / 14-op finance ABI (`op` + nine words, six outputs) | `sbpf-finance-full` | Emits the audited 14-op image |
-| Six-op finance (`op == 10` vault coverage on the decisions ABI) | `sbpf-finance` | Same 48/80 ABI |
-| Draft AMM three-per-thousand quote | `sbpf-draft-amm` | Local fixture ABI |
-| CTC1 token helpers | `sbpf-token` | Not SPL Token |
-| Increment-by-one counter | `sbpf-counter` | One writable signer account |
+| Isolated checked `u64` expression, including Vault Coverage `gross - reserved - owed - pending` | `sbpf-wide-expr` | Source-driven. 48-byte account, 80-byte instruction, result in bytes 0..7 |
+| Exact 14-op finance specification | `sbpf-finance-full` | Exact match required. Emits the audited 14-op image |
+| Exact six-op finance specification | `sbpf-finance` | Exact match required. Same 48/80 ABI |
+| Exact draft AMM specification | `sbpf-draft-amm` | Exact match required. Local fixture ABI |
+| Exact CTC1 token specification | `sbpf-token` | Exact match required. Not SPL Token |
+| Exact increment-by-one counter | `sbpf-counter` | Exact match required. One writable signer account |
 
 Unsupported Rootbit constructs (CPI, PDA, `invoke`, `u128` programs that
-do not match a kernel, and so on) fail closed. Pass `--kernel` or JSON IR
-when inference would be ambiguous.
+do not match a kernel, and so on) fail closed.
 
 ## JSON IR contract
 
@@ -94,7 +121,9 @@ A Rootbit frontend can emit `--emit-crust-ir` as:
 ```
 
 `kernel` is one of `token`, `counter`, `draft-amm`, `finance`,
-`finance-full`, `wide-expr`.
+`finance-full`, `wide-expr`. For every fixed kernel, the IR body must
+match the admitted specification exactly. A kernel tag alone is not
+enough.
 
 ## Auditor, Add Liquidity, and peepholes
 

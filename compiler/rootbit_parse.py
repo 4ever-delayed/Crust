@@ -31,7 +31,7 @@ _FIELD = re.compile(
 )
 _UNSUPPORTED_HEAD = {
     "invoke", "pda", "callee", "close", "create", "init", "enum", "struct",
-    "fn", "use", "error", "type", "match", "for", "invariant", "ensures",
+    "fn", "use", "error", "type", "match", "invariant", "ensures",
     "prove", "solana",
 }
 
@@ -225,6 +225,17 @@ def parse_rootbit(text: str) -> RootbitProgram:
             continue
         if head in ("let", "var"):
             program.stmts.append(_parse_bind(head, line, lineno))
+            continue
+        if head == "for":
+            rest = line[3:].strip()
+            if " in " not in rest:
+                raise RootbitParseError("for needs an index and a range", lineno)
+            program.stmts.append(Stmt(kind="for", line=lineno, text=line, cond=rest))
+            continue
+        if head == "done":
+            if line != "done":
+                raise RootbitParseError("done must stand alone", lineno)
+            program.stmts.append(Stmt(kind="done", line=lineno, text=line))
             continue
         if head == "if":
             pending_if += 1
