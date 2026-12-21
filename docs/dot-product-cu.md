@@ -5,6 +5,8 @@ The usual way to optimize a CPU dot product has four steps. Fix the machine. Cou
 ```sh
 python3 native/dot_bench.py          # JSON receipt: CU per variant, floors, pins
 python3 native/dot_bench.py --asm    # the emitted kernel, disassembled
+python3 -m crustcli compile native/examples/dot5.crust --target sbpf-wide-expr --out /tmp/dot.so
+python3 -m crustcli cu-report /tmp/dot.so --asm   # static ELF size, path CU, spills
 python3 -m unittest test_native_dot  # parity with the interpreter, and the floor, in LiteSVM
 ```
 

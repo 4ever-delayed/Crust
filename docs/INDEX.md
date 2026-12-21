@@ -16,6 +16,7 @@ Start with the [README](../README.md) and the
 | [crust-toolchain.md](crust-toolchain.md) | Chain specs, fidelity labels, `crust prove` / `verify` / `gate` |
 | [anchor-idl.md](anchor-idl.md) | `crust idl-import` / `anchor-skeleton`: Anchor IDL to a Crust skeleton |
 | [verify-artifact.md](verify-artifact.md) | `crust verify-artifact`: offline sBPF ELF replay and symbolic check |
+| [cu-report.md](cu-report.md) | `crust cu-report`: static sBPF ELF size, path CU bounds, spills, and calls |
 | [COMING-FROM.md](COMING-FROM.md) | Ten-minute paths from Solana, Bitcoin, Ethereum, and Zcash |
 | [PUBLIC-QUICKSTART.md](PUBLIC-QUICKSTART.md) | Local Studio policy lab |
 | [crust-workbench.md](crust-workbench.md) | Compact source and model coverage while editing |
@@ -37,12 +38,15 @@ python3 -m crustcli compile stdlib/token.crust --target sbpf-token --out /tmp/to
 python3 -m crustcli idl-import fixtures/anchor/draft_amm.idl.json --check
 python3 -m crustcli compile native/examples/counter.crust --target sbpf-counter --out /tmp/counter.so
 python3 -m crustcli verify-artifact /tmp/counter.so --abi counter --json
+python3 -m crustcli cu-report /tmp/token.so
 ```
 
 `crust compile --target sbpf-*` remains the backwards-compatible native
 path. `crust build` is the unified sBPF front end over the same 14 targets.
 `idl-import` and `anchor-skeleton` recover an Anchor wire ABI; they do not
 emit sBPF. `verify-artifact` checks a compiled ELF against a declared ABI.
+`cu-report` profiles static instruction CU of a compiled ELF; it is not a
+LiteSVM receipt.
 
 ## Native Solana / SVM evidence
 
@@ -117,7 +121,7 @@ statements.
 
 | Path | Role |
 | --- | --- |
-| [`crustcli/`](../crustcli/) | User-facing CLI: check, compile, build, prove, verify-artifact, idl-import, templates, new |
+| [`crustcli/`](../crustcli/) | User-facing CLI: check, compile, build, prove, verify-artifact, cu-report, idl-import, templates, new |
 | [`compiler/`](../compiler/) | Parser, type checker, IR/Python backends, sBPF emitters, Anchor IDL import |
 | [`studio/`](../studio/) | Local Studio preview |
 | [`sdk/ctc1/`](../sdk/ctc1/README.md) | Generated TypeScript client for the CTC1 transfer |

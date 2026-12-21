@@ -12,6 +12,7 @@ Runs the crustcli package from this repository checkout:
     ./crust verify-artifact <program.so> --abi <profile>
     ./crust idl-import <idl.json> --out-dir <dir>
     ./crust gate
+    ./crust cu-report <elf> [--compare <other_elf>] [--json] [--asm]
 """
 import sys
 from pathlib import Path
