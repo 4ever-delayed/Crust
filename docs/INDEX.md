@@ -7,6 +7,11 @@ deployments. Nothing in this repository is deployed.
 
 Start with the [README](../README.md) and the
 [Solana/SVM quickstart](../README.md#crust-for-solanasvm-developers).
+The same README links a [German translation](../README.de.md), a
+[universal quickstart](../GETTING_STARTED.md), and localized pages for
+[Español](i18n/README.es.md), [Français](i18n/README.fr.md),
+[简体中文](i18n/README.zh-CN.md), [日本語](i18n/README.ja.md), and
+[한국어](i18n/README.ko.md).
 Agents onboarding to this preview should fetch [CRUST.md](../CRUST.md)
 (`https://crust.lean.trading/CRUST.md`).
 
@@ -15,6 +20,8 @@ Agents onboarding to this preview should fetch [CRUST.md](../CRUST.md)
 | Document | What it covers |
 | --- | --- |
 | [../CRUST.md](../CRUST.md) | Agent onboarding runbook: pinned CTC1 pipeline, language/CLI quick reference, operating rules, required report |
+| [../GETTING_STARTED.md](../GETTING_STARTED.md) | Universal quickstart: install, prove, verify, IDL and client export, bench |
+| [../README.de.md](../README.de.md) | German translation of the README |
 | [language.md](language.md) | Crust grammar, checked `u64` arithmetic, IR/Python backends, and the 14 native sBPF v3 targets |
 | [crust-toolchain.md](crust-toolchain.md) | Chain specs, fidelity labels, `crust prove` / `verify` / `gate` |
 | [anchor-idl.md](anchor-idl.md) | `crust idl-import` / `idl-export`: Anchor IDL ↔ `abi.json`, Codama, and `rootbit-abi-1` |

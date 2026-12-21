@@ -2,6 +2,17 @@
   <img src="docs/assets/crust-hero.svg" alt="Crust: a .crust spec flows through Lean 4 into sBPF v3, an IDL, and generated clients" width="100%">
 </p>
 
+<p align="center">
+  <a href="README.md"><strong>English</strong></a>
+  · <a href="README.de.md">Deutsch</a>
+  · <a href="GETTING_STARTED.md">Universal Quickstart</a>
+  · <a href="docs/i18n/README.es.md">Español</a>
+  · <a href="docs/i18n/README.fr.md">Français</a>
+  · <a href="docs/i18n/README.zh-CN.md">中文</a>
+  · <a href="docs/i18n/README.ja.md">日本語</a>
+  · <a href="docs/i18n/README.ko.md">한국어</a>
+</p>
+
 > **Crust is a formally verified Solana sBPF v3 toolchain** — write program specs once, prove them in Lean 4, and emit sBPF v3 binaries, Anchor/Codama IDLs, and Rust/TypeScript clients.
 
 <p align="center">
