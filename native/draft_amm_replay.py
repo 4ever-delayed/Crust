@@ -7,10 +7,8 @@ xorshift sequence, and checks every result (Ok/Custom code and the full
 units and writes a receipt (JSON + CSV). No network, no keys, no deploy:
 synthetic fixtures only.
 
-PRNG note: the amount stream uses classic xorshift64 (shifts 13/7/17) seeded
-at 42. Compute units per swap do not depend on the amounts (one code path),
-so the mean CU is stable; the exact per-swap trace values depend on matching
-this PRNG, which the receipt records so 0tx's harness can confirm it.
+PRNG: classic xorshift64 (shifts 13/7/17), seeded at 42. Compute units
+are measured for each swap and can vary with the emitted code and inputs.
 """
 import argparse
 import csv
@@ -135,7 +133,8 @@ def run_replay(out_receipt=None, out_csv=None):
 
     receipt = {
         "schema": "crust/draft-amm-replay/v1",
-        "scope": "0tx 1:1 replay spec; local LiteSVM fixture, synthetic data, no deploy",
+        "scope": "local LiteSVM replay of the 0tx fixture spec; synthetic data, no deploy",
+        "lowering": "source-driven kernels; fixed Solana ABI adapter",
         "solders_version": __version__,
         "program_id_in_harness": SPEC_PROGRAM_ID,
         "elf_bytes": len(image),
