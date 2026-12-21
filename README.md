@@ -288,7 +288,8 @@ the same C and Candle controls, and ahead in raw time on six. Details:
 
 [`verify/sbpf.py`](verify/sbpf.py) executes the finance ELF symbolically, with
 all nine instruction words unconstrained, and asks Z3 for any input on which
-the program and its specification disagree. For **Block Capacity, Vault
+the program and its specification disagree. Other sBPF ELFs can be checked
+against a declared ABI with [`crust verify-artifact`](docs/verify-artifact.md). For **Block Capacity, Vault
 Coverage and every unknown opcode, there is none**: the bytes match the
 specification for all 2^576 instruction inputs, not a sample
 ([receipt](verify/receipts/finance-proofs.json)). The other five six-op

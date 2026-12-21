@@ -6,6 +6,7 @@ prover and the receipt verifier.
     crust compile <file.crust> --target python|ir-json --out <path>
     crust prove   <spec.crust> [--out <receipt.json>]
     crust verify  <receipt.json>
+    crust verify-artifact <program.so> --abi <profile|layout.json>
     crust gate
 
 Exit codes follow the conformance CLI conventions: 0 = ok / proved /
