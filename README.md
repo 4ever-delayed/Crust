@@ -10,7 +10,7 @@ Solana-first · Five chain models · Checked arithmetic · Proofs you can replay
 
 [![Preview checks](https://github.com/Solizardking/Crust/actions/workflows/preview-check.yml/badge.svg)](https://github.com/Solizardking/Crust/actions/workflows/preview-check.yml)
 
-[The numbers](#the-numbers) · [Quickstart](#quickstart) · [Five chains](#five-chains-one-language) · [Benchmarks](#benchmarks) · [Language](docs/language.md) · [Join in](#crustaceans-everywhere)
+[The numbers](#the-numbers) · [Solana/SVM](#crust-for-solanasvm-developers) · [Quickstart](#quickstart) · [Docs](docs/INDEX.md) · [Five chains](#five-chains-one-language) · [Benchmarks](#benchmarks) · [Language](docs/language.md) · [Join in](#crustaceans-everywhere)
 
 **Developer preview** — publicly viewable, proprietary software.
 
@@ -59,6 +59,114 @@ fees. Nothing here is deployed.
 
 The source is proprietary. Read the [license](LICENSE) before running or
 contributing code. Public visibility is not a grant of rights.
+
+A full map of guides, native evidence, benchmarks, and tools is in
+[docs/INDEX.md](docs/INDEX.md).
+
+## Crust for Solana/SVM developers
+
+Crust sits **beside Rust**, as a checked kernel and verification layer.
+Use Anchor, Pinocchio, or native Rust for programs that need a general
+Solana toolchain. Use Crust when you want a small, audited sBPF image,
+checked `u64` arithmetic, and evidence you can replay locally.
+
+What that means in this preview:
+
+- Fourteen experimental native sBPF v3 targets. Each admits one source
+  shape and refuses the rest. This is not general Solana compilation,
+  SPL compatibility, or a network deployment.
+- Fixed lowerings emit reviewed images from audited profiles.
+  `sbpf-wide-expr` and `sbpf-draft-amm` are bounded source-driven
+  emitters. Hello, PDA/CPI, payment, and vault targets take a greeting
+  or seed literal on a fixed ABI.
+- Lean proofs, LiteSVM receipts, and shipped-byte checks are separate.
+  A successful `crust build` is not a bytecode proof.
+
+List the native targets and their accepted source shapes:
+
+```bash
+python3 -m crustcli build --list-targets
+```
+
+Build the CTC1 transfer either way; both commands emit the same 880-byte
+ELF:
+
+```bash
+python3 -m crustcli build stdlib/token.crust --target sbpf --kernel token --out /tmp/token.so
+python3 -m crustcli compile stdlib/token.crust --target sbpf-token --out /tmp/token.so
+```
+
+Replay that transfer locally after installing the pinned Solders wheel
+(`native/requirements-replay.txt`):
+
+```bash
+python3 -m native.token_replay /tmp/token.so
+```
+
+Nothing above needs a wallet, RPC, or live transaction. Devnet remains
+blocked: the transfer program cannot create token cells, so the replay
+supplies fixtures.
+
+### Sixteen starters
+
+`crust templates` lists the 16 `crust new` starters. Generate one, then
+compile or prove it with the target printed by `templates`:
+
+```bash
+python3 -m crustcli templates
+python3 -m crustcli new solana-token --out /tmp/token.crust
+python3 -m crustcli new solana-hello --greeting "Hello, Crust on Solana!" --out /tmp/hello.crust
+python3 -m crustcli new solana-finance-full --out /tmp/finance_amm.crust
+python3 -m crustcli new solana-spec --out /tmp/spl_transfer.crust
+python3 -m crustcli compile /tmp/spl_transfer.crust --chain solana --out-dir /tmp/spl-transfer
+```
+
+| Starter | Chain | Typical next step |
+| --- | --- | --- |
+| `solana-token` | Solana | `crust build … --target sbpf --kernel token` |
+| `solana-supply` | Solana | `--kernel token-supply` |
+| `solana-lifecycle` | Solana | `--kernel lifecycle` |
+| `solana-hello` | Solana | `--kernel hello` |
+| `solana-counter` | Solana | `--kernel counter` |
+| `solana-vault` | Solana | `--kernel ctc1-vault` (local fixture) |
+| `solana-pda-cpi` | Solana | `--kernel pda-cpi` |
+| `solana-finance` | Solana | `--kernel finance` |
+| `solana-finance-full` | Solana | `--kernel finance-full` |
+| `solana-anton` | Solana | `--kernel anton` |
+| `solana-policy` | Solana | `crust check` / Studio fixture |
+| `solana-spec` | Solana | `crust compile --chain solana` then `prove` |
+| `bitcoin-payment` | Bitcoin | chain spec → Lean obligations |
+| `ethereum-counter` | Ethereum | chain spec → Lean obligations |
+| `zcash-sapling` | Zcash | chain spec → Lean obligations |
+| `omnichain-bridge` | Omni | `crust omni` offline routing |
+
+Native starters still require the matching source shape. Chain specs
+produce model-level Lean packages, not on-chain programs.
+
+### CI workflows
+
+Badges report the latest GitHub Actions result for each workflow file.
+Path-filtered jobs stay idle until a matching change lands.
+
+| Workflow | Status | Runs on |
+| --- | --- | --- |
+| Preview checks | [![Preview checks](https://github.com/Solizardking/Crust/actions/workflows/preview-check.yml/badge.svg)](https://github.com/Solizardking/Crust/actions/workflows/preview-check.yml) | pull requests and `main`; offline unit, conformance, and Shield checks |
+| Anton canary replay | [![Anton canary replay](https://github.com/Solizardking/Crust/actions/workflows/anton-canary.yml/badge.svg)](https://github.com/Solizardking/Crust/actions/workflows/anton-canary.yml) | pull requests and `main` |
+| Native performance preview | [![Native performance preview](https://github.com/Solizardking/Crust/actions/workflows/native-performance.yml/badge.svg)](https://github.com/Solizardking/Crust/actions/workflows/native-performance.yml) | pull requests that touch compiler, CLI, native, or SDK paths |
+| Finance regression | [![Finance regression](https://github.com/Solizardking/Crust/actions/workflows/finance-regression.yml/badge.svg)](https://github.com/Solizardking/Crust/actions/workflows/finance-regression.yml) | matching pull requests, nightly, and dispatch |
+| Solana readiness | [![Solana readiness](https://github.com/Solizardking/Crust/actions/workflows/solana-readiness.yml/badge.svg)](https://github.com/Solizardking/Crust/actions/workflows/solana-readiness.yml) | matching pull requests and dispatch |
+| Agave canary | [![Agave canary](https://github.com/Solizardking/Crust/actions/workflows/agave-canary.yml/badge.svg)](https://github.com/Solizardking/Crust/actions/workflows/agave-canary.yml) | matching pull requests |
+| Agave token lifecycle | [![Agave token lifecycle](https://github.com/Solizardking/Crust/actions/workflows/agave-lifecycle.yml/badge.svg)](https://github.com/Solizardking/Crust/actions/workflows/agave-lifecycle.yml) | matching pull requests and dispatch |
+| Workbench | [![Workbench](https://github.com/Solizardking/Crust/actions/workflows/workbench-check.yml/badge.svg)](https://github.com/Solizardking/Crust/actions/workflows/workbench-check.yml) | matching pull requests |
+| Alpha checks | [![Alpha checks](https://github.com/Solizardking/Crust/actions/workflows/alpha-check.yml/badge.svg)](https://github.com/Solizardking/Crust/actions/workflows/alpha-check.yml) | matching pull requests and dispatch |
+| Action smoke | [![Action smoke](https://github.com/Solizardking/Crust/actions/workflows/action-smoke.yml/badge.svg)](https://github.com/Solizardking/Crust/actions/workflows/action-smoke.yml) | matching pull requests |
+| Release preview | [![Release preview](https://github.com/Solizardking/Crust/actions/workflows/release-build.yml/badge.svg)](https://github.com/Solizardking/Crust/actions/workflows/release-build.yml) | matching pull requests and dispatch; does not publish a GitHub Release |
+| E2B sandbox CI | [![E2B sandbox CI](https://github.com/Solizardking/Crust/actions/workflows/crust-e2b-ci.yml/badge.svg)](https://github.com/Solizardking/Crust/actions/workflows/crust-e2b-ci.yml) | pull requests; falls back to local unit tests when the E2B secret is unset |
+| Solana playground deploy | [![Solana playground deploy](https://github.com/Solizardking/Crust/actions/workflows/solana-deploy.yml/badge.svg)](https://github.com/Solizardking/Crust/actions/workflows/solana-deploy.yml) | dispatch only; not part of the default preview |
+| Bounty payout preparation | [![Bounty payout preparation](https://github.com/Solizardking/Crust/actions/workflows/bounty-payout-prepare.yml/badge.svg)](https://github.com/Solizardking/Crust/actions/workflows/bounty-payout-prepare.yml) | dispatch only, on `main` |
+
+Passing CI establishes the checks named in each workflow. Read each
+workflow's scope before treating a green run as more than those checks.
 
 ## Quickstart
 
