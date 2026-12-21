@@ -11,6 +11,12 @@ prover and the receipt verifier.
     crust verify-artifact <program.so> --abi <profile|layout.json>
     crust gate
     crust cu-report <elf> [--compare <other_elf>] [--json] [--asm]
+    crust rootbit-compile <file.root|ir.json> --out-dir <dir>
+    crust rootbit-audit <elf> [--source <file.root>] [--json]
+    crust rootbit-compare --before <a.so> --after <b.so> --profile <name>
+    crust rootbit-peep <elf> [--out <opt.so>] [--verify]
+    crust rootbit-pack <elf> --out <elf.gz>
+    crust rootbit-unpack <elf.gz> --expected-raw-sha256 <hex> --out <elf>
     crust ctc1-preview --out-dir <dir> [--agave] [--lean]
     crust idl-import <idl.json> --out-dir <dir>
     crust anchor-skeleton <idl.json> --out-dir <dir>

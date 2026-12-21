@@ -661,6 +661,84 @@ def main(argv=None) -> int:
     p.add_argument("--lean", action="store_true",
                    help="run the CTC1 Lean exact-ELF certificate (about 10 minutes)")
     p.set_defaults(func=_cmd_ctc1_preview)
+    from .rootbit_ops import (
+        cmd_rootbit_audit,
+        cmd_rootbit_compare,
+        cmd_rootbit_compile,
+        cmd_rootbit_pack,
+        cmd_rootbit_peep,
+        cmd_rootbit_unpack,
+    )
+    p = sub.add_parser(
+        "rootbit-compile",
+        help="lower supported Rootbit source or JSON IR through a Crust sBPF kernel",
+    )
+    p.add_argument("source", type=Path)
+    p.add_argument("--kernel", choices=[
+        "token", "counter", "draft-amm", "finance", "finance-full", "wide-expr",
+    ])
+    p.add_argument("--out", type=Path, help="output .so path")
+    p.add_argument("--out-dir", type=Path, help="directory for .so, .crust, and receipt")
+    p.add_argument("--crust-out", type=Path, help="write the emitted .crust source here")
+    p.add_argument("--receipt", type=Path, help="write the JSON compile receipt here")
+    p.add_argument("--fixtures", type=Path, help="LiteSVM fixture JSON")
+    p.add_argument("--baseline", type=Path, help="baseline .so for size/CU delta")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_rootbit_compile)
+    p = sub.add_parser(
+        "rootbit-audit",
+        help="audit an sBPF ELF and/or Rootbit source for lowering bottlenecks",
+    )
+    p.add_argument("elf", nargs="?", type=Path)
+    p.add_argument("--source", type=Path, help="optional Rootbit source or JSON IR")
+    p.add_argument("--compare", type=Path, help="optional second ELF")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_rootbit_audit)
+    p = sub.add_parser(
+        "rootbit-compare",
+        help="replay frozen inputs on two ELFs in LiteSVM, including rejections",
+    )
+    p.add_argument("--before", type=Path, required=True)
+    p.add_argument("--after", type=Path, required=True)
+    p.add_argument("--profile", choices=["vault-coverage", "add-liquidity", "finance-full"],
+                   required=True)
+    p.add_argument("--seed", type=int, default=4242)
+    p.add_argument("--generated", type=int, default=32)
+    p.add_argument("--out", type=Path)
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_rootbit_compare)
+    p = sub.add_parser(
+        "rootbit-peep",
+        help="report or apply conservative sBPF peephole rewrites",
+    )
+    p.add_argument("elf", type=Path)
+    p.add_argument("--out", type=Path)
+    p.add_argument("--report-only", action="store_true")
+    p.add_argument("--verify", action="store_true",
+                   help="LiteSVM differential check after the rewrite")
+    p.add_argument("--profile", choices=["vault-coverage", "add-liquidity", "finance-full"],
+                   default="finance-full")
+    p.add_argument("--seed", type=int, default=4242)
+    p.add_argument("--generated", type=int, default=16)
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_rootbit_peep)
+    p = sub.add_parser(
+        "rootbit-pack",
+        help="gzip an sBPF ELF for download size; does not change runtime CU",
+    )
+    p.add_argument("elf", type=Path)
+    p.add_argument("--out", type=Path, required=True)
+    p.add_argument("--receipt", type=Path)
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_rootbit_pack)
+    p = sub.add_parser(
+        "rootbit-unpack",
+        help="restore a packed ELF using the independently known raw SHA-256",
+    )
+    p.add_argument("gzip", type=Path)
+    p.add_argument("--out", type=Path, required=True)
+    p.add_argument("--expected-raw-sha256", required=True)
+    p.set_defaults(func=cmd_rootbit_unpack)
     p = sub.add_parser("cu-report", help="static sBPF ELF CU profile and disassembly")
     p.add_argument("elf_path", type=Path)
     p.add_argument("--compare", type=Path, default=None, metavar="OTHER_ELF",

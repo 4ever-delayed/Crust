@@ -17,6 +17,7 @@ Start with the [README](../README.md) and the
 | [anchor-idl.md](anchor-idl.md) | `crust idl-import` / `anchor-skeleton`: Anchor IDL to a Crust skeleton |
 | [verify-artifact.md](verify-artifact.md) | `crust verify-artifact`: offline sBPF ELF replay and symbolic check |
 | [cu-report.md](cu-report.md) | `crust cu-report`: static sBPF ELF size, path CU bounds, spills, and calls |
+| [rootbit-bridge.md](rootbit-bridge.md) | Rootbit source/IR to Crust sBPF, audit, peephole, frozen LiteSVM compare, gzip pack |
 | [COMING-FROM.md](COMING-FROM.md) | Ten-minute paths from Solana, Bitcoin, Ethereum, and Zcash |
 | [PUBLIC-QUICKSTART.md](PUBLIC-QUICKSTART.md) | Local Studio policy lab |
 | [crust-workbench.md](crust-workbench.md) | Compact source and model coverage while editing |
@@ -40,6 +41,8 @@ python3 -m crustcli compile native/examples/counter.crust --target sbpf-counter 
 python3 -m crustcli verify-artifact /tmp/counter.so --abi counter --json
 python3 -m crustcli cu-report /tmp/token.so
 python3 -m crustcli ctc1-preview --out-dir /tmp/ctc1-preview
+python3 -m crustcli rootbit-compile examples/rootbit-bridge/vault_coverage.root --out-dir /tmp/rb-vault
+python3 -m crustcli rootbit-audit /tmp/rb-vault/vault_coverage.so
 ```
 
 `crust compile --target sbpf-*` remains the backwards-compatible native
@@ -124,7 +127,7 @@ statements.
 
 | Path | Role |
 | --- | --- |
-| [`crustcli/`](../crustcli/) | User-facing CLI: check, compile, build, prove, verify-artifact, cu-report, ctc1-preview, idl-import, templates, new |
+| [`crustcli/`](../crustcli/) | User-facing CLI: check, compile, build, prove, verify-artifact, cu-report, rootbit-compile/audit/compare/peep/pack, ctc1-preview, idl-import, templates, new |
 | [`compiler/`](../compiler/) | Parser, type checker, IR/Python backends, sBPF emitters, Anchor IDL import |
 | [`studio/`](../studio/) | Local Studio preview |
 | [`sdk/ctc1/`](../sdk/ctc1/README.md) | Generated TypeScript client for the CTC1 transfer |
