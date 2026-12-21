@@ -2,3 +2,6 @@ __pycache__/
 sdk/ctc1-rs/target/
 sdk/x402-settlement/**/target/
 
+# Crust Agent Council runtime handovers (keep directory via .gitkeep)
+council/handovers/*.stand.md
+council/handovers/.handover.lock
