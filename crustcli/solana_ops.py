@@ -8,6 +8,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import ipaddress
 import os
 from pathlib import Path
 import re
@@ -54,8 +55,31 @@ def _b58encode(data: bytes) -> str:
     return ("1" * leading) + "".join(reversed(chars))
 
 
+def _public_studio() -> bool:
+    return os.environ.get("CRUST_STUDIO_PUBLIC", "").strip().lower() in ("1", "true", "yes")
+
+
+def _internal_host(host: str | None) -> bool:
+    """True for names and IP literals that reach the server's own network."""
+    if not host:
+        return True
+    name = host.strip("[]").rstrip(".").lower()
+    if name == "localhost" or name.endswith(".localhost") or name.endswith(".internal"):
+        return True
+    try:
+        ip = ipaddress.ip_address(name)
+    except ValueError:
+        return False
+    return not ip.is_global
+
+
 def _valid_rpc_url(url: str) -> str:
     parsed = urlparse(url)
+    if _public_studio() and (parsed.username or parsed.password):
+        raise ValueError("RPC URL must not embed credentials on the hosted Studio.")
+    if _public_studio() and _internal_host(parsed.hostname):
+        # A hosted Studio must not be steered at its own loopback or private network.
+        raise ValueError("RPC URL must be a public https:// host on the hosted Studio.")
     if parsed.scheme == "https" and parsed.netloc:
         return url
     if parsed.scheme == "http" and parsed.hostname in ("127.0.0.1", "localhost"):
