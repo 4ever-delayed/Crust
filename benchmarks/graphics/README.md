@@ -28,7 +28,10 @@ gallery images above.
 - [One-unit boundary swaps](draft-amm/boundary-swaps.png) ([SVG](draft-amm/boundary-swaps.svg))
 - [Mean CU across eight pool sizes](draft-amm/pool-sizes.png) ([SVG](draft-amm/pool-sizes.svg))
 
-Regenerate with `python3 benchmarks/graphics/draft-amm/render.py`. The figures
+Regenerate with `python3 -m pip install pillow` and
+`python3 benchmarks/graphics/draft-amm/render.py`. The renderer looks for
+Inter and JetBrains Mono, then common system sans/mono fonts, and falls back
+to Pillow's default font if needed. The figures
 come from [`native/receipts/draft-amm-802.json`](../../native/receipts/draft-amm-802.json).
 Rootbit CU is the pinned 0sumTX CSV, not a local Rootbit ELF rerun. Mean CU is
 lower on all eight pool sizes; 50B, 500B and 5T still include per-swap losses.

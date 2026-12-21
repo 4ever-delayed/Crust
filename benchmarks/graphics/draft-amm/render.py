@@ -7,9 +7,16 @@ into this directory. Numbers come from the receipt only.
 from __future__ import annotations
 
 import json
+import os
+import shutil
+import subprocess
+import sys
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+try:
+    from PIL import Image, ImageDraw, ImageFont
+except ImportError:  # pragma: no cover - exercised by the CLI error path
+    Image = ImageDraw = ImageFont = None
 
 ROOT = Path(__file__).resolve().parents[3]
 HERE = Path(__file__).resolve().parent
@@ -30,15 +37,149 @@ ROOTBIT = (231, 102, 36)
 GOLD = (251, 191, 36)
 GREEN = (20, 241, 149)
 
-FONT_REG = "/usr/share/fonts/truetype/macos/Inter-Regular.ttf"
-FONT_MED = "/usr/share/fonts/truetype/macos/Inter-Medium.ttf"
-FONT_BOLD = "/usr/share/fonts/truetype/macos/Inter-Bold.ttf"
-FONT_MONO = "/usr/share/fonts/truetype/jetbrains-mono/JetBrainsMono-Medium.ttf"
-FONT_MONO_B = "/usr/share/fonts/truetype/jetbrains-mono/JetBrainsMono-Bold.ttf"
+FONT_REG = "sans"
+FONT_MED = "sans-medium"
+FONT_BOLD = "sans-bold"
+FONT_MONO = "mono"
+FONT_MONO_B = "mono-bold"
+
+_FONT_FILES = {
+    "sans": (
+        "Inter-Regular.ttf", "Inter.ttc", "LiberationSans-Regular.ttf",
+        "DejaVuSans.ttf", "NotoSans-Regular.ttf", "Arial.ttf", "Helvetica.ttc",
+        "SFNS.ttf", "SFNSText.ttf",
+    ),
+    "sans-medium": (
+        "Inter-Medium.ttf", "Inter-Regular.ttf", "LiberationSans-Regular.ttf",
+        "DejaVuSans.ttf", "NotoSans-Regular.ttf", "Arial.ttf", "Helvetica.ttc",
+    ),
+    "sans-bold": (
+        "Inter-Bold.ttf", "LiberationSans-Bold.ttf", "DejaVuSans-Bold.ttf",
+        "NotoSans-Bold.ttf", "Arial Bold.ttf", "Arial-Bold.ttf", "Helvetica.ttc",
+    ),
+    "mono": (
+        "JetBrainsMono-Medium.ttf", "JetBrainsMono-Regular.ttf",
+        "DejaVuSansMono.ttf", "LiberationMono-Regular.ttf",
+        "NotoSansMono-Regular.ttf", "Menlo.ttc", "Consolas.ttf", "SFNSMono.ttf",
+    ),
+    "mono-bold": (
+        "JetBrainsMono-Bold.ttf", "DejaVuSansMono-Bold.ttf",
+        "LiberationMono-Bold.ttf", "NotoSansMono-Bold.ttf", "Menlo.ttc",
+        "Consolas.ttf",
+    ),
+}
+_FC_FAMILIES = {
+    "sans": ("Inter", "Liberation Sans", "DejaVu Sans", "Noto Sans", "Arial", "Helvetica"),
+    "sans-medium": ("Inter", "Liberation Sans", "DejaVu Sans", "Noto Sans", "Arial"),
+    "sans-bold": ("Inter", "Liberation Sans", "DejaVu Sans", "Noto Sans", "Arial"),
+    "mono": ("JetBrains Mono", "DejaVu Sans Mono", "Liberation Mono", "Noto Sans Mono", "Menlo", "Consolas"),
+    "mono-bold": ("JetBrains Mono", "DejaVu Sans Mono", "Liberation Mono", "Noto Sans Mono", "Menlo"),
+}
+_FONT_CACHE: dict[str, object] = {}
+_FONT_NOTES: list[str] = []
 
 
-def font(path: str, size: int) -> ImageFont.FreeTypeFont:
-    return ImageFont.truetype(path, size * SCALE)
+def require_pillow() -> None:
+    if Image is None:
+        raise SystemExit(
+            "Pillow is required to render the draft-AMM charts. "
+            "Install it with: python3 -m pip install pillow"
+        )
+
+
+def _font_dirs() -> list[Path]:
+    home = Path.home()
+    dirs = [
+        Path("/usr/share/fonts"),
+        Path("/usr/local/share/fonts"),
+        home / ".local/share/fonts",
+        home / ".fonts",
+        Path("/System/Library/Fonts"),
+        Path("/System/Library/Fonts/Supplemental"),
+        Path("/Library/Fonts"),
+        home / "Library/Fonts",
+        Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts",
+        home / "AppData/Local/Microsoft/Windows/Fonts",
+    ]
+    extra = os.environ.get("CRUST_CHART_FONT_DIR")
+    if extra:
+        dirs.insert(0, Path(extra))
+    return [path for path in dirs if path.is_dir()]
+
+
+def _iter_font_files() -> list[Path]:
+    files: list[Path] = []
+    for directory in _font_dirs():
+        files.extend(path for path in directory.rglob("*") if path.suffix.lower() in {".ttf", ".otf", ".ttc"})
+    return files
+
+
+def _match_named_file(names: tuple[str, ...], files: list[Path]) -> Path | None:
+    by_name = {}
+    for path in files:
+        by_name.setdefault(path.name.lower(), path)
+    for name in names:
+        found = by_name.get(name.lower())
+        if found is not None:
+            return found
+    return None
+
+
+def _fc_match(family: str, weight: str) -> Path | None:
+    if shutil.which("fc-match") is None:
+        return None
+    query = f"{family}:weight={weight}"
+    try:
+        output = subprocess.check_output(
+            ["fc-match", "-f", "%{file}\n%{family}\n", query],
+            text=True,
+            stderr=subprocess.DEVNULL,
+        )
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    lines = [line.strip() for line in output.splitlines() if line.strip()]
+    if len(lines) < 2:
+        return None
+    path, matched = Path(lines[0]), lines[1].lower()
+    if family.lower() not in matched or not path.is_file():
+        return None
+    return path
+
+
+def resolve_font_path(role: str) -> Path | None:
+    files = _iter_font_files()
+    named = _match_named_file(_FONT_FILES[role], files)
+    if named is not None:
+        return named
+    weight = "bold" if role.endswith("bold") else "medium" if role.endswith("medium") else "regular"
+    for family in _FC_FAMILIES[role]:
+        matched = _fc_match(family, weight)
+        if matched is not None:
+            return matched
+    return None
+
+
+def font(role: str, size: int):
+    require_pillow()
+    cached = _FONT_CACHE.get(role)
+    if cached is None:
+        path = resolve_font_path(role)
+        if path is not None:
+            cached = ("file", path)
+            preferred = _FONT_FILES[role][0]
+            if path.name != preferred:
+                _FONT_NOTES.append(f"{role}: using {path.name} instead of {preferred}")
+        else:
+            cached = ("default", None)
+            _FONT_NOTES.append(f"{role}: no system sans/mono font found; using Pillow's default font")
+        _FONT_CACHE[role] = cached
+    kind, path = cached
+    if kind == "file":
+        return ImageFont.truetype(str(path), size * SCALE)
+    try:
+        return ImageFont.load_default(size=size * SCALE)
+    except TypeError:
+        return ImageFont.load_default()
 
 
 def load_receipt() -> dict:
@@ -340,6 +481,7 @@ def write_pools_svg(receipt: dict, path: Path) -> None:
 
 
 def main() -> None:
+    require_pillow()
     receipt = load_receipt()
     boundary = render_boundary(receipt)
     pools = render_pools(receipt)
@@ -351,6 +493,8 @@ def main() -> None:
     write_pools_svg(receipt, HERE / "pool-sizes.svg")
     print(boundary_png)
     print(pools_png)
+    for note in dict.fromkeys(_FONT_NOTES):
+        print(f"note: {note}", file=sys.stderr)
 
 
 if __name__ == "__main__":
