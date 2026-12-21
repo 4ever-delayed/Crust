@@ -25,6 +25,7 @@ import secrets
 from studio.playground import crust_reference, studio_health
 from studio.service import dispatch, examples
 from studio.workbench import load_benchmarks
+from studio import hub
 
 BASE = Path(__file__).resolve().parent
 ROOT = BASE.parent
@@ -85,7 +86,7 @@ POSTS = {
     "/api/github/logout",
     "/api/trigger/dispatch",
     "/api/trigger/status",
-}
+} | set(hub.POST_ROUTES)
 
 
 class LocalHandler(BaseHTTPRequestHandler):
@@ -163,6 +164,11 @@ class LocalHandler(BaseHTTPRequestHandler):
             return self.json(403, {"error": "Localhost host required."})
         parsed_req = urlparse(self.path)
         path = parsed_req.path
+        if path in hub.GET_ROUTES:
+            try:
+                return self.json(200, hub.hub_get(path, parse_qs(parsed_req.query, keep_blank_values=True)))
+            except ValueError as exc:
+                return self.json(422, {"error": str(exc)})
         if path == "/api/health":
             return self.json(200, studio_health())
         if path == "/api/examples":
@@ -241,7 +247,14 @@ class LocalHandler(BaseHTTPRequestHandler):
     def do_POST(self):
         path = self.path.split("?", 1)[0]
         is_webhook = path == "/api/github/webhook"
-        if not self.allowed() or (not is_webhook and not self._same_origin_ok()):
+        is_hub = path in hub.POST_ROUTES
+        # Hub/MCP writes come from installed bots (no browser Origin header). A
+        # browser request still must be same-origin when it sends Origin.
+        if is_hub:
+            origin_ok = not self.headers.get("Origin") or self._same_origin_ok()
+        else:
+            origin_ok = is_webhook or self._same_origin_ok()
+        if not self.allowed() or not origin_ok:
             return self.json(403, {"error": "Same-origin localhost request required."})
         if path not in POSTS:
             return self.json(404, {"error": "Unknown route."})
@@ -259,6 +272,10 @@ class LocalHandler(BaseHTTPRequestHandler):
         uid, uid_headers = self._user_id()
         try:
             body = json.loads(raw_bytes)
+            if path == "/mcp":
+                return self._mcp(body)
+            if is_hub:
+                return self.json(200, hub.hub_post(path, body), uid_headers)
             if path == "/api/github/logout":
                 delete_oauth_session(self._cookie("crust_gh_session"))
                 return self.json(200, {"status": "logged_out"}, [
@@ -291,6 +308,20 @@ class LocalHandler(BaseHTTPRequestHandler):
         except Exception:
             return self.json(500, {"error": "Studio operation failed; no verdict produced."})
         self.json(200, result, uid_headers)
+
+    def _mcp(self, message):
+        try:
+            status, payload = hub.mcp_handle(message)
+        except Exception:
+            status, payload = 500, {"jsonrpc": "2.0", "id": None,
+                                    "error": {"code": -32603, "message": "Internal error."}}
+        if payload is None:
+            self.send_response(status)
+            self.send_header("Content-Length", "0")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            return
+        self.json(status, payload)
 
     def log_message(self, format, *args):
         # Do not log source text or request bodies.
