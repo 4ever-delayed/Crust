@@ -10,7 +10,7 @@ guarantee an automatic payout. The sponsor signs the eventual payment.
 | Field | Value |
 | --- | --- |
 | Bounty ID | CRUST-REPLAY-01 |
-| Proposed reward | 1 SOL (1,000,000,000 lamports), subject to sponsor approval |
+| Proposed reward | 0.69420 SOL (694,200,000 lamports); funding pending |
 | Awards | One |
 | Payout network | Solana mainnet-beta |
 | Treasury (public address) | TBD — do not send funds |
