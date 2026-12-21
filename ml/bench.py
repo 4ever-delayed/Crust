@@ -146,6 +146,19 @@ def python_runner(label, torch=None):
     return run
 
 
+def host_flags():
+    try:
+        with open("/proc/cpuinfo") as f:
+            return set(next(l for l in f if l.startswith("flags")).split(":", 1)[1].split())
+    except (OSError, StopIteration):
+        return set()
+
+
+def lane_supported(isa, flags):
+    need = {"avx2": {"avx2"}, "avx512": {"avx2", "avx512f"}}[isa]
+    return need <= flags
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("out", type=Path)
@@ -161,13 +174,20 @@ def main():
     os.sched_setaffinity(0, {a.cpu})
     refs = references()
     work_dir = Path(tempfile.mkdtemp(prefix="crust-ml-"))
-    built = {v: crust_build.build(work_dir, v) for v in crust_build.VARIANTS}
+    flags = host_flags()
+    skipped = {v: f"host CPU lacks {isa}" for v, (isa, _) in crust_build.VARIANTS.items()
+               if not lane_supported(isa, flags)}
+    if "crust" in skipped:
+        raise SystemExit("the baseline crust lane needs AVX2, which this CPU does not report")
+    for v, why in skipped.items():
+        print(f"skipping lane {v}: {why}", flush=True)
+    built = {v: crust_build.build(work_dir, v) for v in crust_build.VARIANTS if v not in skipped}
     runners = {v: (lambda rev, v=v: native(v, built[v]["binary"], refs, rev, built[v]["mode"] == "exact"))
                for v in built}
     if a.native_c:
-        runners["native_c"] = lambda rev: native("C", str(a.native_c), refs, rev, False)
+        runners["native_c"] = lambda rev: native("C", str(a.native_c.resolve()), refs, rev, False)
     if a.candle:
-        runners["candle"] = lambda rev: native("Candle", str(a.candle), refs, rev, False)
+        runners["candle"] = lambda rev: native("Candle", str(a.candle.resolve()), refs, rev, False)
     versions = {}
     if a.numpy:
         import numpy
@@ -222,6 +242,7 @@ def main():
                   platform=platform.platform(), python=platform.python_version(), cpu_affinity=a.cpu,
                   **versions),
         rounds=a.rounds, units="microseconds per call (matmul) or per complete 20-step run (training)",
+        skipped_lanes=skipped,
         crust_builds={v: {k: x for k, x in b.items() if k not in ("source", "binary")} for v, b in built.items()},
         exactness="exact lanes (crust, crust_avx512) equal the ordered binary64 reference bit for bit in "
                   "every sample, and the references match the digests recorded by Boros; crust_fused and "

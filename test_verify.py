@@ -138,5 +138,40 @@ class Receipt(unittest.TestCase):
             self.assertNotEqual(row["status"], "counterexample")
 
 
+@unittest.skipIf(z3 is None, "z3 not installed")
+class CounterexampleIsFinal(unittest.TestCase):
+    """A disproof must survive later paths that cannot be decided."""
+
+    def _prove_with_events(self, events, unsupported):
+        from unittest import mock
+        from verify import sbpf
+
+        class FakeEngine:
+            def __init__(self, code, timeout_ms=0):
+                self.solver = z3.Solver()
+
+            def run(self, state, on_exit):
+                for kind in events:
+                    on_exit(kind, None)
+                if unsupported:
+                    raise sbpf.Unsupported("a later branch cannot be modeled")
+
+        spec = lambda op, v: (z3.BoolVal(True), [z3.BitVecVal(0, 64)] * 6)
+        with mock.patch.object(sbpf, "Engine", FakeEngine):
+            return sbpf.prove(b"\0" * sbpf.HEADER, 1, spec)
+
+    def test_later_unbounded_path_keeps_the_counterexample(self):
+        r = self._prove_with_events(["fault", "unbounded"], unsupported=False)
+        self.assertEqual(r["status"], "counterexample")
+
+    def test_later_unsupported_branch_keeps_the_counterexample(self):
+        r = self._prove_with_events(["fault"], unsupported=True)
+        self.assertEqual(r["status"], "counterexample")
+
+    def test_without_a_counterexample_the_result_is_still_unknown(self):
+        self.assertEqual(self._prove_with_events(["unbounded"], False)["status"], "unknown")
+        self.assertEqual(self._prove_with_events([], True)["status"], "unknown")
+
+
 if __name__ == "__main__":
     unittest.main()
