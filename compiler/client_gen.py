@@ -350,6 +350,13 @@ def emit_ts(manifest: dict) -> str:
         "  }",
         "}",
         "",
+        "function writePubkey(out: Uint8Array, offset: number, value: Uint8Array): void {",
+        "  if (value.length !== 32) {",
+        '    throw new Error("pubkey must be 32 bytes");',
+        "  }",
+        "  out.set(value, offset);",
+        "}",
+        "",
     ]
     for ix in manifest["instructions"]:
         rust = ix.get("rustName") or ix["name"]
@@ -394,6 +401,9 @@ def emit_ts(manifest: dict) -> str:
                 width = _PACK[ty][2]
                 lines.append(f"  writeUint(data, {offset}, Number(args.{name}), {width});")
                 offset += width
+            elif ty in ("pubkey", "publicKey"):
+                lines.append(f"  writePubkey(data, {offset}, args.{name});")
+                offset += 32
             else:
                 raise AnchorIdlError(f"TS encoder cannot pack {ty}")
         lines.append("  return {")
@@ -436,7 +446,10 @@ def emit_ts_test(manifest: dict) -> str:
     accounts = first.get("accounts") or []
     arg_obj = ", ".join(
         f"{_camel(a['name'])}: "
-        + ("false" if a["type"] == "bool" else "0n" if a["type"] in ("u64", "i64") else "0")
+        + ("false" if a["type"] == "bool"
+           else "0n" if a["type"] in ("u64", "i64")
+           else "new Uint8Array(32)" if a["type"] in ("pubkey", "publicKey")
+           else "0")
         for a in args
     )
     acc_obj = ", ".join(f'{_camel(a["name"])}: "11111111111111111111111111111111"' for a in accounts)

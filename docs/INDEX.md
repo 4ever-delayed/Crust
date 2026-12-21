@@ -110,6 +110,7 @@ matching document before quoting a CU or size figure.
 | [pq-artifact.md](pq-artifact.md) | Offline publisher attestations |
 | [aristotle-integration.md](aristotle-integration.md) | Optional Aristotle intake caveats |
 | [../chains/starter/README.md](../chains/starter/README.md) | Four chain-spec starters |
+| [x402-settlement.md](x402-settlement.md) | Model-level x402 A2A escrow spec, Lean proofs, IDL, and generated clients |
 | [../verify/receipts/finance-proofs.json](../verify/receipts/finance-proofs.json) | Shipped-byte proofs for Block Capacity, Vault Coverage, and unknown opcodes only |
 | [verify-artifact.md](verify-artifact.md) | Configurable ABI checks for Crust-built or other sBPF ELFs; missing solvers stay `unknown` |
 
