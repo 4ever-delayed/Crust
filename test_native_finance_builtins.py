@@ -35,7 +35,8 @@ class FinanceBuiltins(unittest.TestCase):
 
     def test_profile_gate_and_source_driven_output(self):
         with self.assertRaises(CompileError):
-            compile_wide_expr(SOURCE.replace("muldiv(original, y, divisor)", "original + y"))
+            compile_wide_expr(SOURCE.replace("muldiv(original, y, divisor)",
+                                              "if original > y { original } else { y }"))
         with self.assertRaises(CompileError):
             load_module(SOURCE.replace("muldiv(original, y, divisor)", "muldiv(true, y, divisor)"))
         self.assertNotEqual(compile_wide_expr(SOURCE),
