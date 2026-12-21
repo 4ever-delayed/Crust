@@ -30,7 +30,7 @@
 
   <text x="56" y="96" fill="#14F195" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" letter-spacing="2.4">SOLANA · sBPF v3 · LEAN 4.36.0</text>
   <text x="56" y="172" fill="#f4f7fb" font-family="ui-sans-serif, system-ui, Segoe UI, Helvetica, Arial, sans-serif" font-size="78" font-weight="680" letter-spacing="6">CRUST</text>
-  <text x="58" y="214" fill="#93a0b5" font-family="ui-sans-serif, system-ui, Segoe UI, Helvetica, Arial, sans-serif" font-size="22">Formally verified toolchain</text>
+  <text x="58" y="214" fill="#93a0b5" font-family="ui-sans-serif, system-ui, Segoe UI, Helvetica, Arial, sans-serif" font-size="22">Proof-oriented toolchain</text>
 
   <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">
     <circle cx="68" cy="286" r="11" fill="none" stroke="#14F195" stroke-width="1.6">
