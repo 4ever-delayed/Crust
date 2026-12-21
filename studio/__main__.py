@@ -272,10 +272,12 @@ class LocalHandler(BaseHTTPRequestHandler):
         uid, uid_headers = self._user_id()
         try:
             body = json.loads(raw_bytes)
+            hub_token = hub.token_from_headers(self.headers) if is_hub else None
+            hub_client = self.client_address[0] if self.client_address else "local"
             if path == "/mcp":
-                return self._mcp(body)
+                return self._mcp(body, hub_token, hub_client)
             if is_hub:
-                return self.json(200, hub.hub_post(path, body), uid_headers)
+                return self.json(200, hub.hub_post(path, body, hub_token, hub_client), uid_headers)
             if path == "/api/github/logout":
                 delete_oauth_session(self._cookie("crust_gh_session"))
                 return self.json(200, {"status": "logged_out"}, [
@@ -293,6 +295,12 @@ class LocalHandler(BaseHTTPRequestHandler):
                 if path.startswith("/api/e2b/computer/") and isinstance(body, dict):
                     body = dict(body, _owner_id=uid)
                 result = dispatch(path, body)
+        except hub.HubRateLimitError as exc:
+            return self.json(429, {"error": str(exc), "retry_after": exc.retry_after},
+                             list(uid_headers) + [("Retry-After", str(exc.retry_after))])
+        except hub.HubAuthError as exc:
+            extra = [("WWW-Authenticate", "Bearer")] if exc.status == 401 else []
+            return self.json(exc.status, {"error": str(exc)}, list(uid_headers) + extra)
         except PermissionError as exc:
             return self.json(401, {"error": str(exc)})
         except CompileError as exc:
@@ -309,9 +317,9 @@ class LocalHandler(BaseHTTPRequestHandler):
             return self.json(500, {"error": "Studio operation failed; no verdict produced."})
         self.json(200, result, uid_headers)
 
-    def _mcp(self, message):
+    def _mcp(self, message, token=None, client="local"):
         try:
-            status, payload = hub.mcp_handle(message)
+            status, payload = hub.mcp_handle(message, token=token, client=client)
         except Exception:
             status, payload = 500, {"jsonrpc": "2.0", "id": None,
                                     "error": {"code": -32603, "message": "Internal error."}}
@@ -321,7 +329,12 @@ class LocalHandler(BaseHTTPRequestHandler):
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
             return
-        self.json(status, payload)
+        extra = []
+        if status == 429 and isinstance(payload, dict):
+            retry = payload.get("error", {}).get("data", {}).get("retry_after")
+            if retry:
+                extra.append(("Retry-After", str(retry)))
+        self.json(status, payload, extra)
 
     def log_message(self, format, *args):
         # Do not log source text or request bodies.

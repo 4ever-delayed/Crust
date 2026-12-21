@@ -1,9 +1,11 @@
 """Crust Bot Hub checks are local; GitHub access is mocked."""
 from http.client import HTTPConnection
+import hashlib
 from http.server import HTTPServer
 import json
 import os
 import tempfile
+from pathlib import Path
 import threading
 import unittest
 from unittest.mock import patch
@@ -41,11 +43,13 @@ class HubBase(unittest.TestCase):
             os.environ.pop(key, None)
         hub.reset_store()
         hub.clear_github_cache()
+        hub.configure_limiter()
 
     def tearDown(self):
         self.env.stop()
         hub.reset_store()
         hub.clear_github_cache()
+        hub.configure_limiter()
 
 
 class HubUnitTests(HubBase):
@@ -54,7 +58,7 @@ class HubUnitTests(HubBase):
         out = store.register(bot())
         self.assertEqual(out["status"], "registered")
         self.assertEqual(out["bot"]["lanes"], ["python-replay", "litesvm"])
-        self.assertEqual(store.register(bot(name="Crust Bot v2"))["status"], "updated")
+        self.assertEqual(store.register(bot(name="Crust Bot v2"), out["bot_token"])["status"], "updated")
         store.register(bot(handle="other-bot", name="Other", description="nothing here"))
         self.assertEqual(store.list_bots()["count"], 2)
         self.assertEqual([b["handle"] for b in store.list_bots("V2")["bots"]], ["crust-bot"])
@@ -137,12 +141,19 @@ class HubUnitTests(HubBase):
             path = os.path.join(d, "hub-state.json")
             os.environ["CRUST_HUB_STATE_PATH"] = path
             store = hub.reset_store(path)
-            store.register(bot())
-            store.publish(receipt())
+            tok = store.register(bot())["bot_token"]
+            store.publish(receipt(), tok)
+            saved = Path(path).read_text()
+            self.assertNotIn(tok, saved)
+            self.assertIn("token_sha256", saved)
             again = hub.HubStore(path)
             self.assertEqual(again.list_bots()["count"], 1)
+            self.assertNotIn("token_sha256", json.dumps(again.list_bots()))
             self.assertEqual(again.list_receipts()["receipts"][0]["id"], "rcpt-000001")
-            self.assertEqual(again.publish(receipt())["receipt"]["id"], "rcpt-000002")
+            with self.assertRaises(hub.HubAuthError):
+                again.publish(receipt())
+            self.assertEqual(again.publish(receipt(), tok)["receipt"]["id"], "rcpt-000002")
+            self.assertEqual(again.register(bot(name="After restart"), tok)["status"], "updated")
             with open(path, "w") as fh:
                 json.dump({"schema": hub.STATE_SCHEMA, "bots": [bot(name="ghp_leak")], "receipts": []}, fh)
             self.assertEqual(hub.HubStore(path).list_bots()["count"], 0)
@@ -256,7 +267,9 @@ class HubMCPTests(HubBase):
         _, out = self.rpc("tools/call", {"name": "crust_hub_register_bot", "arguments": bot()})
         self.assertFalse(out["result"]["isError"])
         self.assertEqual(out["result"]["structuredContent"]["status"], "registered")
-        _, out = self.rpc("tools/call", {"name": "crust_hub_publish_receipt", "arguments": receipt()})
+        tok = out["result"]["structuredContent"]["bot_token"]
+        _, out = self.rpc("tools/call", {"name": "crust_hub_publish_receipt",
+                                         "arguments": receipt(bot_token=tok)})
         self.assertTrue(out["result"]["structuredContent"]["receipt"]["matches_baseline_41ac10e"])
         _, out = self.rpc("tools/call", {"name": "crust_hub_bots", "arguments": {"q": "crust"}})
         self.assertEqual(out["result"]["structuredContent"]["count"], 1)
@@ -328,7 +341,10 @@ class HubHTTPTests(HubBase):
     def test_bot_routes(self):
         code, out = self.post("/api/hub/bots", bot())
         self.assertEqual((code, out["status"]), (200, "registered"))
-        code, out = self.post("/api/hub/register", bot(name="Renamed"), origin=self.origin)
+        tok = out["bot_token"]
+        code, out = self.call("POST", "/api/hub/register", json.dumps(bot(name="Renamed")),
+                              {"Content-Type": "application/json", "Origin": self.origin,
+                               "Authorization": "Bearer " + tok})
         self.assertEqual((code, out["status"]), (200, "updated"))
         code, out = self.call("GET", "/api/hub/bots?q=renamed")
         self.assertEqual((code, out["count"]), (200, 1))
@@ -394,6 +410,199 @@ class HubHTTPTests(HubBase):
     def test_existing_routes_unchanged(self):
         self.assertEqual(self.call("GET", "/api/health")[0], 200)
         self.assertEqual(self.post("/api/check", {"source": "x"})[0], 403)
+
+
+class HubAuthTests(HubBase):
+    def test_token_returned_once_and_never_public(self):
+        store = hub.get_store()
+        out = store.register(bot())
+        tok = out["bot_token"]
+        self.assertGreaterEqual(len(tok), 40)
+        stored = store.bots["crust-bot"]
+        self.assertEqual(stored["token_sha256"], hashlib.sha256(tok.encode()).hexdigest())
+        self.assertNotIn(tok, json.dumps(stored))
+        upd = store.register(bot(name="Renamed"), tok)
+        self.assertNotIn("bot_token", upd)
+        public = json.dumps(store.list_bots()) + json.dumps(hub.hub_get("/api/hub/bots"))
+        self.assertNotIn(tok, public)
+        self.assertNotIn("bot_token", public)
+        self.assertNotIn("token_sha256", public)
+        _, mcp = hub.mcp_handle({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                                 "params": {"name": "crust_hub_bots"}})
+        self.assertNotIn("token_sha256", json.dumps(mcp))
+        self.assertNotIn("bot_token", json.dumps(mcp))
+
+    def test_update_auth(self):
+        store = hub.get_store()
+        tok = store.register(bot())["bot_token"]
+        before = store.list_bots()
+        with self.assertRaises(hub.HubAuthError) as cm:
+            store.register(bot(name="Hijack"))
+        self.assertEqual(cm.exception.status, 401)
+        with self.assertRaises(hub.HubAuthError) as cm:
+            store.register(bot(name="Hijack"), "wrong-token-wrong-token")
+        self.assertEqual(cm.exception.status, 403)
+        with self.assertRaises(hub.HubAuthError) as cm:
+            store.register(dict(bot(name="Hijack"), bot_token=123))
+        self.assertEqual(cm.exception.status, 403)
+        self.assertEqual(store.list_bots(), before)
+        self.assertEqual(store.register(dict(bot(name="Via body"), bot_token=tok))["status"], "updated")
+        # Public fields still reject secret-like strings even when a token is supplied.
+        with self.assertRaises(hub.HubError):
+            store.register(dict(bot(description="ghp_abcdefghijk"), bot_token=tok))
+
+    def test_receipt_auth(self):
+        store = hub.get_store()
+        tok = store.register(bot())["bot_token"]
+        with self.assertRaises(hub.HubAuthError) as cm:
+            store.publish(receipt())
+        self.assertEqual(cm.exception.status, 401)
+        with self.assertRaises(hub.HubAuthError) as cm:
+            store.publish(receipt(), "wrong-token-wrong-token")
+        self.assertEqual(cm.exception.status, 403)
+        self.assertEqual(store.list_receipts()["count"], 0)
+        self.assertEqual(store.publish(receipt(), tok)["status"], "stored")
+        # Unregistered handles may still publish without a token.
+        self.assertEqual(store.publish(receipt(handle="anon-bot"))["status"], "stored")
+
+    def test_header_token_parsing(self):
+        self.assertEqual(hub.token_from_headers({"Authorization": "Bearer abc"}), "abc")
+        self.assertEqual(hub.token_from_headers({"X-Crust-Bot-Token": "abc"}), "abc")
+        self.assertIsNone(hub.token_from_headers({}))
+        with self.assertRaises(hub.HubAuthError):
+            hub.token_from_headers({"Authorization": "Basic abc"})
+        with self.assertRaises(hub.HubAuthError):
+            hub.token_from_headers({"Authorization": "Bearer abc", "X-Crust-Bot-Token": "xyz"})
+
+    def test_mcp_update_and_receipt_auth(self):
+        def call(name, args, token=None):
+            return hub.mcp_handle({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                                   "params": {"name": name, "arguments": args}}, token=token)
+        _, out = call("crust_hub_register_bot", bot())
+        tok = out["result"]["structuredContent"]["bot_token"]
+        status, out = call("crust_hub_register_bot", bot(name="No token"))
+        self.assertEqual((status, out["error"]["code"]), (401, -32001))
+        status, out = call("crust_hub_register_bot", bot(name="Wrong"), token="wrong-token-wrong-token")
+        self.assertEqual((status, out["error"]["code"]), (403, -32003))
+        self.assertEqual(hub.get_store().list_bots()["bots"][0]["name"], "Crust Bot")
+        status, out = call("crust_hub_register_bot", bot(name="Via MCP header"), token=tok)
+        self.assertEqual((status, out["result"]["structuredContent"]["bot"]["name"]), (200, "Via MCP header"))
+        status, out = call("crust_hub_publish_receipt", receipt())
+        self.assertEqual(status, 401)
+        status, out = call("crust_hub_publish_receipt", receipt(bot_token="wrong-token-wrong-token"))
+        self.assertEqual(status, 403)
+        self.assertEqual(hub.get_store().list_receipts()["count"], 0)
+        status, out = call("crust_hub_publish_receipt", receipt(bot_token=tok))
+        self.assertEqual((status, out["result"]["structuredContent"]["status"]), (200, "stored"))
+
+
+class FakeClock:
+    def __init__(self):
+        self.now = 1000.0
+
+    def __call__(self):
+        return self.now
+
+
+class HubRateLimitUnitTests(HubBase):
+    def test_env_defaults_and_window(self):
+        clock = FakeClock()
+        lim = hub.SlidingWindowLimiter(limit=2, window=10, clock=clock)
+        lim.check("a")
+        lim.check("a")
+        with self.assertRaises(hub.HubRateLimitError) as cm:
+            lim.check("a")
+        self.assertEqual(cm.exception.retry_after, 10)
+        lim.check("b")  # separate client key
+        clock.now += 10
+        lim.check("a")
+        with patch.dict(os.environ, {"CRUST_HUB_WRITE_LIMIT": "1", "CRUST_HUB_WRITE_WINDOW_S": "5"}):
+            lim = hub.SlidingWindowLimiter(clock=clock)
+            lim.check("x")
+            with self.assertRaises(hub.HubRateLimitError):
+                lim.check("x")
+
+
+class HubAuthHTTPTests(HubBase):
+    setUpClass = HubHTTPTests.__dict__["setUpClass"]
+    tearDownClass = HubHTTPTests.__dict__["tearDownClass"]
+    call = HubHTTPTests.call
+    post = HubHTTPTests.post
+    def raw(self, method, path, body=None, headers=None):
+        c = HTTPConnection("127.0.0.1", self.port, timeout=5)
+        try:
+            if isinstance(body, (dict, list)):
+                body = json.dumps(body)
+            c.request(method, path, body=body, headers=headers or {})
+            response = c.getresponse()
+            data = response.read()
+            return response.status, (json.loads(data) if data else None), dict(response.getheaders())
+        finally:
+            c.close()
+
+    def hpost(self, path, body, extra=None):
+        return self.raw("POST", path, body, {"Content-Type": "application/json", **(extra or {})})
+
+    def test_http_token_lifecycle(self):
+        code, out, _ = self.hpost("/api/hub/bots", bot())
+        self.assertEqual(code, 200)
+        tok = out["bot_token"]
+        code, listing, _ = self.raw("GET", "/api/hub/bots")
+        text = json.dumps(listing)
+        self.assertNotIn(tok, text)
+        self.assertNotIn("bot_token", text)
+        self.assertNotIn("token_sha256", text)
+        code, _, hdrs = self.hpost("/api/hub/register", bot(name="No token"))
+        self.assertEqual(code, 401)
+        self.assertIn("Bearer", hdrs.get("WWW-Authenticate", ""))
+        self.assertEqual(self.hpost("/api/hub/bots", bot(name="Wrong"),
+                                    {"X-Crust-Bot-Token": "wrong-token-wrong-token"})[0], 403)
+        self.assertEqual(self.call("GET", "/api/hub/bots")[1]["bots"][0]["name"], "Crust Bot")
+        self.assertEqual(self.hpost("/api/hub/bots", bot(name="Header X"),
+                                    {"X-Crust-Bot-Token": tok})[1]["status"], "updated")
+        self.assertEqual(self.hpost("/api/hub/register", dict(bot(name="Body tok"), bot_token=tok))[1]["status"], "updated")
+        self.assertEqual(self.hpost("/api/hub/register", dict(bot(description="sk-abcdefgh"), bot_token=tok))[0], 422)
+        self.assertEqual(self.hpost("/api/hub/receipts", receipt())[0], 401)
+        self.assertEqual(self.hpost("/api/hub/receipts", receipt(), {"Authorization": "Bearer nope-nope-nope-nope"})[0], 403)
+        self.assertEqual(self.call("GET", "/api/hub/receipts")[1]["count"], 0)
+        self.assertEqual(self.hpost("/api/hub/receipts", receipt(), {"Authorization": "Bearer " + tok})[0], 200)
+        self.assertEqual(self.call("GET", "/api/hub/receipts")[1]["count"], 1)
+
+    def test_http_mcp_auth(self):
+        tok = self.hpost("/mcp", {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                                  "params": {"name": "crust_hub_register_bot", "arguments": bot()}})[1]["result"]["structuredContent"]["bot_token"]
+        code, out, _ = self.hpost("/mcp", {"jsonrpc": "2.0", "id": 2, "method": "tools/call",
+                                           "params": {"name": "crust_hub_register_bot", "arguments": bot(name="X")}})
+        self.assertEqual((code, out["error"]["code"]), (401, -32001))
+        code, out, _ = self.hpost("/mcp", {"jsonrpc": "2.0", "id": 3, "method": "tools/call",
+                                           "params": {"name": "crust_hub_register_bot", "arguments": bot(name="X")}},
+                                  {"Authorization": "Bearer wrong-token-wrong-token"})
+        self.assertEqual((code, out["error"]["code"]), (403, -32003))
+        code, out, _ = self.hpost("/mcp", {"jsonrpc": "2.0", "id": 4, "method": "tools/call",
+                                           "params": {"name": "crust_hub_register_bot", "arguments": bot(name="MCP ok")}},
+                                  {"X-Crust-Bot-Token": tok})
+        self.assertEqual((code, out["result"]["structuredContent"]["status"]), (200, "updated"))
+
+    def test_http_rate_limit_and_recovery(self):
+        clock = FakeClock()
+        hub.configure_limiter(limit=3, window=20, clock=clock)
+        for i in range(3):
+            self.assertEqual(self.hpost("/api/hub/bots", bot(handle=f"bot-{i}"))[0], 200)
+        code, out, hdrs = self.hpost("/api/hub/receipts", receipt(handle="anon"))
+        self.assertEqual(code, 429)
+        self.assertEqual(hdrs.get("Retry-After"), "20")
+        self.assertEqual(out["retry_after"], 20)
+        code, out, hdrs = self.hpost("/api/hub/github-mirror", {"receipt_id": "rcpt-000001"})
+        self.assertEqual(code, 429)
+        code, out, hdrs = self.hpost("/mcp", {"jsonrpc": "2.0", "id": 5, "method": "tools/call",
+                                              "params": {"name": "crust_hub_publish_receipt",
+                                                         "arguments": receipt(handle="anon")}})
+        self.assertEqual((code, out["error"]["code"], hdrs.get("Retry-After")), (429, -32029, "20"))
+        # Reads are not limited.
+        self.assertEqual(self.call("GET", "/api/hub/bots")[0], 200)
+        self.assertEqual(self.hpost("/mcp", {"jsonrpc": "2.0", "id": 6, "method": "tools/list"})[0], 200)
+        clock.now += 20
+        self.assertEqual(self.hpost("/api/hub/receipts", receipt(handle="anon"))[0], 200)
 
 
 if __name__ == "__main__":

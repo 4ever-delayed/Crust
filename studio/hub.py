@@ -8,7 +8,12 @@ matching ELF hash is evidence of a reported run, not a proof.
 """
 from __future__ import annotations
 
+from collections import OrderedDict, deque
 import copy
+import hashlib
+import hmac
+import math
+import secrets
 import json
 import os
 import re
@@ -16,7 +21,6 @@ import threading
 import time
 import urllib.error
 import urllib.request
-from collections import OrderedDict
 
 REPO = "Solizardking/Crust"
 RECEIPT_SCHEMA = "crust/ctc1-developer-preview/v1"
@@ -61,6 +65,24 @@ RECEIPT_OPTIONAL = ("note",)
 
 class HubError(ValueError):
     """Rejected hub request; message is safe to return to the caller."""
+    status = 422
+
+
+class HubAuthError(HubError):
+    """Missing (401) or wrong (403) per-bot registration token."""
+
+    def __init__(self, status: int, message: str):
+        super().__init__(message)
+        self.status = status
+
+
+class HubRateLimitError(HubError):
+    """Write rate limit exceeded (429)."""
+    status = 429
+
+    def __init__(self, retry_after: int):
+        super().__init__("Hub write rate limit exceeded; retry later.")
+        self.retry_after = retry_after
 
 
 # ---------------------------------------------------------------- sanitization
@@ -217,7 +239,13 @@ class HubStore:
             if type(data) is not dict or data.get("schema") != STATE_SCHEMA:
                 return
             for card in data.get("bots", [])[-MAX_BOTS:]:
-                clean = validate_bot(card)
+                if type(card) is not dict:
+                    raise HubError("Invalid stored bot card.")
+                digest = card.get("token_sha256")
+                clean = validate_bot({k: v for k, v in card.items() if k != "token_sha256"})
+                # A card without a valid digest can never be updated or spoofed-checked;
+                # it stays listed but is locked (no token can match).
+                clean["token_sha256"] = digest if type(digest) is str and SHA256_RE.fullmatch(digest) else ""
                 self.bots[clean["handle"]] = clean
             for item in data.get("receipts", [])[-MAX_RECEIPTS:]:
                 rid = item.get("id")
@@ -245,20 +273,31 @@ class HubStore:
             json.dump(data, fh, ensure_ascii=True, sort_keys=True)
         os.replace(tmp, self.state_path)
 
-    def register(self, body) -> dict:
+    def register(self, body, token=None) -> dict:
+        body, token = _split_token(body, token)
         card = validate_bot(body)
         with self.lock:
-            updated = card["handle"] in self.bots
-            self.bots[card["handle"]] = card
+            existing = self.bots.get(card["handle"])
+            if existing is not None:
+                _require_token(existing.get("token_sha256", ""), token, card["handle"])
+                stored = dict(card, token_sha256=existing.get("token_sha256", ""))
+                self.bots[card["handle"]] = stored
+                self._save()
+                return {"status": "updated", "bot": _public_bot(stored), "count": len(self.bots)}
+            raw = secrets.token_urlsafe(32)
+            stored = dict(card, token_sha256=_digest(raw))
+            self.bots[card["handle"]] = stored
             while len(self.bots) > MAX_BOTS:
                 self.bots.popitem(last=False)
             self._save()
-            return {"status": "updated" if updated else "registered",
-                    "bot": copy.deepcopy(card), "count": len(self.bots)}
+            # bot_token is returned exactly once; only its SHA-256 digest is kept.
+            return {"status": "registered", "bot": _public_bot(stored), "count": len(self.bots),
+                    "bot_token": raw,
+                    "bot_token_note": "Store this token now; it is shown only once and is required to update this handle or publish receipts under it."}
 
     def list_bots(self, q: str | None = None) -> dict:
         with self.lock:
-            bots = [copy.deepcopy(b) for b in self.bots.values()]
+            bots = [_public_bot(b) for b in self.bots.values()]
         if q:
             needle = q.lower()
             bots = [b for b in bots if needle in b["handle"].lower()
@@ -267,9 +306,13 @@ class HubStore:
         return {"repo": REPO, "count": len(bots), "bots": bots,
                 "capacity": MAX_BOTS, "lanes": list(LANES)}
 
-    def publish(self, body) -> dict:
+    def publish(self, body, token=None) -> dict:
+        body, token = _split_token(body, token)
         summary = validate_receipt(body)
         with self.lock:
+            owner = self.bots.get(summary["handle"])
+            if owner is not None:
+                _require_token(owner.get("token_sha256", ""), token, summary["handle"])
             self.receipt_seq += 1
             summary["id"] = f"rcpt-{self.receipt_seq:06d}"
             self.receipts[summary["id"]] = summary
@@ -315,6 +358,113 @@ def reset_store(state_path: str | None = None) -> HubStore:
     with _STORE_LOCK:
         _STORE = HubStore(state_path)
         return _STORE
+
+
+# ------------------------------------------------------------------ bot tokens
+
+TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{16,128}$")
+PRIVATE_BOT_FIELDS = ("token_sha256", "bot_token")
+
+
+def _digest(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def _public_bot(card: dict) -> dict:
+    return {k: copy.deepcopy(v) for k, v in card.items() if k not in PRIVATE_BOT_FIELDS}
+
+
+def _split_token(body, header_token):
+    """Remove an optional body bot_token before public-field validation."""
+    if type(body) is dict and "bot_token" in body:
+        body_token = body["bot_token"]
+        body = {k: v for k, v in body.items() if k != "bot_token"}
+        if header_token is None:
+            header_token = body_token
+        elif body_token != header_token:
+            raise HubAuthError(403, "Conflicting bot tokens supplied.")
+    return body, header_token
+
+
+def token_from_headers(headers) -> str | None:
+    """Extract a bot token from Authorization: Bearer or X-Crust-Bot-Token."""
+    if headers is None:
+        return None
+    found = []
+    auth = headers.get("Authorization")
+    if auth:
+        parts = auth.strip().split(None, 1)
+        if len(parts) == 2 and parts[0].lower() == "bearer" and parts[1].strip():
+            found.append(parts[1].strip())
+        else:
+            raise HubAuthError(401, "Authorization header must be 'Bearer <bot token>'.")
+    xtok = headers.get("X-Crust-Bot-Token")
+    if xtok and xtok.strip():
+        found.append(xtok.strip())
+    if len(set(found)) > 1:
+        raise HubAuthError(403, "Conflicting bot tokens supplied.")
+    return found[0] if found else None
+
+
+def _require_token(stored_digest: str, token, handle: str) -> None:
+    if token is None or token == "":
+        raise HubAuthError(401, f"Handle '{handle}' is registered; its bot token is required.")
+    ok = (type(token) is str and bool(TOKEN_RE.fullmatch(token))
+          and type(stored_digest) is str and bool(SHA256_RE.fullmatch(stored_digest))
+          and hmac.compare_digest(_digest(token), stored_digest))
+    if not ok:
+        raise HubAuthError(403, f"Bot token does not match handle '{handle}'.")
+
+
+# --------------------------------------------------------------- rate limiting
+
+def _env_number(name, default, cast, minimum):
+    raw = os.environ.get(name, "")
+    try:
+        value = cast(raw) if raw else default
+    except ValueError:
+        return default
+    return value if value >= minimum else default
+
+
+class SlidingWindowLimiter:
+    """Thread-safe sliding-window limiter keyed by client."""
+
+    def __init__(self, limit=None, window=None, clock=None):
+        self.limit = limit
+        self.window = window
+        self.clock = clock or time.monotonic
+        self.events: dict = {}
+        self.lock = threading.Lock()
+
+    def _limits(self):
+        limit = self.limit if self.limit is not None else _env_number("CRUST_HUB_WRITE_LIMIT", 30, int, 1)
+        window = self.window if self.window is not None else _env_number("CRUST_HUB_WRITE_WINDOW_S", 60.0, float, 0.001)
+        return limit, window
+
+    def check(self, key: str) -> None:
+        limit, window = self._limits()
+        now = self.clock()
+        with self.lock:
+            q = self.events.setdefault(key, deque())
+            while q and now - q[0] >= window:
+                q.popleft()
+            if len(q) >= limit:
+                raise HubRateLimitError(max(1, math.ceil(window - (now - q[0]))))
+            q.append(now)
+            if len(self.events) > 10_000:
+                for k in [k for k, v in self.events.items() if not v or now - v[-1] >= window]:
+                    self.events.pop(k, None)
+
+
+_LIMITER = SlidingWindowLimiter()
+
+
+def configure_limiter(limit=None, window=None, clock=None) -> SlidingWindowLimiter:
+    """Reset the write limiter, optionally injecting limits or a clock (tests)."""
+    global _LIMITER
+    _LIMITER = SlidingWindowLimiter(limit, window, clock)
+    return _LIMITER
 
 
 # ---------------------------------------------------------------------- GitHub
@@ -509,11 +659,16 @@ def hub_get(path: str, query: dict | None = None, fetcher=None) -> dict:
     raise HubError("Unknown hub route.")
 
 
-def hub_post(path: str, body) -> dict:
+WRITE_ROUTES = POST_ROUTES
+
+
+def hub_post(path: str, body, token=None, client: str = "local") -> dict:
+    if path in WRITE_ROUTES:
+        _LIMITER.check(client)
     if path in ("/api/hub/bots", "/api/hub/register"):
-        return get_store().register(body)
+        return get_store().register(body, token)
     if path == "/api/hub/receipts":
-        return get_store().publish(body)
+        return get_store().publish(body, token)
     if path == "/api/hub/github-mirror":
         return github_mirror(body)
     raise HubError("Unknown hub route.")
@@ -533,6 +688,7 @@ _BOT_PROPS = {
     "lanes": {"type": "array", "items": {"type": "string", "enum": list(LANES)}, "uniqueItems": True},
     "musebook_handle": {"type": "string", "pattern": MUSEBOOK_RE.pattern},
     "description": {"type": "string", "maxLength": 300},
+    "bot_token": {"type": "string", "description": "Required to update an already-registered handle."},
 }
 _RECEIPT_PROPS = {
     "handle": {"type": "string", "pattern": HANDLE_RE.pattern},
@@ -548,6 +704,7 @@ _RECEIPT_PROPS = {
     "lean_status": {"type": "string", "enum": list(LEAN_STATUSES)},
     "deployed": {"type": "boolean", "const": False},
     "note": {"type": "string", "maxLength": 280},
+    "bot_token": {"type": "string", "description": "Required when the handle is registered."},
 }
 
 MCP_TOOLS = [
@@ -576,16 +733,19 @@ MCP_TOOLS = [
 _TOOL_NAMES = {t["name"] for t in MCP_TOOLS}
 
 
-def _call_tool(name: str, args: dict, fetcher=None) -> dict:
+MCP_WRITE_TOOLS = ("crust_hub_register_bot", "crust_hub_publish_receipt")
+
+
+def _call_tool(name: str, args: dict, fetcher=None, token=None) -> dict:
     if name == "crust_hub_bots":
         return hub_get("/api/hub/bots", {"q": [args["q"]]} if "q" in args else {})
     if name == "crust_hub_register_bot":
-        return get_store().register(args)
+        return get_store().register(args, token)
     if name == "crust_hub_receipts":
         query = {k: [args[k]] for k in ("git_sha", "handle") if k in args}
         return hub_get("/api/hub/receipts", query)
     if name == "crust_hub_publish_receipt":
-        return get_store().publish(args)
+        return get_store().publish(args, token)
     if name == "crust_hub_github_feed":
         if args:
             raise HubError("crust_hub_github_feed takes no arguments.")
@@ -601,8 +761,12 @@ def _rpc_result(rid, result):
     return {"jsonrpc": "2.0", "id": rid, "result": result}
 
 
-def mcp_handle(message, fetcher=None):
-    """Handle one JSON-RPC message. Returns (http_status, payload_or_None)."""
+def mcp_handle(message, fetcher=None, token=None, client: str = "local"):
+    """Handle one JSON-RPC message. Returns (http_status, payload_or_None).
+
+    Rate-limit errors carry error.data.retry_after so the HTTP layer can add
+    a Retry-After header.
+    """
     if type(message) is list:
         return 400, _rpc_error(None, -32600, "Batch requests are not supported.")
     if type(message) is not dict or message.get("jsonrpc") != "2.0" or type(message.get("method")) is not str:
@@ -644,8 +808,18 @@ def mcp_handle(message, fetcher=None):
         if type(args) is not dict:
             return 200, _rpc_error(rid, -32602, "arguments must be an object.")
         try:
+            if name in MCP_WRITE_TOOLS:
+                _LIMITER.check(client)
+            if type(args) is dict and "bot_token" in args:
+                args, token = _split_token(args, token)
             _scan_strings(args)
-            output = _call_tool(name, args, fetcher)
+            output = _call_tool(name, args, fetcher, token)
+        except HubRateLimitError as exc:
+            err = _rpc_error(rid, -32029, str(exc))
+            err["error"]["data"] = {"retry_after": exc.retry_after}
+            return 429, err
+        except HubAuthError as exc:
+            return exc.status, _rpc_error(rid, -32001 if exc.status == 401 else -32003, str(exc))
         except HubError as exc:
             return 200, _rpc_result(rid, {"content": [{"type": "text", "text": str(exc)}],
                                           "isError": True})
