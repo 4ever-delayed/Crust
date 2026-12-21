@@ -674,11 +674,27 @@ def _cmd_cu_report(args) -> int:
     return 0
 
 
+def _cmd_check_c(args) -> int:
+    from crust_c.cli import cmd_check_c
+    return cmd_check_c(args)
+
+
+def _cmd_prove_c(args) -> int:
+    from crust_c.cli import cmd_prove_c
+    return cmd_prove_c(args)
+
+
+def _cmd_verify_c(args) -> int:
+    from crust_c.cli import cmd_verify_c
+    return cmd_verify_c(args)
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(
         prog="crust",
         description="Crust toolchain client: generate, check, compile, prove, "
-                    "verify, verify-artifact, profile sBPF CU, run the CTC1 Rust preview, "
+                    "verify, check-c, prove-c, verify-c, verify-artifact, profile sBPF CU, "
+                    "run the CTC1 Rust preview, "
                     "run E2B sandboxes, and deploy to Solana/GitHub.")
     sub = parser.add_subparsers(dest="command", required=True)
     p = sub.add_parser("check", help="parse and type-check a .crust file")
@@ -1014,6 +1030,30 @@ def main(argv=None) -> int:
             a.add_argument("--private", action="store_true")
             a.add_argument("--trigger-workflow", default=None)
         a.set_defaults(func=_cmd_github)
+
+    p = sub.add_parser(
+        "check-c",
+        help="lower a strict C11 fixed-width file to crust/c-ir/v1")
+    p.add_argument("source", type=Path)
+    p.add_argument("--spec", type=Path, default=None,
+                   help="optional crust/c-spec/v1 JSON")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=_cmd_check_c)
+    p = sub.add_parser(
+        "prove-c",
+        help="discharge C11-subset obligations with Lean 4 and gcc witness replay")
+    p.add_argument("source", type=Path)
+    p.add_argument("--spec", type=Path, required=True)
+    p.add_argument("--out", type=Path, default=None,
+                   help="write the crust/c-verification-receipt/v1 receipt here")
+    p.add_argument("--obligations-out", type=Path, default=None,
+                   help="write the crust/c-obligations/v1 manifest here")
+    p.set_defaults(func=_cmd_prove_c)
+    p = sub.add_parser(
+        "verify-c",
+        help="re-check a crust/c-verification-receipt/v1 receipt")
+    p.add_argument("receipt", type=Path)
+    p.set_defaults(func=_cmd_verify_c)
 
     args = parser.parse_args(argv)
     if args.command == "compile" and not args.chain and not args.target:
