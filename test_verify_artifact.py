@@ -37,6 +37,7 @@ def compile_hello():
 
 
 class AbiLayoutTests(unittest.TestCase):
+    @unittest.skipUnless(z3, "needs z3-solver")
     def test_finance_layout_matches_the_hardcoded_offsets(self):
         from verify.abi import INPUT, finance_layout, serialize_input
         from verify.sbpf import IX, OUT, template
@@ -83,6 +84,7 @@ class AbiLayoutTests(unittest.TestCase):
         self.assertEqual(layout.instruction.length, 0)
 
 
+@unittest.skipUnless(z3, "needs z3-solver")
 class ModelLayoutTests(unittest.TestCase):
     def test_counter_model_increments_and_rejects_wrap(self):
         from verify.abi import counter_layout
