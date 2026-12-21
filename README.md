@@ -30,6 +30,7 @@ command to reproduce it. Each links to its scope; read that before quoting one.
 
 | What | Result | Against | Evidence |
 |---|---|---|---|
+| Draft AMM, 802 LiteSVM swaps | **77 / 85 CU** at the u32 boundary; mean CU lower on **8 of 8** pool sizes | Rootbit 3.5 candidate: 118 CU boundary; 121.00–180.16 mean CU | [Draft AMM](#draft-amm-802-swaps-against-rootbit-35) |
 | 14 finance workloads, one sBPF ELF | **154.41 mean CU**, lower on **140,000 of 140,000** cases | Rootbit v2.5.0: 237.24 mean CU (34.9% higher) | [Finance](#native-finance-all-14-workloads-against-rootbit) |
 | Same suite, fresh inputs incl. rejections | Cheaper on **274,400 of 274,400** paired cases, 0 output mismatches | Rootbit v2.5.0, same VM | [Sweep receipt](native/receipts/finance-full-14-op-sweep.json) |
 | Token transfer (CTC1) | **880 B, 95 CU** | Pinocchio 0.10.2: 1,688 B, 127 CU | [Matched replay](benchmarks/ctc1-pinocchio/README.md) |
@@ -263,6 +264,75 @@ models: no bridge, light client, signature, token or network call, and the
 transport verdict is a fixture input. [Scope and path to testnet](docs/omnichain-messaging.md).
 
 ## Benchmarks
+
+### Draft AMM: 802 swaps against Rootbit 3.5
+
+[PR #117](https://github.com/Solizardking/Crust/pull/117) changed the
+`sbpf-draft-amm` lowering only. The AMM source, ABI, inputs, and measurement
+code stayed the same. One source-compiled binary is used for every case:
+
+```bash
+python3 -m crustcli compile native/examples/draft_amm.crust --target sbpf-draft-amm --out draft_amm.so
+```
+
+That image is **5,216 bytes**, SHA-256
+`84a104f9d3c280663248ad50f1b1323b0369049238468597965ee2dbaa5cde7a`.
+The previous [PR #112](https://github.com/Solizardking/Crust/pull/112) image
+was 3,160 bytes. Rootbit 3.5 candidate remains smaller at 2,392 B in the
+0sumTX package.
+
+The 802-swap run is two one-unit boundary swaps plus eight pool sizes of
+100 swaps each. Crust CU is from local solders 0.29.0 LiteSVM. Rootbit CU
+and the Crust #112 baseline come from the pinned
+[0sumTX `pool-sizes.csv`](https://github.com/0sumTX/rootbit-amm-replay/blob/443a66affb037ba8a357e188c9227373f999d4f2/results/pool-sizes.csv)
+(Rootbit v3.5 candidate, default build, LiteSVM 0.13.1). This replay does
+not load a Rootbit ELF. Receipt:
+[`native/receipts/draft-amm-802.json`](native/receipts/draft-amm-802.json).
+
+![One-unit swaps at the u32 boundary: Crust main 77 and 85 CU, Rootbit 3.5 118 CU](benchmarks/graphics/draft-amm/boundary-swaps.png)
+
+| Starting Y | Crust #112 | Rootbit 3.5 | Crust main |
+| --- | ---: | ---: | ---: |
+| `4,294,967,295` (`2^32 − 1`) | 106 CU | 118 CU | **77 CU** |
+| `4,294,967,296` (`2^32`) | 139 CU | 118 CU | **85 CU** |
+
+X starts at 5,000,000,000. The swap amount is 454,805,675. The challenge
+target on the second swap was ≤ 117 CU. Both products fit in 64 bits.
+
+![Mean CU across eight pool sizes: Crust main lower than Rootbit 3.5 on every size](benchmarks/graphics/draft-amm/pool-sizes.png)
+
+| Pool (each side) | Crust #112 mean CU | Rootbit 3.5 mean CU | Crust main mean CU | W/T/L vs Rootbit |
+| --- | ---: | ---: | ---: | ---: |
+| 500K | 109.50 | 121.00 | **78.00** | 100/0/0 |
+| 5M | 109.50 | 121.00 | **78.00** | 100/0/0 |
+| 50M | 109.50 | 121.00 | **78.00** | 100/0/0 |
+| 500M | 109.50 | 121.00 | **78.00** | 100/0/0 |
+| 5B | 130.29 | 121.00 | **83.04** | 100/0/0 |
+| 50B | 206.81 | 176.25 | **175.27** | 47/0/53 |
+| 500B | 209.79 | 179.37 | **177.40** | 79/0/21 |
+| 5T | 211.68 | 180.16 | **179.24** | 64/0/36 |
+
+Mean CU is lower than Rootbit 3.5 on every pool size, and lower than
+Crust #112 on every pool size. W/T/L is per swap: 50B, 500B and 5T still
+include swaps where Rootbit used fewer CU. All 802 swaps matched the
+expected pool state.
+
+The CU drop comes from general sBPF lowering, not AMM source or ABI edits:
+`lddw` for 64-bit constants; a 64-bit product fast path whenever
+`a * b < 2^64`, including when one factor exceeds `u32`; exact wide
+128-bit mul/div that keeps `vn0` in a register; constant-fee mul/div when
+the product fits; and fewer stack spills.
+
+Read these numbers with their scope. This is a local LiteSVM measurement
+on synthetic virtual reserves. The in-repo 100-swap fixture at 500K also
+reports mean **78.0 CU**
+([receipt](native/receipts/draft-amm-replay.json)). The independent 0sumTX
+LiteSVM 0.13.1 Draft Compare rerun of this ELF is still a separate check.
+This is not a leaderboard result, a formal proof of the emitted bytes, or a
+deployment. Do not compare these CU figures with the 14-op finance suite.
+
+Reproduce: [benchmarks/draft-amm-802](benchmarks/draft-amm-802/README.md).
+Graphics: [benchmarks/graphics/draft-amm](benchmarks/graphics/draft-amm/).
 
 ### Native finance: all 14 workloads against Rootbit
 

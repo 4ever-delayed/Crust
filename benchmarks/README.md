@@ -22,6 +22,7 @@ out=$(mktemp -d)
 | PDA-signed CPI | Runtime PDA derivation and nested signer check | [Build, replay and receipt](../native/PDA-CPI.md) |
 | CTC1 payout vault | PDA-signed transfer plus full-account rollback after CPI | [Replay guide](../native/CTC1-VAULT.md) · [receipt](../native/receipts/ctc1-vault-litesvm.json) |
 | Finance vs. Rootbit | 60,000 accepted pairs in the unmodified Rust harness; Crust implements 6 of 14 operations | [Pinned full baseline](rootbit-vault-coverage/README.md) · [native replay](../native/FINANCE-PORT.md) · [receipt](../native/receipts/finance-six-op.json) |
+| Draft AMM vs. Rootbit 3.5 | 802 LiteSVM swaps: 77/85 CU at the u32 boundary; mean CU lower on 8 of 8 pool sizes | [Recipe and scope](draft-amm-802/README.md) · [receipt](../native/receipts/draft-amm-802.json) |
 
 The quickstart writes a rebuilt ELF and JSON receipt. Nothing touches a
 wallet, RPC, or network after dependencies are installed. Replay measures

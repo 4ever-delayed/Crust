@@ -18,4 +18,17 @@ The Boros medians are published results at revision 8a1a3046 on an Intel Core i5
 - [Compute units per operation](rootbit/per-operation.png)
 - [Square social card](rootbit/social-card.png)
 
-These graphics refer to the pinned Rootbit 2.5 corpus and do not make a claim about every seed, other Rootbit versions or other workloads. See the [finance receipt](../../native/receipts/finance-full-14-op-vs-rootbit.json) and [benchmark reproduction notes](../rootbit-vault-coverage/README.md).
+These graphics refer to the pinned Rootbit 2.5 corpus and do not make a claim about every seed, other Rootbit versions or other workloads. See the [finance receipt](../../native/receipts/finance-full-14-op-vs-rootbit.json) and [benchmark replay notes](../rootbit-vault-coverage/README.md).
+
+## Draft AMM vs Rootbit 3.5
+
+These cards are generated from the committed receipt, unlike the supplied
+gallery images above.
+
+- [One-unit boundary swaps](draft-amm/boundary-swaps.png) ([SVG](draft-amm/boundary-swaps.svg))
+- [Mean CU across eight pool sizes](draft-amm/pool-sizes.png) ([SVG](draft-amm/pool-sizes.svg))
+
+Regenerate with `python3 benchmarks/graphics/draft-amm/render.py`. The figures
+come from [`native/receipts/draft-amm-802.json`](../../native/receipts/draft-amm-802.json).
+Rootbit CU is the pinned 0sumTX CSV, not a local Rootbit ELF rerun. Mean CU is
+lower on all eight pool sizes; 50B, 500B and 5T still include per-swap losses.
