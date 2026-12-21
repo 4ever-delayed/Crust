@@ -1,0 +1,11 @@
+// Explicit fixture evidence only. A true verdict never submits an order.
+fn private_open_allowed(collateral: u64, notional: u64, margin_bps: u64,
+                        slot: u64, expires: u64, expected_epoch: u64, epoch: u64,
+                        oracle_fresh: bool, scoped_auth: bool,
+                        envelope_authenticated: bool, collateral_evidence: bool,
+                        nonce_unused: bool) -> bool {
+    oracle_fresh && scoped_auth && envelope_authenticated &&
+        collateral_evidence && nonce_unused && slot <= expires &&
+        epoch == expected_epoch && notional > 0 && 0 < margin_bps <= 10000 &&
+        collateral >= ceildiv(notional, margin_bps, 10000)
+}
