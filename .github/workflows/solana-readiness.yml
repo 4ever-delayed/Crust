@@ -13,6 +13,8 @@ on:
       - 'test_pq*.py'
       - 'pq_shield.py'
       - 'pq_policy.py'
+      - 'pq_registry.py'
+      - 'fixtures/pq-*.json'
       - 'requirements-pq.txt'
       - 'lean-toolchain'
       - '.github/workflows/solana-readiness.yml'

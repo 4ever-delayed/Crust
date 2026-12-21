@@ -62,9 +62,10 @@ def build(out):
                             "elf_sha256": finance["sha256"],
                             **exec_step(out, "lean-wallet-cap", ["bash",
                                        "native/check_wallet_artifact.sh", str(finance_elf)])},
-        "detached_pq": {"scope": "offline artifact and intent fixture verification; no TxV2",
+        "detached_pq": {"scope": "offline artifact, intent and PQ registry-intent vector verification; no TxV2",
                         **exec_step(out, "pq", [sys.executable, "-m", "unittest", "-v",
-                                              "test_pq_attestation", "test_pq_shield"])},
+                                              "test_pq_attestation", "test_pq_shield",
+                                              "test_pq_registry_verifier"])},
     }
     result = {"schema": SCHEMA, "scope": "offline development conformance, not deployment",
               "solana_endorsed": False, "broadcast": False, "edgenet_txv2_verified": False,
