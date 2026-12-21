@@ -18,7 +18,7 @@ prover and the receipt verifier.
     crust rootbit-pack <elf> --out <elf.gz>
     crust rootbit-unpack <elf.gz> --expected-raw-sha256 <hex> --out <elf>
     crust ctc1-preview --out-dir <dir> [--agave] [--lean]
-    crust idl-import <idl.json> --out-dir <dir>
+    crust idl-import <idl.json|rootbit-abi-1.json> [--check|--json|--out-dir <dir>]
     crust anchor-skeleton <idl.json> --out-dir <dir>
     crust idl-export <abi.json> --format anchor|codama [--abi-format auto|rootbit-abi-1]
     crust client-gen <abi.json> --out-dir <dir> [--abi-format auto|rootbit-abi-1]

@@ -1,3 +1,5 @@
 __pycache__/
 sdk/ctc1-rs/target/
+fixtures/rootbit-abi-1/**/target/
+fixtures/rootbit-abi-1/v1/clients/**/Cargo.lock
 

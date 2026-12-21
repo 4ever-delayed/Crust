@@ -69,6 +69,16 @@ def _ts_ty(type_name: str) -> str:
         f"client-gen currently packs fixed scalar types; {type_name!r} is unsupported")
 
 
+def _ts_sample(type_name: str) -> str:
+    if type_name == "bool":
+        return "false"
+    if type_name in ("u64", "i64"):
+        return "0n"
+    if type_name in ("pubkey", "publicKey"):
+        return "new Uint8Array(32)"
+    return "0"
+
+
 def _require_fixed(manifest: dict) -> None:
     for ix in manifest["instructions"]:
         for arg in ix.get("args") or []:
@@ -351,6 +361,21 @@ def emit_ts(manifest: dict) -> str:
         "}",
         "",
     ]
+    needs_pubkey = any(
+        arg["type"] in ("pubkey", "publicKey")
+        for ix in manifest["instructions"]
+        for arg in (ix.get("args") or [])
+    )
+    if needs_pubkey:
+        lines.extend([
+            "function writePubkey(out: Uint8Array, offset: number, value: Uint8Array): void {",
+            "  if (value.length !== 32) {",
+            '    throw new Error("pubkey must be 32 bytes");',
+            "  }",
+            "  out.set(value, offset);",
+            "}",
+            "",
+        ])
     for ix in manifest["instructions"]:
         rust = ix.get("rustName") or ix["name"]
         camel = _camel(rust)
@@ -390,6 +415,9 @@ def emit_ts(manifest: dict) -> str:
             elif ty in ("i64",):
                 lines.append(f"  writeU64(data, {offset}, BigInt.asUintN(64, args.{name}));")
                 offset += 8
+            elif ty in ("pubkey", "publicKey"):
+                lines.append(f"  writePubkey(data, {offset}, args.{name});")
+                offset += 32
             elif ty in _PACK:
                 width = _PACK[ty][2]
                 lines.append(f"  writeUint(data, {offset}, Number(args.{name}), {width});")
@@ -435,9 +463,7 @@ def emit_ts_test(manifest: dict) -> str:
     args = first.get("args") or []
     accounts = first.get("accounts") or []
     arg_obj = ", ".join(
-        f"{_camel(a['name'])}: "
-        + ("false" if a["type"] == "bool" else "0n" if a["type"] in ("u64", "i64") else "0")
-        for a in args
+        f"{_camel(a['name'])}: {_ts_sample(a['type'])}" for a in args
     )
     acc_obj = ", ".join(f'{_camel(a["name"])}: "11111111111111111111111111111111"' for a in accounts)
     call = f"{camel}Instruction(\"prog\""

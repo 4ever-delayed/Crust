@@ -129,16 +129,24 @@ enough.
 
 Rootbit also emits `rootbit-abi-1` JSON (`format`, `program`,
 `accounts` with `signer` / `writable` / `flags` / `size` / `fields`,
-and `inputs` with `name` / `offset` / `type`). `crust idl-export` and
-`crust client-gen` accept that file directly. Auto-detect uses
-`"format": "rootbit-abi-1"`; `--abi-format rootbit-abi-1` forces the
-adapter.
+and `inputs` with `name` / `offset` / `type`). `crust idl-import`,
+`crust idl-export`, and `crust client-gen` accept that file.
+`idl-export` and `client-gen` auto-detect `"format": "rootbit-abi-1"`;
+`--abi-format rootbit-abi-1` forces the adapter. `idl-import` requires
+the format field.
 
 ```sh
+python3 -m crustcli idl-import fixtures/rootbit-abi-1/v1/manifest.rootbit-abi-1.json --check
 python3 -m crustcli idl-export fixtures/rootbit/decisions.abi.json --format anchor
 python3 -m crustcli idl-export fixtures/rootbit/decisions.abi.json --format codama
 python3 -m crustcli client-gen fixtures/rootbit/decisions.abi.json --out-dir /tmp/decisions-clients
 ```
+
+`fixtures/rootbit-abi-1/v1/` is the versioned comparison fixture:
+one `vault` instruction, four account-meta flag pairs, three custom
+errors, and committed Anchor, Codama, Rust, and TypeScript output.
+The supported subset and the verify commands are in
+[../fixtures/rootbit-abi-1/v1/ABI-SUBSET.md](../fixtures/rootbit-abi-1/v1/ABI-SUBSET.md).
 
 The adapter maps the packed Rootbit layout onto Anchor 0.30+ IDL and a
 Codama `rootNode`. Native Rootbit instruction bytes are the packed
