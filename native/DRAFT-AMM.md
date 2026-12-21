@@ -61,6 +61,9 @@ reserve_out -= quote
 - `native/draft_amm_replay.py` — in-process LiteSVM replay and receipt writer.
 - `native/receipts/draft-amm-replay.json` — the receipt (below).
 - `test_native_draft_amm.py` — controls, ELF shape, and the LiteSVM run.
+- `native/draft_amm_anchor_client.py` — unchanged Anchor-client encoding
+  (tags from instruction names) against the same ELF. See
+  [docs/anchor-idl.md](../docs/anchor-idl.md).
 - `native/DraftAmm.lean` — machine-checked swap-model proofs (below).
 
 ## Proof

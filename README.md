@@ -51,6 +51,8 @@ fees. Nothing here is deployed.
 - **Run a native Solana token transfer.** The [CTC1 quickstart](benchmarks/README.md#native-solana-compute)
   builds sBPF, moves 30 fixture units, then shows a stale nonce rejected in
   LiteSVM. There is a [TypeScript client](sdk/ctc1/README.md) too.
+- **Keep an Anchor client.** [Import an Anchor IDL](docs/anchor-idl.md) to a
+  Crust skeleton, ABI manifest, and replay stub.
 - **Take the guided tour.** The [public notebook](notebook.md) walks through
   the language, the proof workflow and the Pinocchio comparison.
 - **Reproduce a benchmark.** [All recipes](benchmarks/README.md).
@@ -293,7 +295,8 @@ the same C and Candle controls, and ahead in raw time on six. Details:
 
 [`verify/sbpf.py`](verify/sbpf.py) executes the finance ELF symbolically, with
 all nine instruction words unconstrained, and asks Z3 for any input on which
-the program and its specification disagree. For **Block Capacity, Vault
+the program and its specification disagree. Other sBPF ELFs can be checked
+against a declared ABI with [`crust verify-artifact`](docs/verify-artifact.md). For **Block Capacity, Vault
 Coverage and every unknown opcode, there is none**: the bytes match the
 specification for all 2^576 instruction inputs, not a sample
 ([receipt](verify/receipts/finance-proofs.json)). The other five six-op

@@ -80,6 +80,7 @@ crust prove   <spec.crust> [--out <receipt.json>]
 crust verify  <receipt.json>
 crust gate
 crust cu-report <elf> [--compare <other_elf>] [--json] [--asm]
+crust idl-import <idl.json> --out-dir <dir>
 ```
 
 `cu-report` is a static sBPF ELF profiler (size, instruction CU bounds,

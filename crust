@@ -7,8 +7,10 @@ Runs the crustcli package from this repository checkout:
     ./crust compile <spec.crust> --chain solana --out-dir <dir>
     ./crust prove   <spec.crust> [--out <receipt.json>]
     ./crust verify  <receipt.json>
+    ./crust verify-artifact <program.so> --abi <profile>
     ./crust gate
     ./crust cu-report <elf> [--compare <other_elf>] [--json] [--asm]
+    ./crust idl-import <idl.json> --out-dir <dir>
 """
 import sys
 from pathlib import Path
