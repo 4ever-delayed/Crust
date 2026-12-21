@@ -111,18 +111,22 @@ from the original instruction names and never reads a candidate IDL.
 
 ## Result (local, solders 0.29.0 LiteSVM)
 
-Current source-driven build from [PR #112](https://github.com/Solizardking/Crust/pull/112),
-replayed locally against this checkout:
+Current source-driven build, replayed locally against this checkout:
 
 - 7/7 controls pass; 100/100 swaps match the oracle.
-- ELF: **3,160 bytes**, sBPF v3.
-- SHA-256: `6ce56fe1ad3f5771582eb540aa8e7c1b80e4b84ca9744852a8aa74f60ef66fe2`.
-- Compute units per swap: **mean 109.5** (min 106, p95 113, max 113).
+- ELF: **5,216 bytes**, sBPF v3.
+- SHA-256: `84a104f9d3c280663248ad50f1b1323b0369049238468597965ee2dbaa5cde7a`.
+- Compute units per swap: **mean 78.0** (min 77, p95 79, max 79).
 
 The committed receipt `native/receipts/draft-amm-replay.json` records that
 local replay. The in-repo Anchor-client harness
-(`native/receipts/draft-amm-anchor-client.json`) reports the same 3,160 B
-ELF and **mean 109.5 CU** on solders LiteSVM 0.29.0.
+(`native/receipts/draft-amm-anchor-client.json`) reports the same 5,216 B
+ELF and **mean 78.0 CU** on solders LiteSVM 0.29.0.
+
+The previous [PR #112](https://github.com/Solizardking/Crust/pull/112) image
+was 3,160 bytes, SHA-256
+`6ce56fe1ad3f5771582eb540aa8e7c1b80e4b84ca9744852a8aa74f60ef66fe2`, mean
+**109.5 CU**.
 
 Earlier fixed-emitter receipt, kept for comparison:
 
@@ -130,13 +134,12 @@ Earlier fixed-emitter receipt, kept for comparison:
 - Compute units per swap: **mean 122.0** (min 119, p95 125, max 125).
 
 This is on 0tx's exact 0.3% constant-product swap and ABI — a like-for-like
-workload, measured here in local LiteSVM. The 109.5 CU figure is below the
-quoted Rootbit reference of 121 CU on that earlier comparison. The
+workload, measured here in local LiteSVM. The 78.0 CU figure is below the
+quoted Rootbit reference of 121 CU on the original 500K comparison. The
 **independent 0sumTX Draft Compare harness (LiteSVM 0.13.1) is still
 pending**: that check needs the original Anchor `.so` and `cargo-build-sbf`.
-Rootbit's reported ELF remains smaller (2,392 B) than this 3,160 B image.
 The CU model is consensus-level, so a later independent harness run should
-land near these figures; until that rerun exists, treat 109.5 CU as a local
+land near these figures; until that rerun exists, treat 78.0 CU as a local
 LiteSVM measurement only. This is not a chart result, a formal proof of the
 emitted bytes, or a deployment. Do not compare this number against Crust's
 Rootbit-finance swap op (a different, heavier kernel) or any other workload.

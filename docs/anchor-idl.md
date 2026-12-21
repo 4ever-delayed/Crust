@@ -76,7 +76,7 @@ shape (`native/examples/draft_amm.crust`).
 
 ## Unchanged Anchor-client harness
 
-The independent check referenced after the 109.5 CU draft AMM revision
+The independent check referenced for the draft AMM revision
 is 0sumTX's Draft Compare replay: LiteSVM 0.13.1, tags derived from the
 original Anchor names, the same signed transactions, and a full-pool
 check after every trade. That Rust harness is not vendored here.
@@ -101,8 +101,8 @@ It runs in solders LiteSVM 0.29.0. A local run of this harness on the
 current source-driven ELF recorded:
 
 - 7/7 controls, unknown discriminator refused, 100/100 swaps
-- ELF 3,160 bytes, SHA-256 `6ce56fe1ad3f5771582eb540aa8e7c1b80e4b84ca9744852a8aa74f60ef66fe2`
-- mean **109.5 CU**/swap (min 106, p95 113, max 113)
+- ELF 5,216 bytes, SHA-256 `84a104f9d3c280663248ad50f1b1323b0369049238468597965ee2dbaa5cde7a`
+- mean **78.0 CU**/swap (min 77, p95 79, max 79)
 - receipt: `native/receipts/draft-amm-anchor-client.json`
 
 Those figures are from this in-repo solders 0.29.0 harness only. They

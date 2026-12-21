@@ -10,8 +10,8 @@
  },
  "solders_version": "0.29.0",
  "program_id_in_harness": "FCuEXpfr8X3b4RukatCvYejbzgVGbKxFzwvV3rkRfAXy",
- "elf_bytes": 3160,
- "elf_sha256": "6ce56fe1ad3f5771582eb540aa8e7c1b80e4b84ca9744852a8aa74f60ef66fe2",
+ "elf_bytes": 5216,
+ "elf_sha256": "84a104f9d3c280663248ad50f1b1323b0369049238468597965ee2dbaa5cde7a",
  "idl": "fixtures/anchor/draft_amm.idl.json",
  "client_rule": "tags derived from original Anchor names; candidate IDL unused",
  "discriminators": {
@@ -39,10 +39,10 @@
  "swaps_total": 100,
  "swap_cu": {
   "count": 100,
-  "mean": 109.5,
-  "min": 106,
-  "p95": 113,
-  "max": 113
+  "mean": 78.0,
+  "min": 77,
+  "p95": 79,
+  "max": 79
  },
  "all_pass": true
 }
