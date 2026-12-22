@@ -19,7 +19,7 @@ SRC = ROOT.joinpath("native/examples/finance_amm.crust").read_text()
 RECEIPT = json.loads(ROOT.joinpath("native/receipts/finance-full-14-op.json").read_text())
 FRESH = json.loads(ROOT.joinpath("native/receipts/finance-full-14-op-fresh.json").read_text())
 SWEEP = json.loads(ROOT.joinpath("native/receipts/finance-full-14-op-sweep.json").read_text())
-ELF_SHA256 = "ff320179e0657d31d279e2949300cdf1dcca715d1614a74c5b3962963d23e82f"
+ELF_SHA256 = "ebf25f9bc57e8c9a041debb11b0ed428e2e4cecd97845fa6d37bd2cd8bde36b7"
 U = 2**64 - 1
 
 
@@ -97,6 +97,26 @@ class Reference(unittest.TestCase):
 
 @unittest.skipUnless(importlib.util.find_spec("solders"), "native replay extra required")
 class Replay(unittest.TestCase):
+    def test_directed_ratio_edges(self):
+        """Digit corrections, narrow operands and exact overflow limits."""
+        from native.finance_rematch import Pair
+        image = full_image()
+        pair, top = Pair(image, image), (1 << 63) + U // (1 << 32)
+        cases = [[5, 2, 4294967295, 2, 24604982875521027, 13238985391197030648, 1435, 0, 0, 0],
+                 [5, 53, 1 << 57, 1 << 30, 13, (1 << 23) - 1, 0, 0, 0, 0]]
+        for d in (top, top - 1, (1 << 42) - 1, 1 << 42, U, 3):
+            for a in (d, d - 1, d // 2):
+                for x in (U, U - 1, 1 << 63, (1 << 32) - 1, 0):
+                    cases += [[2, a, d, 1, x] + [0] * 5, [6, a, x, x >> 1, d, 0, 0, 0, 0, 0]]
+        for n in (1, 2, 3, (1 << 31) - 2, (1 << 31) - 1, 1 << 31):
+            for w in (U // n, U // n + 1 if n > 1 else U, U):
+                for d in (1, 2, n, (1 << 32) - 1, 1 << 32):
+                    cases += [[5, n, w, d, d, w, 0, 0, 0, 0], [5, w, w, d, d, n, 0, 0, 0, 0]]
+        for v in cases:
+            ok, out, _ = pair.run("crust", v)
+            want = R.reference(v)
+            self.assertEqual((ok, struct.unpack("<6Q", out)), (want is not None, want or (U,) * 6), v)
+
     def test_short_fresh_lane(self):
         from solders.account import Account
         from solders.instruction import AccountMeta, Instruction

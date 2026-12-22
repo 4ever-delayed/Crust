@@ -181,7 +181,7 @@ The compiler itself is not verified, and none of this is a security audit.
 ## Benchmarks
 
 <p align="center">
-  <img src="docs/assets/readme-bench.svg" alt="Mean compute units, lower is better. Token transfer: Crust 95, Pinocchio 127. Finance: Crust 154.4, Rootbit 237.2. Draft AMM at the 500K pool size: Crust 73, Rootbit 121." width="100%">
+  <img src="docs/assets/readme-bench.svg" alt="Mean compute units, lower is better. Token transfer: Crust 95, Pinocchio 127. Finance: Crust 110.4, Rootbit 139.9. Draft AMM at the 500K pool size: Crust 73, Rootbit 121." width="100%">
 </p>
 
 Mean compute units on accepted token transfers, across all finance cases, and across AMM swaps. Each row is a different program with its own test set, so don't compare rows with each other.
@@ -189,7 +189,7 @@ Mean compute units on accepted token transfers, across all finance cases, and ac
 | Program | Crust | Compared with | Result | Evidence |
 | --- | ---: | ---: | --- | --- |
 | Token transfer | **95 CU**, 880 B | Pinocchio 0.10.2: 127 CU, 1,688 B | 147 cases per build | [Method](benchmarks/ctc1-pinocchio/README.md) |
-| 14 finance operations | **154.4 CU**, 10,184 B | Rootbit v2.5.0: 237.2 CU, 10,248 B | Lower on all 140,000 cases | [Receipt](native/receipts/finance-full-14-op.json) |
+| 14 finance operations | **110.4 CU**, 9,952 B | Rootbit 3.5: 139.9 CU, **8,392 B** | Lower mean; 70,267 lower, 30,401 equal, 39,332 higher | [Receipt](native/receipts/finance-full-14-op-rematch.json) |
 | Draft AMM, 500K to 5T pools | **73.0 to 174.0 CU**, 4,744 B | Rootbit v3.5 candidate: 121.0 to 180.2 CU | 771 lower, 29 equal, 0 higher | [Receipt](native/receipts/draft-amm-802.json) |
 | Draft AMM, same 800 swaps | **73.0 to 174.0 CU**, 4,744 B | Rattle v0.4.0: 202.5 to 293.0 CU, 6,904 B | Lower on all 800 swaps | [Receipt](native/receipts/draft-amm-same-vm.json) |
 
@@ -197,7 +197,7 @@ These limits matter when you quote the numbers:
 
 - **The AMM test is one program on one client.** All three binaries were rebuilt and run on LiteSVM 0.13.1, and every reading matched [0sumTX's published data](https://github.com/0sumTX/rootbit-amm-replay). 0sumTX adapted the Rattle and Rootbit AMMs to that client. This is not a comparison of whole languages.
 - **Rootbit's AMM binary is smaller:** 2,392 bytes, against 4,744 for Crust.
-- **The finance comparison is against an older Rootbit.** Rootbit 3.5 now leads that suite, at 139.96 mean CU to Crust's 154.55 in Rootbit's own replay. See [`BENCHMARK.md`](BENCHMARK.md#all-14-finance-operations).
+- **The finance result is a mean, not a clean sweep.** Crust is lower on 8 of 14 operations and ties one. Rootbit 3.5 is lower by 0.2 to 1.6 CU on the other five and has the smaller binary. We ran both sides ourselves on a seed drawn after both binaries were frozen. See [`BENCHMARK.md`](BENCHMARK.md#all-14-finance-operations).
 - **The token transfer is one narrow program,** not a comparison of whole frameworks.
 
 <details>

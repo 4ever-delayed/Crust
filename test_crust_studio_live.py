@@ -192,7 +192,7 @@ class StudioExtendedHTTPTests(unittest.TestCase):
         bm = json.loads(body)
         self.assertEqual(bm["pinocchio"]["crust_elf_bytes"], 880)
         self.assertEqual(len(bm["rootbit"]), 14)
-        self.assertEqual(bm["rootbit_summary"]["crust_elf_bytes"], 10024)
+        self.assertEqual(bm["rootbit_summary"]["crust_elf_bytes"], 9952)
         self.assertEqual(bm["rootbit_summary"]["wins"], 140000)
         self.assertEqual(bm["rootbit_summary"]["losses"], 0)
 
@@ -200,8 +200,8 @@ class StudioExtendedHTTPTests(unittest.TestCase):
         code, fin_body, _ = self.call("POST", "/api/compile-native", json.dumps({"source": fin_src, "target": "sbpf-finance-full"}), headers)
         self.assertEqual(code, 200)
         fin_comp = json.loads(fin_body)
-        self.assertEqual(fin_comp["elf"]["size_bytes"], 10024)
-        self.assertEqual(fin_comp["elf"]["sha256"], "ff320179e0657d31d279e2949300cdf1dcca715d1614a74c5b3962963d23e82f")
+        self.assertEqual(fin_comp["elf"]["size_bytes"], 9952)
+        self.assertEqual(fin_comp["elf"]["sha256"], "ebf25f9bc57e8c9a041debb11b0ed428e2e4cecd97845fa6d37bd2cd8bde36b7")
 
         code, body, _ = self.call("POST", "/api/sbpf/disassemble", comp_body, headers)
         self.assertEqual(code, 200)

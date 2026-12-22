@@ -56,36 +56,72 @@ class CallAsm(Asm):
 def emit_muldiv_fn(asm):
     """Shared internal functions (r1 survives; r6-r9 are the caller's):
     ratio: r0 = floor(r6*r7/r8) for r6 <= r8, r8 > 0.  Always fits u64.
-    any:   the same for any r8 > 0; r5 = 0, or 1 if the quotient exceeds u64.
+    any:   the same for any r8 > 0; r3 = 0 only if the quotient exceeds u64.
            Either operand may play the part of a <= d; the general 128-bit
            helper runs only when both exceed the divisor.
     cs:    for 0 <= r8 = a <= r2 = d (d > 0), store floor(a*r3/d) at OUT+8 and
            floor(a*r9/d) at OUT+16: three u64 divisions each when d < 2^42,
            else two scaled quotients sharing one ``_scale``."""
     op, jmp = asm.op, asm.jmp
-    X, Y = -24, -32
+    X, Y, LIMIT = -24, -32, (1 << 31) - 1
     asm.label("any")
+    jmp(JLTI, 7, 0, "any.small", LIMIT); jmp(JLTI, 6, 0, "any.flip", LIMIT)
+    asm.label("any.wide")
     jmp(JGT, 6, 8, "any.swap")
-    asm.label("any.go")
-    op(STX, 10, 7, X); _scale(asm, 6, 8)
-    _scaled_quotient(asm, 10, X, lambda: (op(MOVI, 5, i=0), op(EXIT)))
-    asm.label("any.swap")
-    jmp(JGT, 7, 8, "any.big")
-    op(MOV, 0, 6); op(MOV, 6, 7); op(MOV, 7, 0); jmp(JA, 0, 0, "any.go")
-    asm.label("any.big")
-    emit_muldiv(asm, "any.fail", short=True, nonzero=True)
-    op(MOV, 0, 6); op(MOVI, 5, i=0); op(EXIT)
-    asm.label("any.fail"); op(MOVI, 5, i=1); op(EXIT)
-    asm.label("ratio")
+    asm.label("ratio")                                       # leaves r3 = vn1, nonzero
     op(STX, 10, 7, X); _scale(asm, 6, 8)
     _scaled_quotient(asm, 10, X, lambda: op(EXIT))
+    asm.label("any.swap")
+    jmp(JGT, 7, 8, "any.big")
+    op(MOV, 0, 6); op(MOV, 6, 7); op(MOV, 7, 0); jmp(JA, 0, 0, "ratio")
+    asm.label("any.flip")
+    op(MOV, 0, 6); op(MOV, 6, 7); op(MOV, 7, 0)
+    asm.label("any.small")                                   # r7 < 2^31
+    jmp(JEQI, 7, 0, "any.zero", 0)
+    op(MOVI, 5, i=-1); op(DIV, 5, 7)                         # floor(MAX/r7): exact, also the overflow limit
+    jmp(JGT, 6, 5, "any.narrow")
+    op(MOV, 0, 6); op(MUL, 0, 7); op(DIV, 0, 8); op(MOVI, 3, i=1); op(EXIT)
+    asm.label("any.narrow")
+    # d < 2^32: with r6 = q*d + r the quotient is q*r7 + floor(r*r7/d), r*r7 < 2^63.
+    op(MOV, 0, 8); op(RSHI, 0, i=32); jmp(JNEI, 0, 0, "any.wide", 0)
+    op(MOV, 0, 6); op(DIV, 0, 8); jmp(JGT, 0, 5, "any.fail")
+    op(MOD, 6, 8); op(MUL, 6, 7); op(DIV, 6, 8)
+    op(MUL, 0, 7); op(ADD, 0, 6); jmp(JGT, 6, 0, "any.fail")             # carry
+    op(MOVI, 3, i=1); op(EXIT)
+    asm.label("any.big")
+    # floor(a/d) > floor(MAX/x) already means a*x/d > MAX: skip the product.
+    op(MOV, 0, 6); op(DIV, 0, 8); op(MOVI, 4, i=-1); op(DIV, 4, 7); jmp(JGT, 0, 4, "any.fail")
+    emit_muldiv(asm, "any.fail", short=True, nonzero=True)
+    op(MOV, 0, 6); op(MOVI, 3, i=1); op(EXIT)
+    asm.label("any.zero"); op(MOVI, 0, i=0); op(MOVI, 3, i=1); op(EXIT)
+    asm.label("any.fail"); op(MOVI, 3, i=0); op(EXIT)
     asm.label("cs")
     op(MOV, 0, 2); op(RSHI, 0, i=SMALL_BITS); jmp(JNEI, 0, 0, "cs.wide", 0)
     op(MOV, 7, 8); op(RSHI, 7, i=CHUNK); op(MOV, 6, 8); op(ANDI, 6, i=(1 << CHUNK) - 1)
     emit_small_share(asm, 3, OUT + 8)
     emit_small_share(asm, 9, OUT + 16)
     op(EXIT)
+    asm.label("cs.small")
+    # One narrow operand.  A share whose product fits u64 (x <= MAX/(a|1)) is
+    # one multiply and one division; a lone wide share goes through ``ratio``.
+    op(MOV, 0, 8); op(ORI, 0, i=1); op(MOVI, 4, i=-1); op(DIV, 4, 0)
+    jmp(JGT, 3, 4, "cs.w1")
+    op(MUL, 3, 8); op(DIV, 3, 2); op(STX, 1, 3, OUT + 8)
+    jmp(JGT, 9, 4, "cs.w2")
+    op(MUL, 9, 8); op(DIV, 9, 2); op(STX, 1, 9, OUT + 16)
+    op(EXIT)
+    asm.label("cs.w2")
+    op(MOV, 6, 8); op(MOV, 7, 9); op(MOV, 8, 2); asm.call("ratio"); op(STX, 1, 0, OUT + 16)
+    op(EXIT)
+    asm.label("cs.w1")
+    jmp(JGT, 9, 4, "cs.long")
+    op(MUL, 9, 8); op(DIV, 9, 2); op(STX, 1, 9, OUT + 16)
+    op(MOV, 6, 8); op(MOV, 7, 3); op(MOV, 8, 2); asm.call("ratio"); op(STX, 1, 0, OUT + 8)
+    op(EXIT)
     asm.label("cs.wide")
+    for r in (8, 3, 9):
+        jmp(JLTI, r, 0, "cs.small", LIMIT)
+    asm.label("cs.long")
     op(STX, 10, 3, X); op(STX, 10, 9, Y); _scale(asm, 8, 2)
     _scaled_quotient(asm, 10, X, lambda: (op(STX, 1, 0, OUT + 8), jmp(JA, 0, 0, "cs.second")))
     asm.label("cs.second")
@@ -294,7 +330,8 @@ def emit_add_liquidity(k):
         zero, done = a.fresh("al.zero"), a.fresh("al.done")
         op(LDX, 8, 1, word(res)); jmp(JEQI, 8, 0, zero, 0)   # empty reserve: out of line
         op(LDX, 6, 1, word(dep)); op(LDX, 7, 1, word(5))
-        a.call("any"); jmp(JNEI, 5, 0, R, 0)                  # > u64 rejects, as the kernel
+        a.call("any"); jmp(JEQI, 3, 0, R, 0)                 # > u64 rejects, as the kernel
+        op(LDX, 2, 1, word(6)); jmp(JGT, 2, 0, R)            # min(sa, sb) < min_out: reject now
         k.st(name, 0)
         a.label(done)
         zeros.append((zero, done, name))
@@ -311,7 +348,6 @@ def emit_add_liquidity(k):
         if side == "b":
             k.ld(2, mine)                                    # side a falls through with r2 = sa
         jmp(JEQI, 2, 0, R, 0)
-        op(LDX, 3, 1, word(6)); jmp(JGT, 3, 2, R)            # delta < min_out
         k.st("delta", 2)
         op(LDX, 3, 1, word(res)); op(MUL, 3, 2)             # lo(delta*res)
         op(LDX, 4, 1, word(dep)); op(LDX, 5, 1, word(5)); op(MUL, 4, 5)   # lo(dep*liq)
@@ -327,8 +363,8 @@ def emit_add_liquidity(k):
         if side == "a":
             jmp(JA, 0, 0, costed)
     a.label(costed)
-    for name, dep in (("ca", 1), ("cb", 2)):
-        k.ld(2, name); op(LDX, 3, 1, word(dep)); jmp(JGT, 2, 3, R)
+    # Neither cost can exceed its deposit (delta*res <= share*res <= dep*liq), so
+    # the kernel's last two checks are omitted; see native/FinanceFast.lean.
     k.out(["delta", "ca", "cb", 0, 0])
     for zero, done, name in zeros:
         a.label(zero)

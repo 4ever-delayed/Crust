@@ -132,7 +132,7 @@ python3 -m pip install z3-solver
 ## ベンチマーク
 
 <p align="center">
-  <img src="../assets/readme-bench.svg" alt="平均コンピュートユニット。小さいほど良い。トークン送金: Crust 95、Pinocchio 127。金融: Crust 154.4、Rootbit 237.2。500K プールの Draft AMM: Crust 73、Rootbit 121。" width="100%">
+  <img src="../assets/readme-bench.svg" alt="平均コンピュートユニット。小さいほど良い。トークン送金: Crust 95、Pinocchio 127。金融: Crust 110.4、Rootbit 139.9。500K プールの Draft AMM: Crust 73、Rootbit 121。" width="100%">
 </p>
 
 受理されたトークン送金、すべての金融ケース、AMM スワップの平均コンピュートユニットです。各行は別々のプログラムで、テストセットも異なります。行どうしは比較しないでください。
@@ -140,7 +140,7 @@ python3 -m pip install z3-solver
 | プログラム | Crust | 比較対象 | 結果 | 証拠 |
 | --- | ---: | ---: | --- | --- |
 | トークン送金 | **95 CU**, 880 B | Pinocchio 0.10.2: 127 CU, 1,688 B | ビルドごとに 147 ケース | [方法](../../benchmarks/ctc1-pinocchio/README.md) |
-| 14 の金融演算 | **154.4 CU**, 10,184 B | Rootbit v2.5.0: 237.2 CU, 10,248 B | 140,000 ケースすべてで低い | [レシート](../../native/receipts/finance-full-14-op.json) |
+| 14 の金融演算 | **110.4 CU**, 9,952 B | Rootbit v2.5.0: 237.2 CU, 10,248 B | 140,000 ケースすべてで低い | [レシート](../../native/receipts/finance-full-14-op.json) |
 | Draft AMM、500K から 5T のプール | **73.0 から 174.0 CU**、4,744 B | Rootbit v3.5 candidate: 121.0 から 180.2 CU | 771 件で低く、29 件で同じ、0 件で高い | [レシート](../../native/receipts/draft-amm-802.json) |
 
 数値を引用するときは、次の制限も併せて示してください。

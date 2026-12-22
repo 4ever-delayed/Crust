@@ -1,6 +1,6 @@
 import WalletArithmetic
 
-/- Scoped artifact theorem for Wallet's seven cap instructions (PC 754-760).
+/- Scoped artifact theorem for Wallet's seven cap instructions (PC 748-754).
    Assumes the full ELF is hash-pinned by check_wallet_artifact.sh,
    and pre-state r3 = max(floor, raised), r4 = bps with bps <= 10000.
    Not a theorem about the loader, dispatch, guard path or output writes. -/
@@ -74,8 +74,8 @@ def main (args : List String) : IO Unit := do
   match args with
   | [path] =>
     let elf ← IO.FS.readBinFile path
-    if elf.size != 10024 then throw (IO.userError "not the 10024-byte finance artifact")
-    let actual := (List.range 7).map fun i => (List.range 8).map fun j => elf[6152 + i*8 + j]!
+    if elf.size != 9952 then throw (IO.userError "not the 9952-byte finance artifact")
+    let actual := (List.range 7).map fun i => (List.range 8).map fun j => elf[6104 + i*8 + j]!
     if actual != bytes then throw (IO.userError "Wallet cap opcode slice changed")
     IO.println "Exact Wallet cap slice matched; scoped opcode theorem checked."
   | _ => throw (IO.userError "expected finance ELF path")

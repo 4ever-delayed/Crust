@@ -10,7 +10,7 @@ import hashlib
 import sys
 from pathlib import Path
 digest = hashlib.sha256(Path(sys.argv[1]).read_bytes()).hexdigest()
-if digest != "ff320179e0657d31d279e2949300cdf1dcca715d1614a74c5b3962963d23e82f":
+if digest != "ebf25f9bc57e8c9a041debb11b0ed428e2e4cecd97845fa6d37bd2cd8bde36b7":
     raise SystemExit("not the pinned finance ELF")
 PY
 tmp=$(mktemp -d)

@@ -1,6 +1,6 @@
 # Wallet cap: scoped exact-byte refinement
 
-The 10,024 B finance image's Wallet cap block (sBPF PCs 754–760) is decoded
+The 9,952 B finance image's Wallet cap block (sBPF PCs 748–754) is decoded
 and checked against Lean 4.36.0. Starting at that block with r3 equal to
 the maximum of the floor and raised amounts (a u64) and r4 the basis-point
 rate at most 10,000, the modeled result in r0 is exactly

@@ -105,6 +105,31 @@ theorem ceil_from_exact (n d : Nat) (hd : 0 < d) :
     have e : n + d - 1 = d * (q + 1) + (n % d - 1) := by omega
     rw [e, Nat.mul_add_div hd, Nat.div_eq_of_lt (by omega)]
 
+/-- Early overflow rejection when both operands exceed the divisor. -/
+theorem early_overflow (a x d M : Nat) (hd : 0 < d) (hx : 0 < x) (h : M / x < a / d) :
+    M < a * x / d := by
+  have h1 : M < a / d * x := (Nat.div_lt_iff_lt_mul hx).mp h
+  have h2 : a / d * x * d ≤ a * x := by
+    rw [Nat.mul_right_comm]; exact Nat.mul_le_mul_right _ (Nat.div_mul_le_self _ _)
+  exact Nat.lt_of_lt_of_le h1 ((Nat.le_div_iff_mul_le hd).mpr h2)
+
+/-- A narrow operand and divisor: two u64 divisions, no 128-bit product. -/
+theorem narrow_quotient (w n d : Nat) (hd : 0 < d) :
+    w * n / d = w / d * n + w % d * n / d := by
+  have h := Nat.div_add_mod w d
+  have e : w * n = d * (w / d * n) + w % d * n := by
+    calc w * n = (d * (w / d) + w % d) * n := by rw [h]
+      _ = _ := by rw [Nat.add_mul, Nat.mul_assoc]
+  rw [e, Nat.mul_add_div hd]
+
+/-- A cost never exceeds its deposit when `delta` is at most that side's share,
+so Add Liquidity's last two checks cannot fail. -/
+theorem cost_within_deposit (delta dep res liq : Nat) (hr : 0 < res) (hl : 0 < liq)
+    (h : delta ≤ dep * liq / res) : (delta * res + liq - 1) / liq ≤ dep := by
+  have h1 : delta * res ≤ dep * liq := (Nat.le_div_iff_mul_le hr).mp h
+  have h2 : delta * res + liq - 1 < (dep + 1) * liq := by rw [Nat.add_mul, Nat.one_mul]; omega
+  exact Nat.le_of_lt_succ ((Nat.div_lt_iff_lt_mul hl).mpr h2)
+
 /-! ### Fee Schedule -/
 
 /-- `floor(x*y / S^2)` from halves split at `S`. -/
