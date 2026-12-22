@@ -31,6 +31,19 @@ Use [svm-crypto-research-v1.schema.json](svm-crypto-research-v1.schema.json) for
 
 This is a Crust-defined format, not a claim of protocol compatibility with an upstream tool.
 
+## Parameter-set conformance matrix
+
+The [example manifest](svm-crypto-conformance.example.json) records coverage without turning test metadata into an authorization decision. Compare only like-for-like algorithm variants and encodings.
+
+| Parameter set | Crust's current scope | Separate reference evidence |
+| --- | --- | --- |
+| ML-DSA-44 (FIPS 204) | Offline detached and artifact signature checks using the pinned provider | PQai NIST ACVP key-generation fixtures and signature replay |
+| ML-DSA-65/87 (FIPS 204) | No new Crust verifier support | PQai reference key-generation fixtures |
+| SLH-DSA-SHA2-128s / SHAKE-128s (FIPS 205) | Unsupported in the Crust registry verifier | PQai reference key-generation fixtures and signature vectors |
+| Falcon / FN-DSA-512 | Unsupported in the Crust registry verifier; round-3 and draft encodings are not interchangeable | PQai round-3 key-pair KAT evidence; distinct draft-path fixtures |
+
+Reference source: [PQai pinned compatibility documentation](https://github.com/Solizardking/pqai/blob/7bf752ec4063e3aa2681c25663952c3875b7fac2/docs/PQ-REGISTRY-V1-COMPAT.md). Public NIST vectors are identified in the reference project. These are reported upstream results, not new independent reruns; key-generation coverage does not establish verification conformance.
+
 ## Initial research queue
 
 1. Use standard published signature conformance vectors and the existing local tests to document supported parameter sets.
