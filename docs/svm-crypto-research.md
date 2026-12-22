@@ -19,6 +19,12 @@ Crust already has a [Zcash model](../chains/examples/zcash_spend.crust) with abs
 | Cost evidence | [Benchmarks](crust-bench.md), [CU report](cu-report.md) | Local measured compute versus static estimates; report separately |
 | Wallet and custody assumptions | [Bunker V2](https://github.com/Solizardking/bunker-mode/blob/323067a54389c5009a6b0805c9bc0228d0184648/docs/BUNKER-V2.md), [Clawd Wallet WASM provenance](https://github.com/Solizardking/clawd-wallet/blob/93031f6e50e7473cdc16cd881fd11e846ef4b286/public/bunker/PROVENANCE.md) | Experimental external references; not an integration into custody |
 
+## Privacy research: Dark Protocol
+
+[Dark Protocol, pinned README](https://github.com/Solizardking/Dark-Protocol/blob/3538189308429e3d39e19aa1378d7d8a6eeba004/README.md) describes an alpha Solana note-pool, wallet SDK and TEE-agent workspace. It reports a devnet rehearsal and a source-level deposit-binding proof under explicit callee and target-semantics assumptions. The broader verification and production release gates are not satisfied. These are repository-reported results, not a fresh independent replay.
+
+Use it as a reference for abstract conservation, note-binding, consent and evidence scope in the SVM research profile. Privacy, integrity, proof-system assumptions and post-quantum authorization are distinct; a shielded balance or classical zero-knowledge proof does not establish PQ protection. Do not copy or execute custody, shielding or transaction workflows. The profile does not change the protocol, deploy anything or claim mainnet readiness.
+
 ## A common evidence record
 
 Use [svm-crypto-research-v1.schema.json](svm-crypto-research-v1.schema.json) for a small portable manifest of **offline research**. It records the research question, pinned source commit, public standards, artifact digests, evidence kind and limitation. It is descriptive only; validating its shape does not validate a signature, theorem, program or authority. No record is executable and no record can authorize an action. An absent test or proof is not a pass.
