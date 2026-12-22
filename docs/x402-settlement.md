@@ -76,8 +76,9 @@ sign, open RPC, or submit transactions.
 
 ## Limits
 
-- No sBPF image is emitted for this ABI. `crust verify-artifact` is not
-  applicable until a reviewed lowering exists.
+- Only `release_escrow` has an sBPF program. It has its own spec, binary proof
+  and replay: see [x402-release.md](x402-release.md). The other four instructions
+  have no program.
 - The Lean theorems do not prove signature verification, token-program
   CPI, clock sysvars, or facilitator HTTP behavior.
 - Account owners, mints, and nonces in a real application must come from
