@@ -27,11 +27,10 @@ SIGNED32_MIN = -(1 << 31)
 SIGNED32_MAX = (1 << 31) - 1
 
 # ALU identities: (mnemonic, imm) pairs that leave the destination unchanged.
+# 32-bit forms are not identities: they also rewrite the upper half.
 ALU_IDENTITY = {
     ("add", 0), ("sub", 0), ("or", 0), ("xor", 0), ("lsh", 0), ("rsh", 0),
     ("arsh", 0), ("mul", 1), ("div", 1),
-    ("add32", 0), ("sub32", 0), ("or32", 0), ("xor32", 0), ("lsh32", 0),
-    ("rsh32", 0), ("mul32", 1), ("div32", 1),
 }
 
 UPSTREAM = {
@@ -123,7 +122,7 @@ def optimize_elf(data: bytes) -> tuple[bytes, dict]:
         applied.extend(step)
         changed = True
     new_text = encode_insns(insns)
-    if image["text_offset"] != 120 or image["section_headers"]:
+    if image["text_offset"] != 120 or image["section_headers"] or image["entry_pc"] != 0:
         # Rebuild compact images only; other layouts stay report-only.
         if applied:
             raise PeepError(
@@ -273,12 +272,32 @@ def build_cfg(insns: list[dict]) -> dict:
     return {"by_pc": by_pc, "succs": succs, "preds": preds}
 
 
+_WIDTHS = {"b": 1, "h": 2, "w": 4, "dw": 8}
+
+
 def _slot_key(insn: dict) -> tuple[int, int] | None:
-    if insn["form"] == "store":
+    """The full-width slot a register store or load names, if any.
+
+    Narrow accesses truncate, so a register never equals such a slot."""
+    if insn["mnemonic"] == "stxdw":
         return (insn["dst"], insn["off"])
-    if insn["form"] == "load":
+    if insn["mnemonic"] == "ldxdw":
         return (insn["src"], insn["off"])
     return None
+
+
+def _is_store(insn: dict) -> bool:
+    return insn["form"] in ("store", "store-imm")
+
+
+def _survives_store(slot: tuple[int, int], insn: dict) -> bool:
+    """Whether an 8-byte slot is untouched by a store of any width.
+
+    Two different base registers may hold the same address."""
+    suffix = insn["mnemonic"].removeprefix("stx").removeprefix("st")
+    width = _WIDTHS.get(suffix, 8)
+    base, off = slot
+    return base == insn["dst"] and (off + 8 <= insn["off"] or insn["off"] + width <= off)
 
 
 def _writes_reg(insn: dict) -> int | None:
@@ -292,6 +311,9 @@ def _writes_reg(insn: dict) -> int | None:
 
 
 def _transfer_facts(facts: dict, insn: dict) -> dict:
+    if insn["mnemonic"] in ("call", "callx"):
+        # A callee or syscall may write memory and r0-r5.
+        return {"slots": {}, "equals": {}}
     slots = dict(facts["slots"])
     equals = {reg: set(group) for reg, group in facts["equals"].items()}
 
@@ -311,7 +333,7 @@ def _transfer_facts(facts: dict, insn: dict) -> dict:
                     slots.pop(key, None)
                 else:
                     slots[key] = replacement
-            if key[0] == reg and reg != 10:
+            if key[0] == reg:
                 slots.pop(key, None)
 
     def union(a: int, b: int) -> None:
@@ -324,16 +346,17 @@ def _transfer_facts(facts: dict, insn: dict) -> dict:
     written = _writes_reg(insn)
     if written is not None:
         kill_reg(written)
-    if insn["form"] == "store":
-        key = (insn["dst"], insn["off"])
-        slots[key] = insn["src"]
+    key = _slot_key(insn)
+    if _is_store(insn):
+        slots = {slot: holder for slot, holder in slots.items() if _survives_store(slot, insn)}
+        if key is not None:
+            slots[key] = insn["src"]
     elif insn["form"] == "load":
-        key = (insn["src"], insn["off"])
-        holder = slots.get(key)
-        if holder is not None:
-            union(insn["dst"], holder)
-            slots[key] = insn["dst"]
-        else:
+        # A load into its own base register no longer names the same address.
+        if key is not None and insn["dst"] != insn["src"]:
+            holder = slots.get(key)
+            if holder is not None:
+                union(insn["dst"], holder)
             slots[key] = insn["dst"]
     elif insn["mnemonic"] == "mov" and insn["form"] == "reg":
         union(insn["dst"], insn["src"])
@@ -372,16 +395,19 @@ def analyze_facts(insns: list[dict], cfg: dict | None = None) -> dict[int, dict]
     outgoing = {insn["pc"]: {"slots": {}, "equals": {}} for insn in insns}
     if not insns:
         return incoming
-    entry = insns[0]["pc"]
+    # The program entry and every internal function start with nothing known.
+    entries = {insns[0]["pc"]}
+    for insn in insns:
+        if insn["mnemonic"] == "call" and insn.get("call_kind") == "internal":
+            target = insn.get("call_target")
+            entries.add(insn["pc"] + 1 + insn["imm"] if target is None else target)
     changed = True
     while changed:
         changed = False
         for insn in insns:
             pc = insn["pc"]
             preds = cfg["preds"][pc]
-            if pc == entry and not preds:
-                inn = {"slots": {}, "equals": {}}
-            elif not preds:
+            if pc in entries or not preds:
                 inn = {"slots": {}, "equals": {}}
             else:
                 inn = _intersect_facts([outgoing[pred] for pred in preds])
@@ -527,11 +553,9 @@ def _store_reload_same(insns, targets, cfg):
     out = []
     for i, insn in enumerate(insns[:-1]):
         nxt = insns[i + 1]
-        if insn["form"] != "store" or nxt["form"] != "load":
+        slot = _slot_key(nxt)
+        if insn["mnemonic"] != "stxdw" or nxt["mnemonic"] != "ldxdw" or slot != _slot_key(insn):
             continue
-        if insn["dst"] != nxt["src"] or insn["off"] != nxt["off"]:
-            continue
-        slot = (nxt["src"], nxt["off"])
         preds = list(cfg["preds"].get(nxt["pc"], []))
         join = nxt["pc"] in targets or len(preds) > 1
         incoming = facts_in.get(nxt["pc"], {"slots": {}, "equals": {}})
@@ -542,8 +566,8 @@ def _store_reload_same(insns, targets, cfg):
         action = "report"
         replace_src = None
         note = ""
-        if holder is not None and (holder == insn["src"] or src_live or holder == nxt["dst"]):
-            if nxt["dst"] == holder or nxt["dst"] == insn["src"]:
+        if holder is not None and (src_live or holder == nxt["dst"]):
+            if nxt["dst"] == holder or nxt["dst"] in incoming["equals"].get(holder, set()):
                 apply = True
                 action = "delete"
             else:
@@ -659,25 +683,27 @@ def _duplicate_reloads(insns, cfg):
                         holder=preferred, join=insn["pc"] in join_pcs,
                         predecessors=list(cfg["preds"].get(insn["pc"], [])),
                     ))
-            holders.setdefault(key, set()).add(insn["dst"])
-            loaded.add(key)
         written = _writes_reg(insn)
         if written is not None:
             next_holders = {}
             for slot, dests in holders.items():
-                if slot[0] == written and written != 10:
+                if slot[0] == written:
                     continue
                 kept = set(dests)
                 kept.discard(written)
                 if kept:
                     next_holders[slot] = kept
             holders = next_holders
-            if insn["form"] == "load" and key is not None:
+            loaded &= set(holders)
+            if insn["form"] == "load" and key is not None and insn["dst"] != insn["src"]:
                 holders.setdefault(key, set()).add(insn["dst"])
                 loaded.add(key)
-        if insn["form"] == "store" and key is not None:
-            holders[key] = {insn["src"]}
-            loaded.discard(key)
+        if _is_store(insn):
+            holders = {slot: regs for slot, regs in holders.items() if _survives_store(slot, insn)}
+            loaded &= set(holders)
+            if key is not None:
+                holders[key] = {insn["src"]}
+                loaded.discard(key)
         if insn["mnemonic"] == "mov" and insn["form"] == "reg":
             holders = {
                 slot: ({insn["dst"]} | (dests - {insn["dst"]}) if insn["src"] in dests

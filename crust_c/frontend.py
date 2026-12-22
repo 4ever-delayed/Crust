@@ -802,7 +802,13 @@ def _const_int(expr) -> int:
         line, col)
 
 
+def _integer_promotion(typ: CType) -> CType:
+    """C11 6.3.1.1: every type narrower than int becomes int."""
+    return INT32 if typ.width < 32 else typ
+
+
 def _promote(left: CType, right: CType, line: int, col: int) -> CType:
+    left, right = _integer_promotion(left), _integer_promotion(right)
     if left == right:
         return left
     if not left.signed and not right.signed:
@@ -1088,6 +1094,9 @@ class _Typer:
     def _unop(self, op: str, inner, line: int, col: int) -> dict:
         got = self._expr(inner)
         typ = _type_of(got)
+        if op in ("+", "-", "~"):
+            typ = _integer_promotion(typ)
+            got = self._coerce(got, typ, line, col)
         if op == "+":
             return got
         if op == "!":
@@ -1116,10 +1125,22 @@ class _Typer:
                 raise CError(
                     "a signed shift amount is outside the C11 subset",
                     line, col)
+            lt = _integer_promotion(lt)
+            lnode = self._coerce(lnode, lt, line, col)
             return {
                 "kind": "binop", "op": "shl" if op == "<<" else "shr",
                 "left": lnode, "right": rnode, "type": lt.name, "line": line,
             }
+        if op in ("&", "|", "^") and not (lt.signed or rt.signed) and max(lt.width, rt.width) < 32:
+            # Non-negative operands: compute unsigned, then take C's int result type.
+            wide = lt if lt.width >= rt.width else rt
+            node = {
+                "kind": "binop", "op": {"&": "and", "|": "or", "^": "xor"}[op],
+                "left": self._coerce(lnode, wide, line, col),
+                "right": self._coerce(rnode, wide, line, col),
+                "type": wide.name, "line": line,
+            }
+            return self._coerce(node, INT32, line, col)
         common = _promote(lt, rt, line, col)
         lnode = self._coerce(lnode, common, line, col)
         rnode = self._coerce(rnode, common, line, col)
@@ -1333,7 +1354,7 @@ def static_obligations(ir: dict) -> list:
                     "kind": "shift_width", "op": op, "line": expr["line"],
                     "type": expr["type"],
                 })
-            elif op in ("add", "sub", "mul") and expr["type"].startswith("int"):
+            if op in ("add", "sub", "mul", "shl") and expr["type"].startswith("int"):
                 found.append({
                     "kind": "signed_overflow", "op": op, "line": expr["line"],
                     "type": expr["type"],

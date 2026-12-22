@@ -75,6 +75,16 @@ def _instruction_account(account: dict) -> dict:
     return entry
 
 
+def _require_structs(manifest: dict) -> None:
+    """The manifest keeps only struct layouts, so other kinds cannot be exported."""
+    for layout in manifest.get("types") or []:
+        kind = layout.get("kind") or "struct"
+        if kind != "struct":
+            raise AnchorIdlError(
+                f"cannot export {kind} type {layout['name']!r}: the ABI manifest "
+                "does not record its definition")
+
+
 def _fields(layout: dict) -> list[dict]:
     fields = []
     for field in layout.get("fields") or []:
@@ -88,6 +98,7 @@ def _fields(layout: dict) -> list[dict]:
 def manifest_to_anchor_idl(manifest: dict) -> dict:
     """Emit a modern Anchor 0.30+ IDL from ``crust/anchor-abi/v1``."""
     manifest = validate_manifest(manifest)
+    _require_structs(manifest)
     types = []
     accounts = []
     for account in manifest.get("accounts") or []:
@@ -250,6 +261,7 @@ def _struct_fields(layout: dict) -> list[dict]:
 def manifest_to_codama(manifest: dict) -> dict:
     """Emit a Codama root/program node from ``crust/anchor-abi/v1``."""
     manifest = validate_manifest(manifest)
+    _require_structs(manifest)
     rootbit = is_rootbit_manifest(manifest)
     accounts = []
     for account in manifest.get("accounts") or []:
