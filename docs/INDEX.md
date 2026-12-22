@@ -127,6 +127,7 @@ matching document before quoting a CU or size figure.
 | [pq-crust.md](pq-crust.md) | Detached ML-DSA-44 / hybrid verification |
 | [pq-artifact.md](pq-artifact.md) | Offline publisher attestations |
 | [svm-crypto-research.md](svm-crypto-research.md) | Offline SVM cryptography research profile and evidence manifest |
+| [crypto-notes.md](crypto-notes.md) | `crust note`: crypto-notes-style SVM research notes in the `crust-svm-research/v1` evidence profile |
 | [aristotle-integration.md](aristotle-integration.md) | Optional Aristotle intake caveats |
 | [../chains/starter/README.md](../chains/starter/README.md) | Four chain-spec starters |
 | [x402-release.md](x402-release.md) | `crust x402-preview`: the escrow release as a program, with a proof of the exact binary, Rust and TypeScript clients, and local replay |
