@@ -35,6 +35,7 @@ Agents onboarding to this preview should fetch [CRUST.md](../CRUST.md)
 | [../fixtures/rootbit-abi-1/v2/README.md](../fixtures/rootbit-abi-1/v2/README.md) | v2 fixture exported by the Rootbit compiler |
 | [crust-c.md](crust-c.md) | Crust-C support matrix, differential runner, and what each result means |
 | [../fixtures/crust-c/swap_quote/README.md](../fixtures/crust-c/swap_quote/README.md) | `crust check-c` / `prove-c` / `verify-c`: C11 subset analyzer and Lean prover |
+| [../fixtures/crust-c/capped_debit/README.md](../fixtures/crust-c/capped_debit/README.md) | Capped debit proof: exact post-balance, unchanged on refusal, and two refuted mistakes |
 | [COMING-FROM.md](COMING-FROM.md) | Ten-minute paths from Solana, Bitcoin, Ethereum, and Zcash |
 | [PUBLIC-QUICKSTART.md](PUBLIC-QUICKSTART.md) | Local Studio policy lab |
 | [crust-workbench.md](crust-workbench.md) | Compact source and model coverage while editing |

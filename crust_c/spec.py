@@ -2,6 +2,9 @@
 
 Expressions are a small arithmetic language over the function's parameter
 names: integers, + - * /, comparisons, parentheses, and 2^N.
+
+An optional ``refusal`` object, ``{"when": comparison, "result": expression}``,
+gives the result when the call is refused. ``result`` covers the other inputs.
 """
 
 import json
@@ -210,12 +213,24 @@ def load_spec(path: Path) -> dict:
     spec["result_ast"] = parse_expr(spec["result"])
     spec["precondition_asts"] = [parse_expr(p) for p in spec["preconditions"]]
     spec["safe_region_asts"] = [parse_expr(p) for p in spec.get("safe_region") or []]
+    spec["refusal_asts"] = None
+    if "refusal" in spec:
+        refusal = spec["refusal"]
+        if not isinstance(refusal, dict) or set(refusal) != {"when", "result"} \
+                or not all(isinstance(v, str) for v in refusal.values()):
+            raise SpecError("spec refusal needs exactly a when and a result expression", 1, 1)
+        when = parse_expr(refusal["when"])
+        if when[0] != "cmp":
+            raise SpecError("spec refusal when must be a comparison", 1, 1)
+        spec["refusal_asts"] = (when, parse_expr(refusal["result"]))
     if not isinstance(spec["witnesses"], list) or not spec["witnesses"]:
         raise SpecError("spec needs at least one witness", 1, 1)
     return spec
 
 
 def spec_result(spec: dict, args: dict) -> int:
+    if spec["refusal_asts"] is not None and expr_holds(spec["refusal_asts"][0], args):
+        return eval_expr(spec["refusal_asts"][1], args)
     return eval_expr(spec["result_ast"], args)
 
 

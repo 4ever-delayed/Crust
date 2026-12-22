@@ -14,9 +14,10 @@ from . import ALLOWED_AXIOMS, SCHEMA_RECEIPT
 from .canon import canonical_bytes, sha256_text
 from .errors import CError
 from .frontend import lower_text
-from .lean_emit import build_artifact, match_quote, model_sha256, model_text, spec_matches_pattern
+from . import profiles
+from .lean_emit import model_sha256, model_text
 from .prove import (
-    axioms_ok, find_lean, lean_version, parse_axioms, replay_all, run_lean,
+    axioms_ok, find_lean, lean_error, lean_version, parse_axioms, replay_all, run_lean,
 )
 from .spec import SpecError, load_spec
 
@@ -63,9 +64,13 @@ def verify_receipt(receipt: dict, environ=None):
         spec = _spec_from_obj(spec_obj)
     except SpecError as exc:
         return _fail(f"embedded spec is invalid: {exc}")
-    pattern = match_quote(ir, spec["function"])
-    if pattern is None or not spec_matches_pattern(spec, pattern):
-        return _fail("embedded source and spec are not the quote pattern")
+    profile = profiles.match(ir, spec)
+    if profile is None:
+        return _fail("embedded source and spec match no proof profile")
+    if receipt["function"] != spec["function"]:
+        return _fail("function does not match the spec")
+    if {k: receipt[k] for k in ("profile", "roles") if k in receipt} != profiles.receipt_fields(profile):
+        return _fail("profile or roles do not match the source")
 
     # Witness replay needs a real file because gcc includes the source path.
     import tempfile
@@ -79,19 +84,23 @@ def verify_receipt(receipt: dict, environ=None):
     if _canon_witnesses(fresh) != _canon_witnesses(receipt["witnesses"]):
         return _fail("witness replay does not match the receipt")
 
+    try:
+        profiles.check_witnesses(profile, [w["inputs"] for w in fresh])
+    except CError as exc:
+        return _fail(str(exc))
     disagree = [w for w in fresh if w["in_domain"] and not w["matches_spec"]]
-    if pattern["form"] == "narrow":
+    if profile["refutes"]:
         if not disagree:
-            return _fail("narrow receipt has no disagreeing in-domain witness")
+            return _fail("refuted receipt has no disagreeing in-domain witness")
         chosen = disagree[0]
-        artifact, records = build_artifact(
-            pattern, "narrow",
+        artifact, records = profiles.build(
+            profile,
             (chosen["inputs"], chosen["c_output"], chosen["spec_output"]))
         expected_verdict = "refuted"
     else:
         if disagree:
-            return _fail("widened quote disagrees with the spec on a witness")
-        artifact, records = build_artifact(pattern, "wide")
+            return _fail("the function disagrees with the spec on a witness")
+        artifact, records = profiles.build(profile)
         expected_verdict = "proved"
     if artifact != receipt["lean_artifact"]:
         return _fail("lean artifact does not match a fresh emission")
@@ -131,8 +140,7 @@ def verify_receipt(receipt: dict, environ=None):
         return 3, [f"expected Lean 4.36.0, found {version!r}"]
     rc, out, err = run_lean(lean, receipt["lean_artifact"])
     if rc != 0:
-        detail = (err or out).strip().splitlines()
-        return _fail("lean re-check refused the artifact: " + (detail[0] if detail else f"exit {rc}"))
+        return _fail("lean re-check refused the artifact: " + lean_error(rc, out, err))
     messages = []
     for stored in obligations:
         axioms = parse_axioms(out, stored["theorem"])

@@ -6,6 +6,7 @@ cd "$(dirname "$0")/../.."
 mkdir "$1" "$1"/{reference,refuted,unproved}
 out="$(cd "$1" && pwd)"
 f=fixtures/crust-c/swap_quote
+d=fixtures/crust-c/capped_debit
 lean="${CRUST_LEAN:-lean}"
 
 "$lean" --version | grep -F "version $(sed 's/.*:v//' lean-toolchain)"
@@ -35,6 +36,14 @@ expect 0 python3 -m crustcli verify-c "$out/reference/fixed.json"
 expect 3 python3 -m crustcli prove-c "$f/swap_quote_buggy.c" --spec "$f/spec.json" \
   --out "$out/refuted/wrapping.json" --obligations-out "$out/refuted/wrapping-obligations.json"
 
+expect 0 python3 -m crustcli prove-c "$d/capped_debit.c" --spec "$d/spec.json" \
+  --out "$out/reference/debit.json" --obligations-out "$out/reference/debit-obligations.json"
+expect 0 python3 -m crustcli verify-c "$out/reference/debit.json"
+for bug in unguarded refuses_exact; do
+  expect 3 python3 -m crustcli prove-c "$d/capped_debit_$bug.c" --spec "$d/spec.json" \
+    --out "$out/refuted/debit-$bug.json" --obligations-out "$out/refuted/debit-$bug-obligations.json"
+done
+
 # No Lean means no verdict: a refusal with a reason and no receipt.
 rc=0
 CRUST_LEAN=/nonexistent/lean python3 -m crustcli prove-c "$f/swap_quote_fixed.c" --spec "$f/spec.json" \
@@ -54,6 +63,12 @@ assert fixed["verdict"] == "verified" and fixed["summary"]["proved"] == 3, fixed
 assert wrapped["verdict"] == "refuted" and not wrapped["summary"]["verified"]
 w = wrapped["witnesses"][0]
 assert (w["c_output"], w["spec_output"]) == (680608899, 9088422971), w
+debit = load("reference/debit.json")
+assert debit["verdict"] == "verified" and debit["summary"]["proved"] == 3, debit["summary"]
+for bug, c, want in (("unguarded", 2**64 - 1, 1000), ("refuses_exact", 1000, 0)):
+    r = load(f"refuted/debit-{bug}.json")
+    w = r["obligations"][0]["witness"]
+    assert r["verdict"] == "refuted" and (w["c_output"], w["spec_output"]) == (c, want), w
 assert load("reference/differential.json")["result"]["passed"]
-print("Crust-C baseline: 3 obligations proved, 1 wrapping kernel refuted, no-Lean run unproved")
+print("Crust-C baseline: 6 obligations proved, 3 wrong kernels refuted, no-Lean run unproved")
 PY
