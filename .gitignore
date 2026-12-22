@@ -56,3 +56,7 @@ node_modules/
 *.log
 npm-debug.log*
 **/npm-audit*.json
+
+# PQ conformance: Rust harness build output and the full fetched vector set
+conformance/pq/rust/target/
+conformance/pq/vectors/.cache/

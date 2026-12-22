@@ -7,7 +7,7 @@ from compiler import ast_nodes as A
 from compiler.parser import parse_source
 
 RAYDIUM_NAMES = {1000000: "million", 999999: "most"}
-OPS = {"+": "ckAdd", "-": "ckSub", "*": "ckMul", "/": "ckDiv"}
+OPS = {"+": "ckAdd", "-": "ckSub", "*": "ckMul", "/": "ckDiv", "%": "ckMod"}
 
 
 def expr(node, named):
@@ -31,13 +31,13 @@ def names(node):
 def translate(source, named=RAYDIUM_NAMES):
     fn = parse_source(source).items[0]
     params = " ".join(n for n, _ in fn.params)
-    lines = [f"def kernelOver ({' '.join(named.values())} {params} : Nat) : Option Nat := do"]
+    lines = [f"def kernelOver ({' '.join([*named.values(), params])} : Nat) : Option Nat := do"]
     used = set().union(names(fn.body.tail), *(names(s.expr) for s in fn.body.stmts))
     for s in fn.body.stmts:
         lines.append(f"  let {s.name if s.name in used else '_' + s.name} ← {expr(s.expr, named)[3:-1]}")
     return "\n".join(lines + [f"  return {expr(fn.body.tail, named)}", "",
                               f"def kernel ({params} : Nat) : Option Nat :=",
-                              f"  kernelOver {' '.join(map(str, named))} {params}"]) + "\n"
+                              f"  kernelOver {' '.join([*map(str, named), params])}"]) + "\n"
 
 
 if __name__ == "__main__":
