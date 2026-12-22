@@ -17,7 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 PAGE = ROOT / "marketing" / "benchmarks.html"
 CARDS = ("headline", "per-operation", "progress", "social", "amm", "everyday-math", "proofs", "what-ran")
-SITE = ("headline", "per-operation", "progress", "amm", "everyday-math", "proofs", "what-ran")
+SITE = ("headline", "per-operation", "progress", "amm", "everyday-math", "proofs", "what-ran", "social")
 OPS = {"Swap (input fee)": "Swap, input fee", "Swap (output fee)": "Swap, output fee"}
 
 

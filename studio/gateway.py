@@ -1,11 +1,12 @@
 """Host routing for the public Crust sites. One process serves all of them.
 
   crust.trade, www.crust.trade   the website, /SKILL.md, /install.sh and /mcp
+  benchmarks.crust.trade         the live benchmark page
   install.crust.trade            the installer script, as plain text
   studio.crust.trade             Crust Studio
   any other host                 Crust Studio, as before
 
-The website and installer hosts expose no Studio API. Only POST /mcp and
+The other hosts expose no Studio API. Only POST /mcp and
 GET /api/health pass through.
 """
 from __future__ import annotations
@@ -16,8 +17,9 @@ from pathlib import Path
 
 SITE_ROOT = Path(__file__).resolve().parents[1] / "site"
 LANDING_HOSTS = frozenset({"crust.trade", "www.crust.trade"})
+BENCHMARK_HOSTS = frozenset({"benchmarks.crust.trade"})
 INSTALL_HOSTS = frozenset({"install.crust.trade"})
-SITES = ("studio", "landing", "install")
+SITES = ("studio", "landing", "benchmarks", "install")
 STUDIO_URL = "https://studio.crust.trade/"
 
 TYPES = {
@@ -31,6 +33,8 @@ SHORT_CACHE = "public, max-age=300, must-revalidate"
 ALIASES = {"/": "/index.html", "/skill.md": "/SKILL.md", "/install": "/install.sh",
            "/favicon.ico": "/brand/favicon.svg"}
 REDIRECTS = {"/studio": STUDIO_URL, "/studio/": STUDIO_URL}
+# The benchmark page reads public GitHub data from the visitor's browser.
+GITHUB_DATA_PAGES = frozenset({"/benchmarks.html"})
 # These older pages keep their scripts inline.
 INLINE_SCRIPT_PAGES = frozenset({"/compiler.html", "/evidence.html", "/institutional.html", "/brand.html"})
 
@@ -61,6 +65,8 @@ def site_for(host: str | None) -> str:
     name = (host or "").rsplit(":", 1)[0].strip().rstrip(".").lower()
     if name in LANDING_HOSTS:
         return "landing"
+    if name in BENCHMARK_HOSTS:
+        return "benchmarks"
     if name in INSTALL_HOSTS:
         return "install"
     return "studio"
@@ -81,8 +87,11 @@ def client_key(headers, peer: str) -> str:
 
 def _csp(path: str) -> str:
     script = "'self' 'unsafe-inline'" if path in INLINE_SCRIPT_PAGES else "'self'"
+    connect = "'self'"
+    if path in GITHUB_DATA_PAGES:
+        connect += " https://api.github.com https://raw.githubusercontent.com"
     return (f"default-src 'none'; script-src {script}; style-src 'self' 'unsafe-inline'; "
-            "connect-src 'self'; img-src 'self' data:; font-src 'self'; "
+            f"connect-src {connect}; img-src 'self' data:; font-src 'self'; "
             "base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
 
 
@@ -93,6 +102,8 @@ def respond(site: str, path: str, etag: str | None = None):
         if path not in ("/install.sh", "/robots.txt"):
             return 404, b"Not found. The installer is at https://install.crust.trade\n", [
                 ("Content-Type", TYPES[".txt"])]
+    if site == "benchmarks" and path == "/":
+        path = "/benchmarks.html"
     if path in REDIRECTS:
         return 302, b"", [("Location", REDIRECTS[path])]
     path = ALIASES.get(path, path)

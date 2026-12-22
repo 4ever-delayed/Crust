@@ -9,6 +9,7 @@ Crust is a language and toolchain for Solana programs whose rules you can check.
 
 - Website: https://crust.trade
 - Studio, in the browser: https://studio.crust.trade
+- Live benchmarks: https://benchmarks.crust.trade
 - MCP server, no key: https://crust.trade/mcp
 - Source: https://github.com/Solizardking/Crust
 - Long agent runbook: https://crust.trade/CRUST.md

@@ -198,7 +198,7 @@ class LocalHandler(BaseHTTPRequestHandler):
         parsed_req = urlparse(self.path)
         path = parsed_req.path
         site = self._site()
-        if path == "/mcp" and site != "install":
+        if path == "/mcp" and site in ("studio", "landing"):
             return self._mcp_get(site)
         if site != "studio" and path == "/api/health":
             return self.json(200, {"status": "ok", "service": f"crust-{site}"})
@@ -287,7 +287,7 @@ class LocalHandler(BaseHTTPRequestHandler):
     def do_POST(self):
         path = self.path.split("?", 1)[0]
         site = self._site()
-        if site == "install" or (site == "landing" and path != "/mcp"):
+        if site in ("install", "benchmarks") or (site == "landing" and path != "/mcp"):
             return self.json(404, {"error": "Unknown route."})
         is_webhook = path == "/api/github/webhook"
         is_hub = path in hub.POST_ROUTES
