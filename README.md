@@ -126,7 +126,23 @@ The example pins the action to a specific commit. A successful `check` reports `
 | `gate` | Install Lean 4.36.0 first. Omit `spec` and `chain`. | The action's bundled examples passed. This does not check your project's specs. |
 | `verify-artifact` | An sBPF ELF path in `artifact` and a profile name or layout JSON path in `abi` | Read the JSON at `steps.crust.outputs.receipt` for the exact scope. |
 
-For artifact checks, optional inputs include `spec`, `vectors` and `opcode`. Set `require-proved: 'true'` to require a symbolic proof under the selected model. Otherwise a successful step can report `artifact-replay-only` or `artifact-unknown`. Save the receipt before the job ends if you need it for review.
+### Prove a Solana program
+
+`verify-artifact` proves an sBPF program against the ABI and specification you declare. **Install `z3-solver` first and set `require-proved: 'true'`.** Without both, the step can pass with `artifact-unknown` or `artifact-replay-only`, which is not a proof. After the checkout and Python steps above, add:
+
+```yaml
+      - run: python -m pip install z3-solver==5.5.0
+      - uses: Solizardking/Crust@1ff00474c9c938ec1839e149b9ee8eb79171d806
+        id: artifact
+        with:
+          mode: verify-artifact
+          artifact: dist/counter.so
+          abi: counter
+          require-proved: 'true'
+      - run: cat "${{ steps.artifact.outputs.receipt }}"
+```
+
+Replace `dist/counter.so` with a program your job has built. `counter` is a built-in profile, so for your own program pass a layout JSON path in `abi`. Optional inputs include `spec`, `vectors` and `opcode`. A proof covers only the declared ABI and specification under Crust's model. It is not an audit or an on-chain check. See [`docs/verify-artifact.md`](docs/verify-artifact.md), and save the receipt before the job ends if you need it for review.
 
 ## How it fits together
 
