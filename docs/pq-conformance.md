@@ -36,10 +36,18 @@ All sources are official and pinned by URL and SHA-256 in
 `internalProjection.json` is NIST's own join of `prompt.json` and
 `expectedResults.json` for the same vector set.
 
-**FN-DSA (FIPS 206) has no final standard and no ACVP vectors.** The pinned
-ACVP-Server tree has no FN-DSA directory. This suite does not invent FN-DSA
-vectors; the Falcon track uses the Falcon-512 round-3 KATs and says so in
-`results/falcon.json`.
+**Falcon round-3 and FN-DSA are separate schemes here.** They share key and
+signature lengths and nothing else, so each has its own name and track:
+
+| Scheme version | Track | Status |
+| --- | --- | --- |
+| `falcon-round3` | `falcon`: the official KATs through a reference verifier | passed |
+| `fn-dsa-draft-0.4.0` | `fn-dsa`: self-consistency and cross-format refusals | `pending-standard` |
+
+FIPS 206 is not final and the pinned ACVP-Server tree has no FN-DSA directory.
+This suite does not invent FN-DSA vectors, and the `fn-dsa` track can never
+report `passed`. Final FIPS 206 will be a third scheme with new keys. Keys are
+never converted between formats.
 
 The repository vendors a deterministic subset (gzip JSON for ACVP, verbatim
 `.rsp` records for Falcon) so the suite runs offline. Whole upstream test
@@ -56,7 +64,8 @@ each subset from the full file and compares the content hash.
 | ML-DSA | `cryptography` == pin in `requirements-pq.txt` | used by `pq_shield.py`, `pq_registry.py`, `crustcli/pq.py`, `shield_edgenet.py` (ML-DSA-44) |
 | ML-DSA | RustCrypto `ml-dsa` 0.1.2 | pinned by bunker-mode / clawd-wallet |
 | SLH-DSA | RustCrypto `slh-dsa` 0.2.0 | pinned by bunker-mode |
-| Falcon | Pornin `fn-dsa` / `fn-dsa-vrfy` 0.4.0 | pinned by bunker-mode (on-chain verify uses `fn-dsa-vrfy`) |
+| Falcon round-3 | `conformance/pq/falcon_round3.py` | standard-library reference verifier written from the round-3 specification; test use only |
+| FN-DSA draft | Pornin `fn-dsa` / `fn-dsa-vrfy` 0.4.0 | pinned by bunker-mode |
 
 `conformance/pq/rust/Cargo.lock` is committed and the runner refuses to run
 if it drifts from the bunker-mode pins.
@@ -73,6 +82,10 @@ What each check does, and what is skipped, is written into every result file
 * **ml-dsa / slh-dsa**: keyGen (pk and sk), sigGen (exact signature bytes,
   deterministic and with the vector randomness) and sigVer, for every
   parameter set; preHash variants are not exposed by these versions.
+* **falcon_round3 / Falcon**: each KAT signature must verify, and must fail once a
+  message bit is flipped. All 100 KATs pass with `--full`; the vendored subset has 10.
+* **fn-dsa 0.4.0 / FN-DSA**: 20 generated keys sign and verify, each side refuses the
+  other's keys, and round-3 refuses the draft's signatures.
 * **fn-dsa 0.4.0 / Falcon**: `incompatible`. fn-dsa 0.4.0 is a pre-standard
   "best guess" FN-DSA whose README warns that keys and signatures are not
   backward compatible. It rejects every round-3 KAT public key at decode
@@ -89,7 +102,8 @@ What each check does, and what is skipped, is written into every result file
 `passed` — at least one implementation ran and every case it ran matched.
 `failed` — some case mismatched (listed under `failures`). `incompatible` —
 the implementation ran but rejected the vector encodings as outside its
-format. `not-run` — no implementation could run (reason given). Counts are
+format. `not-run` — no implementation could run (reason given). `pending-standard` — FN-DSA only:
+there is no standard to conform to yet; `checks_status` says whether its own checks held. Counts are
 `passed` / `failed` / `skipped` (+ `incompatible`) per implementation and per
 mode.
 

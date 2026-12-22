@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 from conformance import pq
 from conformance.pq import vectors as V
+from conformance.pq import falcon_round3 as F
 from conformance.pq import runner as R
 from conformance.pq.__main__ import main as pq_main
 from conformance.pq.impls import (BUNKER_MODE_PINS, CryptographyMLDSA, Unavailable,
@@ -132,10 +133,49 @@ class FalconKat(unittest.TestCase):
         self.assertEqual(probe["valid_under_round3_big_endian_packing"], len(kats))
 
 
+class FalconRound3Reference(unittest.TestCase):
+    def setUp(self):
+        self.kats = V.load(V.entry(V.load_manifest(), "falcon512-round3-KAT"))
+        k = self.kats[0]
+        p = V.split_falcon_sm(bytes.fromhex(k["sm"]), k["mlen"])
+        self.pk, self.msg, self.nonce, self.esig = bytes.fromhex(k["pk"]), p["msg"], p["nonce"], p["esig"]
+
+    def test_every_vendored_kat(self):
+        doc = R.run_falcon(V.load_manifest(), rust=None, rust_error="not under test")
+        ref = doc["implementations"][0]
+        self.assertEqual(ref["status"], "passed", ref.get("failures"))
+        self.assertEqual(ref["by_mode"]["kat-signature-verify"]["passed"], len(self.kats))
+        self.assertEqual(ref["by_mode"]["kat-tampered-message"]["passed"], len(self.kats))
+
+    def test_a_kat_that_should_fail_is_reported(self):
+        bad = copy.deepcopy(self.kats)
+        bad[0]["pk"] = bad[1]["pk"]
+        self.assertEqual(R._score_reference(bad, "x").summary()["totals"]["failed"], 1)
+
+    def test_malformed_encodings_are_format_errors(self):
+        ok = (self.pk, self.msg, self.nonce, self.esig)
+        self.assertTrue(F.verify(*ok))
+        for bad in ((b"\x0a" + self.pk[1:], *ok[1:]), (self.pk[:-1], *ok[1:]),
+                    (self.pk[:1] + b"\xff\xff" + self.pk[3:], *ok[1:]),
+                    (*ok[:3], b"\x39" + self.esig[1:]), (*ok[:3], self.esig + b"\0"),
+                    (*ok[:3], self.esig[:-40]), (*ok[:2], self.nonce[1:], self.esig)):
+            with self.assertRaises(F.FormatError):
+                F.verify(*bad)
+        self.assertFalse(F.verify(self.pk, self.msg, bytes(40), self.esig))
+
+    def test_little_endian_keys_are_refused(self):
+        """fn-dsa 0.4.0 packs its key fields little-endian; same length, same header."""
+        h = F.decode_public_key(self.pk)
+        packed = sum(c << (14 * i) for i, c in enumerate(h)).to_bytes(896, "little")
+        with self.assertRaises(F.FormatError):
+            F.decode_public_key(b"\x09" + packed)
+
+
 class CommittedResults(unittest.TestCase):
     def test_one_versioned_result_per_scheme(self):
         m = V.load_manifest()
-        for name, scheme in (("ml-dsa", "ML-DSA"), ("slh-dsa", "SLH-DSA"), ("falcon", "Falcon")):
+        for name, scheme in (("ml-dsa", "ML-DSA"), ("slh-dsa", "SLH-DSA"), ("falcon", "Falcon"),
+                             ("fn-dsa", "FN-DSA")):
             doc = json.loads((RESULTS / f"{name}.json").read_text())
             self.assertEqual(doc["schema"], pq.RESULT_SCHEMA)
             self.assertEqual(doc["scheme"], scheme)
@@ -166,15 +206,25 @@ class CommittedResults(unittest.TestCase):
         if doc["status"] == "passed":
             self.assertTrue(any(i["status"] == "passed" for i in doc["implementations"]))
 
+    def test_round3_and_draft_fn_dsa_are_separate_versioned_schemes(self):
+        falcon = json.loads((RESULTS / "falcon.json").read_text())
+        fn_dsa = json.loads((RESULTS / "fn-dsa.json").read_text())
+        self.assertEqual(falcon["scheme_version"], "falcon-round3")
+        self.assertEqual(fn_dsa["scheme_version"], "fn-dsa-draft-0.4.0")
+        self.assertEqual(falcon["status"], "passed")
+        # No FIPS 206, no official vectors: the draft track may never report a pass.
+        self.assertEqual(fn_dsa["status"], "pending-standard")
+        self.assertEqual(fn_dsa["vectors"], [])
+
 
 class RunnerHonesty(unittest.TestCase):
     def test_nothing_passes_without_an_implementation(self):
         m = V.load_manifest()
         docs = [R.run_ml_dsa(m, py=None, py_error="absent", rust=None, rust_error="absent"),
                 R.run_slh_dsa(m, rust=None, rust_error="absent"),
-                R.run_falcon(m, rust=None, rust_error="absent")]
+                R.run_fn_dsa(m, rust=None, rust_error="absent")]
         for doc in docs:
-            self.assertEqual(doc["status"], "not-run")
+            self.assertIn(doc["status"], ("not-run", "pending-standard"))
             for impl in doc["implementations"]:
                 self.assertEqual(impl["status"], "not-run")
                 self.assertTrue(impl["reason"])
@@ -232,6 +282,15 @@ class RustTrack(unittest.TestCase):
         self.assertEqual(R.run_slh_dsa(m, rust=rust)["implementations"][1]["status"], "passed")
         self.assertIn(R.run_falcon(m, rust=rust)["implementations"][1]["status"],
                       ("passed", "incompatible"))
+
+    def test_cross_format_rejection(self):
+        from conformance.pq.impls import RustHarness
+        doc = R.run_fn_dsa(V.load_manifest(), rust=RustHarness())
+        modes = doc["implementations"][0]["by_mode"]
+        self.assertEqual(set(modes), set(R.FN_DSA_CHECKS))
+        for mode, counts in modes.items():
+            self.assertGreater(counts["passed"], 0, mode)
+            self.assertEqual(counts["failed"], 0, mode)
 
 
 if __name__ == "__main__":

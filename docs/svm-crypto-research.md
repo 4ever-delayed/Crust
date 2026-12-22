@@ -40,7 +40,7 @@ The [conformance record](../evidence/records/pq-signature-conformance.json) reco
 | ML-DSA-44 (FIPS 204) | Offline detached and artifact signature checks using the pinned provider | PQai NIST ACVP key-generation fixtures and signature replay |
 | ML-DSA-65/87 (FIPS 204) | No new Crust verifier support | PQai reference key-generation fixtures |
 | SLH-DSA-SHA2-128s / SHAKE-128s (FIPS 205) | Unsupported in the Crust registry verifier | PQai reference key-generation fixtures and signature vectors |
-| Falcon / FN-DSA-512 | Unsupported in the Crust registry verifier; round-3 and draft encodings are not interchangeable | PQai round-3 key-pair KAT evidence; distinct draft-path fixtures |
+| `falcon-round3` and `fn-dsa-draft-0.4.0` | Two schemes, both unsupported in the Crust registry verifier; each has its own [conformance track](pq-conformance.md) and refuses the other's keys | PQai round-3 key-pair KAT evidence; distinct draft-path fixtures |
 
 Reference source: [PQai pinned compatibility documentation](https://github.com/Solizardking/pqai/blob/7bf752ec4063e3aa2681c25663952c3875b7fac2/docs/PQ-REGISTRY-V1-COMPAT.md). Public NIST vectors are identified in the reference project. These are reported upstream results, not new independent reruns; key-generation coverage does not establish verification conformance.
 
