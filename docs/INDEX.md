@@ -45,6 +45,7 @@ Agents onboarding to this preview should fetch [CRUST.md](../CRUST.md)
 | [crust-workbench.md](crust-workbench.md) | Compact source and model coverage while editing |
 | [verification-workflow.md](verification-workflow.md) | Older compile → fixture → prove client path |
 | [receipt-conformance.md](receipt-conformance.md) | Receipt reconstruction and proof-request boundaries |
+| [pq-conformance.md](pq-conformance.md) | ML-DSA / SLH-DSA / Falcon signature conformance against pinned NIST vectors |
 | [release-preview.md](release-preview.md) | Preview CLI packages and the VS Code extension |
 | [github-action.md](github-action.md) | Local GitHub Action for check / compile / gate / verify-artifact |
 | [../CONTRIBUTING.md](../CONTRIBUTING.md) | Public feedback and authorized contribution rules |
