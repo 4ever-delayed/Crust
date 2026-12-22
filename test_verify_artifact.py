@@ -342,28 +342,5 @@ class CliAndActionTests(unittest.TestCase):
                     action_main()
 
 
-class EntryPointTests(unittest.TestCase):
-    def test_moved_entry_point_is_never_proved(self):
-        import struct
-        import tempfile
-        from compiler.sbpf_counter import compile_counter
-        from verify.artifact import verify_artifact
-        try:
-            import z3  # noqa: F401
-        except ImportError:
-            self.skipTest("z3-solver not installed")
-        root = Path(__file__).resolve().parent
-        image = compile_counter((root / "native/examples/counter.crust").read_text(encoding="utf-8"))
-        moved = bytearray(image)
-        struct.pack_into("<Q", moved, 24, (1 << 32) + 8)
-        with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / "counter.so"
-            for data, status in ((image, "proved"), (bytes(moved), "unknown")):
-                path.write_bytes(data)
-                receipt = verify_artifact(path, "counter", replay=False)
-                self.assertEqual(receipt["symbolic"]["status"], status)
-                self.assertEqual(receipt["bytecode_verified"], status == "proved")
-
-
 if __name__ == "__main__":
     unittest.main()

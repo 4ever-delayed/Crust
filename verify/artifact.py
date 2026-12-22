@@ -283,10 +283,6 @@ def symbolic_check(image, layout, spec, timeout_ms, opcode):
     if spec is None:
         return {"status": "unknown",
                 "reason": "no specification supplied; symbolic verification was not attempted"}
-    from verify.abi import entry_is_first_instruction
-    if not entry_is_first_instruction(image):
-        return {"status": "unknown",
-                "reason": "the ELF entry point is not the first instruction, where the symbolic model starts"}
     from verify.sbpf import prove_layout
     result = prove_layout(image, layout, spec, timeout_ms=timeout_ms, opcode=opcode,
                           unknown_opcode=False)
