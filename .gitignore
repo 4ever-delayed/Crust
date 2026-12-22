@@ -5,6 +5,7 @@ fixtures/rootbit-abi-1/v1/clients/**/Cargo.lock
 fixtures/rootbit-abi-1/v2/clients/**/Cargo.lock
 sdk/x402-settlement/**/target/
 sdk/x402-release/target/
+sdk/raydium-cpmm-reference/target/
 
 # Crust Agent Council runtime handovers (keep directory via .gitkeep)
 council/handovers/*.stand.md
