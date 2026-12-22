@@ -10,6 +10,7 @@
 
 <p align="center">
   <a href="#quickstart"><strong>Quickstart</strong></a>
+  · <a href="#crust-model-check">GitHub Action</a>
   · <a href="#what-is-proved">What is proved</a>
   · <a href="#benchmarks">Benchmarks</a>
   · <a href="docs/INDEX.md">Docs</a>
@@ -88,6 +89,44 @@ python3 -m pip install z3-solver
 ```
 
 There is also a [simple-English quickstart](GETTING_STARTED.md), and a [runbook for AI agents](CRUST.md).
+
+## Crust Model Check
+
+Run [Crust Model Check](https://github.com/marketplace/actions/crust-model-check) on each pull request. With permission to run Crust under the [license](https://github.com/Solizardking/Crust/blob/main/LICENSE), save this workflow as `.github/workflows/crust.yml` and replace `specs/payment.crust` with a file in your repository.
+
+```yaml
+name: Crust Model Check
+on: [pull_request]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: Solizardking/Crust@1ff00474c9c938ec1839e149b9ee8eb79171d806
+        id: crust
+        with:
+          mode: check
+          spec: specs/payment.crust
+      - run: echo "Evidence = ${{ steps.crust.outputs.fidelity }}"
+```
+
+The example pins the action to a specific commit. A successful `check` reports `source-check-only`. It does not run Lean.
+
+| Mode | What to supply | What success means |
+| --- | --- | --- |
+| `check` (default) | A workspace-relative `.crust` path in `spec` | The source passed validation. |
+| `compile` | `spec` and `chain` from `solana`, `bitcoin`, `ethereum`, `zcash` or `cardano` | A model package is available at `steps.crust.outputs.package-dir`. Proofs are still pending. |
+| `gate` | Install Lean 4.36.0 first. Omit `spec` and `chain`. | The action's bundled examples passed. This does not check your project's specs. |
+| `verify-artifact` | An sBPF ELF path in `artifact` and a profile name or layout JSON path in `abi` | Read the JSON at `steps.crust.outputs.receipt` for the exact scope. |
+
+For artifact checks, optional inputs include `spec`, `vectors` and `opcode`. Set `require-proved: 'true'` to require a symbolic proof under the selected model. Otherwise a successful step can report `artifact-replay-only` or `artifact-unknown`. Save the receipt before the job ends if you need it for review.
 
 ## How it fits together
 
