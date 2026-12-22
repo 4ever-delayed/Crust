@@ -136,19 +136,19 @@ Mean compute units on accepted token transfers, across all finance cases, and ac
 | Token transfer | **95 CU**, 880 B | Pinocchio 0.10.2: 127 CU, 1,688 B | 147 cases per build | [Method](benchmarks/ctc1-pinocchio/README.md) |
 | 14 finance operations | **154.4 CU**, 10,184 B | Rootbit v2.5.0: 237.2 CU, 10,248 B | Lower on all 140,000 cases | [Receipt](native/receipts/finance-full-14-op.json) |
 | Draft AMM, 500K to 5T pools | **73.0 to 174.0 CU**, 4,744 B | Rootbit v3.5 candidate: 121.0 to 180.2 CU | 771 lower, 29 equal, 0 higher | [Receipt](native/receipts/draft-amm-802.json) |
-| Draft AMM, same 800 swaps | **73.0 to 174.0 CU**, 4,744 B | Rattle v0.4.0: 202.5 to 293.0 CU, 6,904 B | Lower on all 800 swaps | [Receipt](native/receipts/draft-amm-rivals.json) |
+| Draft AMM, same 800 swaps | **73.0 to 174.0 CU**, 4,744 B | Rattle v0.4.0: 202.5 to 293.0 CU, 6,904 B | Lower on all 800 swaps | [Receipt](native/receipts/draft-amm-same-vm.json) |
 
 These limits matter when you quote the numbers:
 
-- **The Rootbit and Rattle AMM figures are published readings.** 0sumTX measured them on LiteSVM 0.13.1. Crust ran here on solders 0.29.0, and its CU matched 0sumTX's own Crust run on all 802 swaps. We did not rebuild either rival binary.
-- **The Rattle AMM is one version of one program:** Rattle v0.4.0, patched by 0sumTX to accept the same client. Later versions were not measured, and this is not a comparison of whole languages.
+- **The AMM test is one program on one client.** All three binaries were rebuilt and run on LiteSVM 0.13.1, and every reading matched [0sumTX's published data](https://github.com/0sumTX/rootbit-amm-replay). 0sumTX adapted the Rattle and Rootbit AMMs to that client. This is not a comparison of whole languages.
+- **Rootbit's AMM binary is smaller:** 2,392 bytes, against 4,744 for Crust.
 - **The finance comparison is against an older Rootbit.** Later versions were not measured.
 - **The token transfer is one narrow program,** not a comparison of whole frameworks.
 
 <details>
 <summary><strong>Draft AMM results by pool size</strong></summary>
 
-Each size has 100 swaps. Two extra boundary swaps, at 2^32 − 1 and 2^32, bring the receipt to 802. They cost 72 and 80 CU, against 118 for Rootbit on both.
+Each size has 100 swaps. Two extra boundary swaps, at 2^32 − 1 and 2^32, bring the receipt to 802. They cost 72 and 80 CU, against 118 for Rootbit and 201 for Rattle on both.
 
 | Pool, each side | Crust mean CU | Rootbit mean CU | Rattle mean CU | Crust vs Rootbit: lower / equal / higher |
 | --- | ---: | ---: | ---: | ---: |

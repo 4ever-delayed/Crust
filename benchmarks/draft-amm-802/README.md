@@ -50,7 +50,37 @@ Crust's CU on these swaps.
 | Rootbit v3.5 candidate | 142.60 | 189 | 771 / 29 / 0 |
 | Rattle v0.4.0 | 235.32 | 308 | 800 / 0 / 0 |
 
-Rootbit and Rattle CU are 0sumTX's published readings. This script loads no
-rival ELF. The Rattle AMM carries 0sumTX's patch for the Anchor client, and
-the dataset has no Rattle reading for the two boundary swaps. Receipt:
+This script loads no rival ELF. Receipt:
 [`native/receipts/draft-amm-rivals.json`](../../native/receipts/draft-amm-rivals.json).
+
+## All three binaries on one VM
+
+We also rebuilt the Rootbit and Rattle AMMs and ran them with Crust through
+0sumTX's runner on LiteSVM 0.13.1. Both rebuilt binaries match the published
+SHA-256. All 802 readings match the published CU wherever one exists. The
+two boundary swaps had no published Rattle reading; it used 201 CU on each.
+
+| 802 swaps | ELF bytes | Crust lower / equal / higher |
+| --- | ---: | ---: |
+| Crust | 4,744 | |
+| Rootbit v3.5 candidate | 2,392 | 773 / 29 / 0 |
+| Rattle v0.4.0 | 6,904 | 802 / 0 / 0 |
+
+Rootbit `ec5fd4d5` and Rattle `eee9c6d`, the latest commits on December 21,
+2026, emit the same bytes as the pinned versions for this source. Rootbit
+used its default build.
+
+To repeat it, build both AMMs as in 0sumTX's
+[`demo.sh`](https://github.com/0sumTX/rootbit-amm-replay/blob/e3e333b/demo.sh),
+then run `draft-compare` with `results/pool-size.patch` for the eight pools
+and `results/crust-124/one-unit.patch` for the two boundary pools. We used
+the Rattle AMM as the reference program instead of building Anchor. Save the
+CSVs as `RUN/csv/NAME-RESERVE.csv` and the binaries as `RUN/elf/NAME.so`, then:
+
+```sh
+python3 benchmarks/draft-amm-802/same_vm.py /path/to/rootbit-amm-replay RUN
+```
+
+The two AMM sources and the patches belong to their authors and are not
+copied here. Receipt:
+[`native/receipts/draft-amm-same-vm.json`](../../native/receipts/draft-amm-same-vm.json).
