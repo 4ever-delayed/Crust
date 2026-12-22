@@ -434,11 +434,17 @@ def _instruction_bytes(ix, instruction, opcode):
             payload = disc + payload[len(disc):]
         else:
             words = list(payload)
-            if len(disc) != 8 or ix.length < 8 or ix.length % 8:
+            if ix.length % 8 == 0 and all(isinstance(word, int) for word in words):
+                # Concrete words take a discriminator of any length.
+                raw = b"".join(struct.pack("<Q", word) for word in words)
+                raw = disc + raw[len(disc):]
+                words = [struct.unpack_from("<Q", raw, i)[0] for i in range(0, len(raw), 8)]
+            elif len(disc) != 8 or ix.length < 8 or ix.length % 8:
                 raise AbiError(
                     "symbolic discriminator overlay requires an 8-byte discriminator"
                 )
-            words[0] = int.from_bytes(disc, "little")
+            else:
+                words[0] = int.from_bytes(disc, "little")
             payload = words
     if opcode_value is not None and ix.opcode_offset is not None:
         if isinstance(payload, (bytes, bytearray)):

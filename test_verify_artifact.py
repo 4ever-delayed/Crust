@@ -53,6 +53,35 @@ class AbiLayoutTests(unittest.TestCase):
             self.assertEqual(serialized[addr], value, hex(addr))
         self.assertEqual(INPUT + OUT, 0x4_0000_0000 + 96)
 
+    def test_concrete_words_accept_short_discriminators(self):
+        from dataclasses import replace
+        from verify.abi import _instruction_bytes, counter_layout
+        layout = counter_layout()
+        for size in (1, 4, 8):
+            disc = bytes(range(0xA1, 0xA1 + size))
+            ix = replace(layout.instruction, length=16, discriminator_hex=disc.hex(),
+                         opcode_value=None, opcode_offset=None)
+            words = [0x1122334455667788, 42]
+            raw = b"".join(w.to_bytes(8, "little") for w in words)
+            got = _instruction_bytes(ix, words, None)
+            self.assertEqual(b"".join(w.to_bytes(8, "little") for w in got), disc + raw[size:])
+            self.assertEqual(_instruction_bytes(ix, None, None)[1], 0)
+
+    @unittest.skipUnless(SOLDERS and z3, "needs solders and z3-solver")
+    def test_model_sees_the_balance_installed_in_the_vm(self):
+        from verify import artifact
+        from verify.abi import counter_layout
+        layout, image = counter_layout(), compile_counter()
+        cases = artifact.default_vectors(layout)[:1]
+        cases[0]["accounts"][0]["lamports"] = 0
+        seen = []
+        real = artifact._model_case
+        with mock.patch.object(artifact, "_model_case",
+                            lambda i, l, c: seen.append(c["accounts"][0]["lamports"]) or real(i, l, c)):
+            artifact.replay_cases(image, layout, cases)
+        self.assertGreater(seen[0], 0)
+        self.assertEqual(cases[0]["accounts"][0]["lamports"], 0)
+
     def test_zero_account_layout_places_instruction_after_the_count(self):
         from verify.abi import checked_debit_layout
         offs = checked_debit_layout().offsets()

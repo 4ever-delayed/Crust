@@ -219,6 +219,12 @@ def replay_cases(image, layout, cases):
     failed = False
     model_mismatch = False
     for case in cases:
+        # LiteSVM needs rent-exempt accounts; the model must see the same balance.
+        case = {**case, "accounts": [
+            {**acct, "lamports": max(
+                acct["lamports"], vm.minimum_balance_for_rent_exemption(max(spec.data_len, 1)))}
+            for spec, acct in zip(layout.accounts, case["accounts"])
+        ]}
         metas = []
         keys = []
         signers = [payer]
@@ -226,8 +232,7 @@ def replay_cases(image, layout, cases):
             key = Keypair.from_seed(bytes([i + 1]) * 32)
             keys.append(key)
             owner = program if acct_abi.owner_is_program else Pubkey.default()
-            lamports = max(acct["lamports"], vm.minimum_balance_for_rent_exemption(max(acct_abi.data_len, 1)))
-            vm.set_account(key.pubkey(), Account(lamports, acct["data"], owner))
+            vm.set_account(key.pubkey(), Account(acct["lamports"], acct["data"], owner))
             metas.append(AccountMeta(key.pubkey(), acct["signer"], acct["writable"]))
             if acct["signer"]:
                 signers.append(key)
