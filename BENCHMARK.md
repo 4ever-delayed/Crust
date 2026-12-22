@@ -5,18 +5,27 @@ What Crust measures, the latest numbers, and the loop that keeps measuring them.
 Every number here is local compute: LiteSVM on synthetic accounts, or a CPU
 timing. None is a live-network cost, a leaderboard result or a formal proof.
 
+<p align="center">
+  <img src="marketing/crust-headline.png" alt="110.41 mean compute units for Crust against 139.86 for Rootbit 3.5 on 140,000 accepted inputs. Rootbit is lower on five operations and has the smaller program." width="100%">
+</p>
+
+All cards are in the [graphics gallery](benchmarks/graphics/README.md).
+
 ## Latest runs
 
 ### Loop: one million fresh transactions
 
-Run on 21 December 2026 against `main` at `aa12136`, seed 20261221, eight shards.
+Run on 22 December 2026 against `main` at `53841ba`, seed 20261222, eight shards.
+[Receipt](benchmarks/loop/latest-million.json).
 
 | Program | Transactions | Wrong results | Mean CU | Max CU |
 | --- | ---: | ---: | ---: | ---: |
-| Draft AMM, random pools from 500K to 5T a side | 500,000 | 0 | 97.33 | 187 |
-| Finance, all 14 operations | 500,000 | 0 | 131.32 | 875 |
+| Draft AMM, random pools from 500K to 5T a side | 500,000 | 0 | 95.89 | 187 |
+| Finance, all 14 operations | 500,000 | 0 | 92.96 | 589 |
 
-Inputs include rejections, which must fail and leave the account unchanged.
+Inputs include rejections, which must fail and leave the account unchanged. Mean
+and maximum cover accepted transactions. On the previous run, before the finance
+change, that program averaged 131.32 CU with a maximum of 875.
 These means use different inputs from the head-to-head tables below, so do not
 compare them with those rows.
 
@@ -41,7 +50,7 @@ against NumPy.
 
 **Crust has the lower mean on this suite: 110.41 CU against 139.86 for
 Rootbit 3.5**, its best published build (`--range-opt --compact-errors`). Rootbit
-is still lower on five operations, by 0.2 to 1.6 CU, and its binary is smaller.
+is still lower on five operations, by 0.2 to 1.5 CU, and its binary is smaller.
 
 | # | Operation | Crust | Rootbit 3.5 | Rootbit v2.5.0 | Crust vs 3.5: lower / equal / higher |
 | ---: | --- | ---: | ---: | ---: | ---: |
@@ -74,6 +83,57 @@ is still lower on five operations, by 0.2 to 1.6 CU, and its binary is smaller.
 - These are arithmetic workloads. They exclude signatures, token transfers and CPIs.
 
 Crust ELF SHA-256: `ebf25f9b…36b7`. [Receipt](native/receipts/finance-full-14-op-rematch.json).
+
+### What got faster
+
+**Finance program.** One compiler change, measured on the same 140,000 inputs (seed
+350035). The mean fell from 154.55 to 110.48 CU and the program from
+10,184 to 9,952 B. The other six operations did not change.
+[Receipt](native/receipts/finance-full-14-op-progress.json).
+
+| Operation | Before | Now | Lower by |
+| --- | ---: | ---: | ---: |
+| Wallet | 57.14 | **56.14** | 2% |
+| Claim | 142.21 | **118.01** | 17% |
+| Swap (input fee) | 218.72 | **176.68** | 19% |
+| Swap (output fee) | 214.29 | **172.68** | 19% |
+| Add Liquidity | 371.39 | **272.76** | 27% |
+| Remove Liquidity | 206.16 | **156.66** | 24% |
+| Pump Curve | 396.90 | **94.69** | 76% |
+| Fee Schedule | 184.91 | **127.11** | 31% |
+
+**Common calculations written in Crust.** Arithmetic only, with no account checks,
+token movement or CPI. [Receipt](native/receipts/wide-expr-bench.json).
+
+| Calculation | Before, everyday | Now, everyday | Before, very large | Now, very large |
+| --- | ---: | ---: | ---: | ---: |
+| Payment fee in bps | 80 | **39** | 93 | 89 |
+| Launchpad fee split | 138 | **44** | 164 | 144 |
+| Swap output | 73 | **37** | 139 | 139 |
+| Royalty and marketplace fee | 144 | **50** | 170 | 150 |
+| Payment channel balance | 38 | **30** | 38 | 30 |
+| Pro-rata stake share | 70 | **34** | 133 | 133 |
+| Stock split or dividend | 78 | **36** | 91 | 86 |
+
+**Vault payout.** Building the vault address into the program cuts a payout from
+4,307 to 1,220 CU, token call included. It then works only at that address.
+[Method](native/CTC1-VAULT.md#compute-units).
+
+### Checked on the compiled bytes
+
+Z3 looked for an input where the compiled program and its specification disagree,
+on every path, and found none. Each result covers the named instruction under
+stated assumptions, not deployment or the compiler.
+
+| Program | Paths | Bytes | Receipt |
+| --- | ---: | ---: | --- |
+| x402 escrow release | 59 | 6,776 | [x402-release](native/receipts/x402-release.json) |
+| Raydium exact-in quote | 293 | 2,576 | [raydium-exact-in](native/receipts/raydium-exact-in.json) |
+| Token-2022 payout check | 86 | 2,136 | [token-2022-payout](native/receipts/token-2022-payout.json) |
+| Finance: vault coverage, block fit, unknown opcodes | 18 | 9,952 | [finance-proofs](verify/receipts/finance-proofs.json) |
+
+Crust-C separately proves a constant-product quote and a capped debit in its C
+model, and refutes three wrong versions. See [Crust-C](docs/crust-c.md).
 
 ### What the loop has caught
 

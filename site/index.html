@@ -103,7 +103,7 @@ h2 span{color:var(--green)}
 .ntable td small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
 .tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
 .evi{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:16px}
-.evi .wide{grid-column:span 2}
+.evi>*{min-width:0}.evi .wide{grid-column:span 2}
 .evi .card b.big{font:800 28px/1.1 var(--mono);letter-spacing:-.03em}
 .lean-list{margin:0;padding:0;list-style:none;display:grid;gap:8px;font-size:14px;color:var(--muted)}
 .lean-list b{color:var(--text);font-family:var(--mono)}
@@ -416,7 +416,7 @@ pick("solana")})();
       <tr><td><b>CTC1 transfer</b><small>880-byte ELF</small></td><td>147/147 fixtures matched against Pinocchio 0.10.2 O3; stale nonce rejected</td><td class="num win">95 CU <small>vs 127</small></td></tr>
       <tr><td><b>CTC1 mint &amp; burn</b></td><td>151/151 fixtures matched. Separate Lean <em>model</em> proofs; the transfer binary's exact-artifact proof does not cover them</td><td class="num">97 / 95 CU</td></tr>
       <tr><td><b>PDA-signed CPI</b><small>1,208-byte ELF</small></td><td>Runtime PDA derivation, nested signer check, nine rejections</td><td class="num">2,588 CU</td></tr>
-      <tr><td><b>CTC1 payout vault</b><small>3,280-byte candidate</small></td><td>PDA signs a payout through the unchanged CTC1 program; 12 local replay cases. <a href="#vault">Walk through it</a></td><td class="num">12/12</td></tr>
+      <tr><td><b>CTC1 payout vault</b><small>3,280-byte candidate</small></td><td>PDA signs a payout through the unchanged CTC1 program; 12 local replay cases. Building the vault address in cuts a payout from 4,307 to 1,220 CU. <a href="#vault">Walk through the default build</a></td><td class="num">12/12</td></tr>
       <tr><td><b>TypeScript client</b></td><td>Generated from one versioned ABI; bytes replayed against the native ELF</td><td class="num">matches</td></tr>
     </tbody>
   </table></div>
@@ -431,34 +431,38 @@ pick("solana")})();
     </article>
     <article class="card wide">
       <span class="chip ok"><span class="dot" aria-hidden="true"></span>Measured · All 14 operations</span>
-      <h3>Native finance vs Rootbit v2.5.0</h3>
+      <h3>Native finance vs Rootbit 3.5</h3>
       <div class="tablewrap"><table class="ntable">
-        <thead><tr><th>Operation (opcode)</th><th style="text-align:right">Crust mean CU</th><th style="text-align:right">Rootbit mean CU</th><th style="text-align:right">Lower by</th></tr></thead>
+        <thead><tr><th>Operation (opcode)</th><th style="text-align:right">Crust mean CU</th><th style="text-align:right">Rootbit 3.5</th><th style="text-align:right">Crust vs 3.5</th></tr></thead>
         <tbody>
-          <tr><td>Wallet (1)</td><td class="num win">57.14</td><td class="num">112.27</td><td class="num">49%</td></tr>
-          <tr><td>Claim (2)</td><td class="num win">142.32</td><td class="num">233.63</td><td class="num">39%</td></tr>
-          <tr><td>Swap, input fee (3)</td><td class="num win">218.79</td><td class="num">416.42</td><td class="num">47%</td></tr>
-          <tr><td>Swap, output fee (4)</td><td class="num win">214.37</td><td class="num">418.77</td><td class="num">49%</td></tr>
-          <tr><td>Add Liquidity (5)</td><td class="num win">371.55</td><td class="num">471.80</td><td class="num">21%</td></tr>
-          <tr><td>Remove Liquidity (6)</td><td class="num win">206.03</td><td class="num">251.88</td><td class="num">18%</td></tr>
-          <tr><td>Pump Curve (7)</td><td class="num win">397</td><td class="num">465.69</td><td class="num">15%</td></tr>
-          <tr><td>Fee Schedule (8)</td><td class="num win">182.55</td><td class="num">468.68</td><td class="num">61%</td></tr>
-          <tr><td>Vesting (9)</td><td class="num win">52.57</td><td class="num">68.01</td><td class="num">23%</td></tr>
-          <tr><td>Vault Coverage (10)</td><td class="num win">50</td><td class="num">53</td><td class="num">6%</td></tr>
-          <tr><td>Rent Transition (11)</td><td class="num win">60.63</td><td class="num">73.72</td><td class="num">18%</td></tr>
-          <tr><td>Compute Budget (12)</td><td class="num win">66.38</td><td class="num">95.21</td><td class="num">30%</td></tr>
-          <tr><td>Priority Cost (13)</td><td class="num win">88</td><td class="num">120.50</td><td class="num">27%</td></tr>
-          <tr><td>Block Fit (14)</td><td class="num win">54.40</td><td class="num">71.85</td><td class="num">24%</td></tr>
-          <tr><td><b>All 140,000 cases</b></td><td class="num win"><b>154.41</b></td><td class="num"><b>237.24</b></td><td class="num win"><b>34.9%</b></td></tr>
+          <tr><td>Wallet (1)</td><td class="num win">56.13</td><td class="num">56.43</td><td class="num win">1% lower</td></tr>
+          <tr><td>Claim (2)</td><td class="num win">118.04</td><td class="num">119.19</td><td class="num win">1% lower</td></tr>
+          <tr><td>Swap, input fee (3)</td><td class="num win">176.66</td><td class="num">200.52</td><td class="num win">12% lower</td></tr>
+          <tr><td>Swap, output fee (4)</td><td class="num win">172.69</td><td class="num">202.42</td><td class="num win">15% lower</td></tr>
+          <tr><td>Add Liquidity (5)</td><td class="num win">273.95</td><td class="num">361.06</td><td class="num win">24% lower</td></tr>
+          <tr><td>Remove Liquidity (6)</td><td class="num win">156.79</td><td class="num">190.25</td><td class="num win">18% lower</td></tr>
+          <tr><td>Pump Curve (7)</td><td class="num win">94.35</td><td class="num">308.99</td><td class="num win">69% lower</td></tr>
+          <tr><td>Fee Schedule (8)</td><td class="num win">125.14</td><td class="num">152.15</td><td class="num win">18% lower</td></tr>
+          <tr><td>Vesting (9)</td><td class="num">52.44</td><td class="num">51.25</td><td class="num">+1.2 CU</td></tr>
+          <tr><td>Vault Coverage (10)</td><td class="num">50.00</td><td class="num">50.00</td><td class="num">tied</td></tr>
+          <tr><td>Rent Transition (11)</td><td class="num">60.65</td><td class="num">59.75</td><td class="num">+0.9 CU</td></tr>
+          <tr><td>Compute Budget (12)</td><td class="num">66.46</td><td class="num">66.22</td><td class="num">+0.2 CU</td></tr>
+          <tr><td>Priority Cost (13)</td><td class="num">88.00</td><td class="num">87.00</td><td class="num">+1.0 CU</td></tr>
+          <tr><td>Block Fit (14)</td><td class="num">54.41</td><td class="num">52.86</td><td class="num">+1.5 CU</td></tr>
+          <tr><td><b>All 14, equal weight</b></td><td class="num win"><b>110.41</b></td><td class="num"><b>139.86</b></td><td class="num win"><b>21% lower</b></td></tr>
         </tbody>
       </table></div>
-      <p class="scope">All 14 Rootbit finance operations compile into one 10,184 B sBPF ELF (Rootbit's 14-op build is 10,248 B). On Rootbit's unmodified Rust harness (<span class="mono">decisions --full rootbit</span>, LiteSVM 0.18.1) over the full 140,000-case official corpus: 140,000 wins, 0 ties, 0 losses; narrowest margin is opcode 10 (50 vs 53 CU); plus 28,000 fresh seeded cases matching an independent big-integer reference. Development measurement on a pinned harness, not a leaderboard result; differential testing, not a formal proof; fixed lowering of a fixed source profile, not a general compiler; local LiteSVM only.</p>
-      <div class="shots">
-        <figure><img loading="lazy" src="benchmarks/crust-vs-rootbit-140000.webp" width="2000" height="1125" alt="140,000 cases, 140,000 wins. Mean compute units 154 for Crust against 237 for Rootbit; program size 10,184 against 10,248 bytes; 0 ties and 0 losses on the official corpus."><figcaption>Rootbit's own corpus and harness.</figcaption></figure>
-        <figure><img loading="lazy" src="benchmarks/crust-vs-rootbit-per-operation.webp" width="2000" height="1667" alt="Mean compute units per operation for all 14 finance operations. Crust is lower on every one, from 6% lower on vault coverage to 61% lower on fee schedule."><figcaption>Per operation; the table above has the same numbers.</figcaption></figure>
-      </div>
+      <p class="scope">All 14 operations compile into one 9,952 B sBPF ELF. Rootbit 3.5's is smaller, 8,392 B. Both binaries were hash-frozen before the seed was drawn, then run on the same 140,000 accepted inputs with Rootbit's own runner (LiteSVM 0.18.1). All outputs matched. Case by case, Crust was lower on 70,267, equal on 30,401 and higher on 39,332. A separate 28,000 rejected inputs averaged 45.79 CU against 54.89, with no account changed. Crust ran both sides and Rootbit has not endorsed the result. Testing, not a formal proof of this program; a fixed lowering of a fixed source profile, not a general compiler; local only.</p>
       <a class="more" href="https://github.com/Solizardking/Crust/blob/main/native/FINANCE-FULL.md">Read FINANCE-FULL.md &amp; receipts →</a>
     </article>
+  </div>
+  <div class="shots">
+    <figure><img loading="lazy" src="benchmarks/crust-headline.webp" width="2000" height="1125" alt="110.41 mean compute units for Crust against 139.86 for Rootbit 3.5 on 140,000 accepted inputs. Crust is lower on 8 operations and tied on 1. Rootbit is lower on 5 and has the smaller program."><figcaption>Both programs frozen before the inputs were chosen.</figcaption></figure>
+    <figure><img loading="lazy" src="benchmarks/crust-per-operation.webp" width="2000" height="1675" alt="Mean compute units per operation, Crust and Rootbit 3.5. The table above has the same numbers."><figcaption>Per operation, including the five where Rootbit leads.</figcaption></figure>
+    <figure><img loading="lazy" src="benchmarks/crust-progress.webp" width="2000" height="1375" alt="Crust before and after one compiler change on the same inputs: mean 154.55 to 110.48 compute units. Pump Curve fell 76%, Fee Schedule 31% and Add Liquidity 27%."><figcaption>What one compiler change did.</figcaption></figure>
+    <figure><img loading="lazy" src="benchmarks/crust-amm.webp" width="2000" height="1675" alt="Mean compute units per swap for one draft AMM at eight pool sizes. Crust 73 to 173.95, Rootbit 3.5 121 to 180.16, Rattle 202.5 to 292.95. Rootbit has the smallest program."><figcaption>One draft AMM, three compilers, one VM.</figcaption></figure>
+    <figure><img loading="lazy" src="benchmarks/crust-everyday-math.webp" width="2000" height="1375" alt="Compute units now and before for seven common calculations: payment fee 39 from 80, launchpad fee split 44 from 138, swap output 37 from 73, royalty and marketplace fee 50 from 144, payment channel balance 30 from 38, pro-rata stake share 34 from 70, stock split or dividend 36 from 78."><figcaption>Common calculations, compiled from Crust source.</figcaption></figure>
+    <figure><img loading="lazy" src="benchmarks/crust-proofs.webp" width="2000" height="1125" alt="Programs whose compiled bytes were checked on every path with no counterexample: x402 escrow release, Raydium exact-in quote, Token-2022 payout check, and two finance operations."><figcaption>Checked on the compiled bytes, with stated assumptions.</figcaption></figure>
   </div>
 </div></section>
 
