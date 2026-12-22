@@ -29,6 +29,7 @@
   <nav aria-label="Primary">
     <a href="#trends">Trends</a>
     <a href="#rivals">Head to head</a>
+    <a class="opt" href="#sub-100">Challenge</a>
     <a href="#trading">Trading</a>
     <a href="#programs">Programs</a>
     <a class="opt" href="#checks">Checks</a>
@@ -55,6 +56,19 @@
   </div>
 </div>
 <noscript><section><p>This page needs JavaScript to read live results. The same numbers are in <a href="https://github.com/Solizardking/Crust/blob/main/BENCHMARK.md">BENCHMARK.md</a>.</p></section></noscript>
+
+<section id="sub-100" aria-labelledby="h-sub-100">
+  <div class="head"><h2 id="h-sub-100">The Sub-100 CU Challenge</h2><p>Can your compiler beat these frozen local compute targets on the same inputs, VM and correctness contract?</p></div>
+  <div class="scroll">
+    <table>
+      <caption>December 22, 2026 benchmark snapshot. Accepted-case mean; total includes rejections.</caption>
+      <thead><tr><th scope="col">Track</th><th scope="col">Mean CU</th><th scope="col">Transactions</th><th scope="col">Wrong results</th></tr></thead>
+      <tbody><tr><th scope="row">Finance (14 operations)</th><td>92.9569</td><td>500,000</td><td>0</td></tr><tr><th scope="row">Draft AMM</th><td>95.8941</td><td>500,000</td><td>0</td></tr></tbody>
+    </table>
+  </div>
+  <p class="fine subfine">Local synthetic workloads only. A valid entry matches all reference outcomes and preserves rejected state; independent review and fresh held-out replay determine the result. No prize or payout is promised.</p>
+  <p><a class="btn small" href="https://github.com/Solizardking/Crust/blob/main/benchmarks/SUB-100-CHALLENGE.md">Read the rules and submit your result</a></p>
+</section>
 
 <section class="alt" id="trends" aria-labelledby="h-trends">
   <div class="head"><h2 id="h-trends">Every run on main</h2><p>Each point is one run with new random inputs. Point at a chart, or use the arrow keys, to read a run.</p></div>

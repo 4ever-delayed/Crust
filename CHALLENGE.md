@@ -2,6 +2,10 @@
 
 Calling all Solana developers: help us build a reliable, reproducible body of evidence for proof-oriented programming on Solana. We invite maintainers, developers, researchers and independent reviewers to evaluate the following four research tracks, subject to written evaluation permission.
 
+## Compiler performance challenge
+
+[The Sub-100 CU Challenge](benchmarks/SUB-100-CHALLENGE.md) invites developers to beat Crust's fixed local Finance and Draft AMM benchmark targets using identical inputs and correctness requirements. Evaluation is permitted under the [Crust Evaluation License](EVALUATION-LICENSE.md). No prize is promised.
+
 ## Four tracks
 
 | Track | Question | Existing evidence to review |
