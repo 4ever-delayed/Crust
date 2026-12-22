@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import struct
 
-from compiler.sbpf_vault import CONTROLLER, TOKEN, compile_vault
+from compiler.sbpf_vault import CONTROLLER, PROGRAM, TOKEN, compile_vault
 from compiler.sbpf_token import compile_token
 from crust_token import Cell, CLASSICAL
 
@@ -29,7 +29,7 @@ def replay():
         raise RuntimeError("Use pinned Solders 0.29.0")
     vault=compile_vault((ROOT/"native/examples/token_vault.crust").read_text())
     token=compile_token((ROOT/"stdlib/token.crust").read_text())
-    pid,tpid=(Pubkey.from_bytes(x) for x in (b"V"*32,TOKEN))
+    pid,tpid=(Pubkey.from_bytes(x) for x in (PROGRAM,TOKEN))
     key=lambda n: Keypair.from_seed(bytes([n])*32)
     ctrl,payer=key(1),key(2)
     require(bytes(ctrl.pubkey()) == CONTROLLER, "fixture controller mismatch")
