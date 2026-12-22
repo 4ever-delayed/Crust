@@ -61,6 +61,43 @@ class WorkflowHardeningTests(unittest.TestCase):
         self.assertLess(deploy.index("sha256sum -c"), deploy.index("secrets."))
 
 
+class GeneratedWorkflowTests(unittest.TestCase):
+    """The workflows Crust writes into other people's repositories."""
+
+    def files(self, target="sbpf-token", cluster="devnet", name="My Token"):
+        from crustcli.github_ops import scaffold_repo_files
+        return scaffold_repo_files(name, "module x;", target, "solana", cluster)
+
+    def test_everything_is_pinned(self):
+        for target in ("sbpf-token", "sbpf-lifecycle", "omni", "chain:solana"):
+            for path, text in self.files(target).items():
+                if not path.startswith(".github/"):
+                    continue
+                for used in re.findall(r"uses: (\S+)", text):
+                    self.assertRegex(used, r"@[0-9a-f]{40}$", path)
+                self.assertNotRegex(text, r"@[A-Z]+@|curl|git clone|/tmp/deployer|ubuntu-latest|: write")
+
+    def test_the_key_stays_with_the_deploy_job(self):
+        text = self.files()[".github/workflows/solana-deploy.yml"]
+        build, deploy = text.split("\n  deploy:\n")
+        self.assertNotIn("{{ secrets", build)
+        self.assertIn("environment: solana-${{ inputs.cluster }}", deploy)
+        self.assertLess(deploy.index("Refuse mainnet"), deploy.index("secrets."))
+        self.assertLess(deploy.index("sha256sum -c"), deploy.index("secrets."))
+        # The project's own code is never checked out next to the key.
+        self.assertEqual(deploy.count("actions/checkout@"), deploy.count("repository: Solizardking/Crust"))
+        # The same deploy step as Crust's own workflow, apart from Crust's extra RPC provider and a comment.
+        ours = (ROOT / ".github/workflows/solana-deploy.yml").read_text()
+        step = lambda t: [line for line in t[t.index("          set -eu\n"):t.index("- name: Upload the deploy")].splitlines()
+                          if "#" not in line]
+        self.assertEqual(step(text), step(ours))
+
+    def test_input_cannot_reach_the_script(self):
+        for change in ({"target": "sbpf-token; curl x"}, {"target": "omni\n  x: y"}, {"cluster": "devnet\n"}, {"cluster": "x"}):
+            with self.subTest(change), self.assertRaises(ValueError):
+                self.files(**change)
+
+
 class PinnedDownloadTests(unittest.TestCase):
     def test_image_is_pinned_and_unprivileged(self):
         text = (ROOT / "Dockerfile").read_text()
