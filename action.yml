@@ -1,5 +1,5 @@
 name: Crust Model Check
-description: Check Crust source, compile model packages, replay the bundled Lean proof corpus, or verify an sBPF artifact against an ABI profile.
+description: Check Crust specs, compile model packages, run bundled Lean proofs, or verify Solana sBPF artifacts against an ABI.
 author: Solana Clawd
 branding:
   icon: check-circle
@@ -12,7 +12,7 @@ inputs:
     description: Workspace-relative Crust file for check or compile. Optional Crust profile hint for verify-artifact.
     default: ''
   chain:
-    description: Target for compile mode (solana, bitcoin, ethereum, or zcash).
+    description: Target for compile mode (solana, bitcoin, ethereum, zcash, or cardano).
     default: ''
   artifact:
     description: Workspace-relative sBPF .so or ELF path for verify-artifact mode.
@@ -31,7 +31,7 @@ inputs:
     default: 'false'
 outputs:
   fidelity:
-    description: Result category, not an on-chain or bytecode verification verdict.
+    description: Evidence category for the selected mode. See the receipt for artifact scope.
     value: ${{ steps.run.outputs.fidelity }}
   package-dir:
     description: Temporary verification-package directory from compile mode.
