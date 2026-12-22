@@ -31,11 +31,14 @@ The note then closes the gap that [svm-000001](https://github.com/Solizardking/c
 lists as open: a proof that ties its Crust policy to an executable program (C9 to C12, in
 [The PQ authorization gate](#the-pq-authorization-gate-svm-000001) below).
 
-The sizes give the note's one SVM-specific finding. An ML-DSA-44 signature is 2,420 bytes and
-its key 1,312, so neither fits in one 1232-byte transaction packet, while the Ed25519 pair
-does. A hybrid rule on the SVM therefore cannot carry its PQ signature inline: the transaction
-carries an Ed25519-signed binding to an intent (176 bytes here), and the PQ signature reaches
-the verifier another way, as in the registry-intent format that `pq_registry.py` replays.
+The sizes give the note's SVM-specific finding. An ML-DSA-44 signature is 2,420 bytes and its
+key 1,312, so neither fits in a 1,232-byte legacy or v0 transaction. Since epoch 1035 mainnet
+also accepts 4,096-byte v1 transactions (SIMD-0296, SIMD-0385), which can carry both pairs with
+268 bytes to spare; in practice the key belongs in an account. Carrying a signature is not
+checking it: no ML-DSA verifier is claimed to run in an SVM program here. Where the older format
+is needed, the transaction carries an Ed25519-signed binding to an intent (176 bytes here) and the
+PQ signature reaches the verifier another way, as in the registry-intent format that
+`pq_registry.py` replays.
 
 ## What is proved
 
@@ -131,9 +134,13 @@ loader and input serialization. It does **not** cover the PQ verifier (whose ver
 input, A3), the registry program, replay protection, how the intent digest is computed, or any
 deployed program. The compiler is not proved correct: its output is checked, per build.
 
+With `--online`, the bytes of the PQ key registry on Solana mainnet are read from a public RPC and
+compared with a pinned SHA-256 (*matched*, C13). This says which program is deployed, not that it is
+correct. The program is upgradeable, so the receipt records the slot and the authority.
+
 ## What is trusted
 
-The assumptions (A1 to A3) and the trusted base (T1 to T7) are listed in `note.json` and in
+The assumptions (A1 to A3) and the trusted base (T1 to T8) are listed in `note.json` and in
 [SOUNDNESS.md](SOUNDNESS.md#assumptions). The main gap is A1: the model takes the verifiers'
 results as inputs, so the theorems say nothing about whether `pq_shield.py` or an on-chain
 verifier computes them correctly. That is what the signature conformance class tests, and it
@@ -142,7 +149,7 @@ tests rather than proves.
 ## How to check
 
     ./check.sh quick   # everything that can run here; missing tools are reported as not_run
-    ./check.sh full    # exits 3 unless Lean, the ML-DSA provider, z3 and LiteSVM all ran
+    ./check.sh full --online   # needs the RPC too; exits 3 unless Lean, the ML-DSA provider, z3 and LiteSVM all ran
 
 Both write `results/receipt.json` and regenerate `SOUNDNESS.md`.
 `crust note validate results/receipt.json --note .` re-checks the receipt's structure, its
@@ -160,7 +167,7 @@ replacements; this note uses the SVM the same way, at the level of format only.
 | crypto-notes (000012) | This note |
 |-|-|
 | `README.md`: the claim, then "What is proved, and how to check it" | `README.md`: Claim, What is proved, What is trusted, How to check |
-| `SOUNDNESS.md`: claims with a word (proved, checked, tested, argued, assumed, trusted), A1–A8, T1–T7 | `SOUNDNESS.md`, generated from the receipt: claims per evidence class, A1–A3, T1–T7 |
+| `SOUNDNESS.md`: claims with a word (proved, checked, tested, argued, assumed, trusted), A1–A8, T1–T8 | `SOUNDNESS.md`, generated from the receipt: claims per evidence class, A1–A3, T1–T8 |
 | `lean/` with `claims.txt`, an audit that fails on `sorry`, `native_decide`, `bv_decide` and extra axioms | `lean/` and `spec.crust`, the theorems listed in `note.json`, the same audit, stricter on `opaque` and `partial` |
 | `check.sh quick`, `one`, `full`, `mutants`, `timing` | `check.sh quick`, `full` |
 | `results/` with stored runs | `results/receipt.json` |

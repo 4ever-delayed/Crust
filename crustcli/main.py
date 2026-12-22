@@ -792,7 +792,7 @@ def _cmd_note(args) -> int:
         print(f"{args.receipt}: valid {PROFILE} receipt, verdict {receipt['verdict']}")
         return 0
     try:
-        receipt = check_note(args.dir, mode=args.mode)
+        receipt = check_note(args.dir, mode=args.mode, online=args.online)
     except NoteError as exc:
         print(f"crust note: {exc}", file=sys.stderr)
         return 2
@@ -1218,6 +1218,9 @@ def main(argv=None) -> int:
     a.add_argument("dir", type=Path)
     a.add_argument("--mode", choices=["quick", "full"], default="quick",
                    help="full exits 3 unless every check ran")
+    a.add_argument("--online", action="store_true",
+                   help="also compare deployed programs with their pinned hashes (reads a public "
+                        "RPC, or CRUST_NOTE_RPC_URL)")
     a.add_argument("--out", type=Path, default=None,
                    help="receipt path (default <dir>/results/receipt.json)")
     a.add_argument("--no-soundness", action="store_true", help="do not regenerate SOUNDNESS.md")

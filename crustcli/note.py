@@ -17,7 +17,8 @@ Evidence comes in three classes that never mix:
   PQ code (``pq_registry.py``, ``pq_shield.py``, ``stdlib/pq.crust``).
 * ``executable``: sBPF artifacts (build, static CU and size, ``verify-artifact``,
   the wide-expression bytecode checker), computed size budgets against SVM
-  limits, and devnet transaction references that are only ever ``referenced``.
+  limits, deployed programs compared with a pinned hash (only with ``--online``),
+  and transaction references that are only ever ``referenced``.
 
 A claim cites evidence of its own class only. ``check_note`` runs every item and
 returns a receipt; ``validate_receipt`` re-checks a receipt's shape, its class
@@ -27,6 +28,7 @@ optional tools (Lean, ``cryptography`` with ML-DSA, ``z3``) are reported as
 """
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
 import os
@@ -35,7 +37,10 @@ import re
 import shutil
 import subprocess
 import tempfile
+import urllib.request
 from pathlib import Path
+
+from prover.lean_audit import STANDARD_AXIOMS
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -53,7 +58,7 @@ KINDS = {
                               "pq-shield-policy", "pq-shield-detached"),
     "executable": ("sbpf-build", "sbpf-wide-expr-proof", "sbpf-verify-artifact",
                    "sbpf-pq-gate-proof", "sbpf-litesvm-cases", "sbpf-lean-correspondence",
-                   "size-budget", "devnet-tx"),
+                   "size-budget", "onchain-program", "devnet-tx"),
 }
 # Labels are disjoint by design except for not_run and failed: "proved" exists
 # only for model proofs, and "referenced" only for executable evidence.
@@ -61,12 +66,13 @@ LABELS = {
     "model_proofs": ("proved", "not_run", "failed"),
     "signature_conformance": ("conformant", "checked", "tested", "fail-closed",
                               "not_run", "failed"),
-    "executable": ("symbolic-checked", "replayed", "measured", "computed",
+    "executable": ("symbolic-checked", "replayed", "matched", "measured", "computed",
                    "referenced", "not_run", "failed"),
 }
 LABEL_MEANING = {
-    "proved": "Lean's kernel accepted the named theorems; their axioms are within the three "
-              "standard ones (propext, Classical.choice, Quot.sound).",
+    "proved": "Lean's kernel accepted the named theorems, replayed from the compiled file; their "
+              "axioms are within the three standard ones (propext, Classical.choice, "
+              "Quot.sound).",
     "conformant": "Every vector was replayed and gave the expected result.",
     "checked": "A program evaluated the property on every input of a finite domain; no theorem.",
     "tested": "Run on some inputs.",
@@ -75,6 +81,8 @@ LABEL_MEANING = {
     "symbolic-checked": "A Z3 search over the bytecode model found no disagreeing input. "
                         "Not a Lean proof; trusts the sBPF model and Z3.",
     "replayed": "The ELF ran on concrete inputs (LiteSVM) with the expected results.",
+    "matched": "The program deployed at the named address had exactly the pinned bytes at the "
+               "recorded slot. It says nothing about what those bytes do.",
     "measured": "Read from the ELF bytes by a static tool (verify/cu_report.py); not a runtime "
                 "measurement.",
     "computed": "Computed from published sizes and SVM limits.",
@@ -84,10 +92,13 @@ LABEL_MEANING = {
     "failed": "The check ran and failed.",
 }
 
-STANDARD_AXIOMS = frozenset(("propext", "Classical.choice", "Quot.sound"))
-FORBIDDEN_LEAN = ("sorry", "admit", "native_decide", "bv_decide", "decide!", "axiom",
+# A readable early refusal, not the soundness check: that is prover/lean_audit.py,
+# which does not depend on the text of the file.
+FORBIDDEN_LEAN = ("sorry", "sorryAx", "admit", "native_decide", "bv_decide", "decide!", "axiom",
                   "implemented_by", "extern", "unsafe", "opaque", "partial",
-                  "ofReduceBool", "trustCompiler")
+                  "ofReduceBool", "trustCompiler", "skipKernelTC", "run_cmd", "run_elab",
+                  "run_meta", "#eval", "initialize", "macro", "macro_rules", "elab",
+                  "elab_rules")
 
 # SVM pieces the profile is about. ML-DSA-44 and registry sizes come from
 # pq_registry.py so that a note and the verifier cannot disagree.
@@ -96,6 +107,7 @@ SVM_CONSTANTS = {
     "ed25519_public_key_bytes": 32,
     "ed25519_signature_bytes": 64,
     "packet_bytes": 1232,
+    "tx_v1_bytes": 4096,
     "tx_compute_unit_cap": 1_400_000,
     "sbpf_version": 3,
     "pq_registry_format": "clawd-pqkr-v1",
@@ -103,6 +115,13 @@ SVM_CONSTANTS = {
 REQUIRED_README_HEADINGS = ("## Claim", "## What is proved", "## What is trusted",
                             "## How to check")
 CLUSTERS = ("devnet", "testnet", "edgenet", "mainnet-beta")
+UPGRADEABLE_LOADER = "BPFLoaderUpgradeab1e11111111111111111111111"
+# Genesis hash and default public RPC; the hash is checked before anything is read.
+CLUSTER_RPC = {
+    "mainnet-beta": ("5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d",
+                     "https://api.mainnet-beta.solana.com"),
+    "devnet": ("EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG", "https://api.devnet.solana.com"),
+}
 _ID = re.compile(r"[A-Za-z0-9_.:-]{1,64}")
 _B58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
 
@@ -123,12 +142,13 @@ def canonical(obj) -> bytes:
 
 def _component_sizes():
     import pq_registry as pr
-    name, pk, sig = pr.SCHEMES[pr.ML_DSA_44]
+    sizes = {}
+    for name, pk, sig in pr.SCHEMES.values():
+        sizes[f"{name}-public-key"], sizes[f"{name}-signature"] = pk, sig
     return {
+        **sizes,
         "ed25519-signature": SVM_CONSTANTS["ed25519_signature_bytes"],
         "ed25519-public-key": SVM_CONSTANTS["ed25519_public_key_bytes"],
-        f"{name}-signature": sig,
-        f"{name}-public-key": pk,
         "registry-record": pr.RECORD_LEN,
     }
 
@@ -141,6 +161,14 @@ def b58decode(text: str) -> bytes:
         n = n * 58 + _B58.index(c)
     body = n.to_bytes((n.bit_length() + 7) // 8, "big") if n else b""
     return b"\0" * (len(text) - len(text.lstrip("1"))) + body
+
+
+def b58encode(data: bytes) -> str:
+    n, out = int.from_bytes(data, "big"), ""
+    while n:
+        n, i = divmod(n, 58)
+        out = _B58[i] + out
+    return "1" * (len(data) - len(data.lstrip(b"\0"))) + out
 
 
 def strip_lean(text: str) -> str:
@@ -183,7 +211,7 @@ def audit_lean(text: str) -> list:
     found = []
     for lineno, line in enumerate(code.splitlines(), 1):
         for token in FORBIDDEN_LEAN:
-            pattern = (re.escape(token) if not token[-1].isalnum()
+            pattern = (re.escape(token) if not (token[0] + token[-1]).isalnum()
                        else r"(?<![A-Za-z0-9_.'])" + re.escape(token) + r"(?![A-Za-z0-9_'])")
             if re.search(pattern, line):
                 found.append({"token": token, "line": lineno})
@@ -277,6 +305,8 @@ def validate_manifest(m) -> list:
             if cls == "executable" and item.get("kind") == "devnet-tx":
                 if item.get("cluster") not in CLUSTERS:
                     errors.append(f"{item['id']}: cluster must be one of {list(CLUSTERS)}")
+            if item.get("kind") == "onchain-program" and item.get("cluster") not in CLUSTER_RPC:
+                errors.append(f"{item['id']}: cluster must be one of {sorted(CLUSTER_RPC)}")
     refs = {}
     for group in ("assumptions", "trusted"):
         entries = m.get(group, [])
@@ -333,10 +363,11 @@ def check_readme(note_dir: Path) -> list:
 # ------------------------------------------------------------- evidence
 
 class _Ctx:
-    def __init__(self, note_dir, mode, environ):
+    def __init__(self, note_dir, mode, environ, online=False):
         self.dir = Path(note_dir)
         self.mode = mode
         self.environ = environ
+        self.online = online
         self.files = {}
         self.builds = {}
 
@@ -361,15 +392,6 @@ def _lean_binary(environ):
     return lean, lean_version(lean)
 
 
-def _axioms_from(output: str) -> dict:
-    found = {}
-    for m in re.finditer(r"'([^']+)' depends on axioms: \[([^\]]*)\]", output):
-        found[m.group(1)] = sorted(a.strip() for a in m.group(2).split(",") if a.strip())
-    for m in re.finditer(r"'([^']+)' does not depend on any axioms", output):
-        found[m.group(1)] = []
-    return found
-
-
 def _ev_lean_file(ctx, spec):
     cls = "model_proofs"
     path, data = ctx.read(spec.get("path", ""))
@@ -390,26 +412,16 @@ def _ev_lean_file(ctx, spec):
     if not lean:
         return _item(spec, cls, "not_run", **base, kernel=None,
                      reason="lean not found (set CRUST_LEAN or install elan)")
-    with tempfile.TemporaryDirectory() as tmp:
-        probe = Path(tmp) / path.name
-        probe.write_text(text + "\n" + "".join(f"#print axioms {t}\n" for t in theorems),
-                         encoding="utf-8")
-        try:
-            run = subprocess.run([lean, str(probe)], capture_output=True, text=True,
-                                 timeout=int(spec.get("timeout_s", 600)), cwd=tmp)
-        except (OSError, subprocess.SubprocessError) as exc:
-            return _item(spec, cls, "failed", **base, kernel={"lean": version},
-                         reason=f"lean did not run: {exc}")
-    output = run.stdout + run.stderr
-    axioms = _axioms_from(output)
-    extra = {t: sorted(set(axioms.get(t, ["<missing>"])) - STANDARD_AXIOMS) for t in theorems}
-    kernel = {"lean": version, "exit": run.returncode,
-              "axioms": {t: axioms.get(t) for t in theorems}}
-    if run.returncode != 0 or any(extra.values()):
-        bad = {t: a for t, a in extra.items() if a}
-        return _item(spec, cls, "failed", **base, kernel=kernel,
-                     reason=("lean rejected the file: " + output.strip()[-400:]) if run.returncode
-                     else f"non-standard axioms: {bad}")
+    from prover.lean_audit import audit
+    check = audit(lean, text, theorems, timeout=int(spec.get("timeout_s", 600)))
+    base["statements"] = {t: r.get("statement") for t, r in check.theorems.items()}
+    kernel = {"lean": version, "exit": check.returncode, "replayed": check.accepted,
+              "axioms": {t: r.get("axioms") for t, r in check.theorems.items()}}
+    if not check.accepted:
+        reason = check.reason
+        if check.log.strip() and not check.theorems:
+            reason += ": " + check.log.strip()[-400:]
+        return _item(spec, cls, "failed", **base, kernel=kernel, reason=reason)
     return _item(spec, cls, "proved", **base, kernel=kernel)
 
 
@@ -813,7 +825,7 @@ def _ev_size_budget(ctx, spec):
         else:
             raise NoteError(f"{spec['id']}: unknown component {comp!r}; known: {sorted(sizes)}")
     limit_name = spec.get("limit", "packet")
-    limits = {"packet": SVM_CONSTANTS["packet_bytes"]}
+    limits = {"packet": SVM_CONSTANTS["packet_bytes"], "tx-v1": SVM_CONSTANTS["tx_v1_bytes"]}
     if limit_name not in limits:
         raise NoteError(f"{spec['id']}: unknown limit {limit_name!r}")
     total, limit = sum(p[1] for p in parts), limits[limit_name]
@@ -823,11 +835,66 @@ def _ev_size_budget(ctx, spec):
         raise NoteError(f"{spec['id']}: expect must be 'fits' or 'exceeds'")
     fields = {"components": parts, "total_bytes": total, "limit": limit_name,
               "limit_bytes": limit, "outcome": outcome, "expect": expect,
-              "sources": "Ed25519 sizes from RFC 8032; ML-DSA-44 and registry sizes from "
-                         "pq_registry.SCHEMES / RECORD_LEN; packet limit 1232 bytes"}
+              "sources": "Ed25519 sizes from RFC 8032; PQ and registry sizes from "
+                         "pq_registry.SCHEMES / RECORD_LEN; 1232-byte legacy and v0 packet, "
+                         "4096-byte v1 transaction (SIMD-0296, SIMD-0385)"}
     if outcome != expect:
         return _item(spec, cls, "failed", **fields, reason=f"expected {expect}, got {outcome}")
     return _item(spec, cls, "computed", **fields)
+
+
+def _rpc(url, method, params):
+    request = urllib.request.Request(
+        url, json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode(),
+        {"content-type": "application/json"})
+    with urllib.request.urlopen(request, timeout=30) as response:
+        reply = json.load(response)
+    if "result" not in reply:
+        raise ValueError(f"{method}: {reply.get('error')}")
+    return reply["result"]
+
+
+def _account(url, address):
+    """(account, raw data, slot) at finalized commitment; account is None if absent."""
+    result = _rpc(url, "getAccountInfo",
+                  [address, {"encoding": "base64", "commitment": "finalized"}])
+    value = result["value"]
+    data = base64.b64decode(value["data"][0]) if value else b""
+    return value, data, result["context"]["slot"]
+
+
+def _ev_onchain_program(ctx, spec):
+    """The ELF deployed at an upgradeable-loader address against a pinned SHA-256."""
+    cls = "executable"
+    pin = spec.get("elf_sha256")
+    if type(pin) is not str or not re.fullmatch(r"[0-9a-f]{64}", pin):
+        raise NoteError(f"{spec['id']}: elf_sha256 must be 64 lowercase hex digits")
+    fields = {"cluster": spec["cluster"], "program": spec.get("program"), "elf_sha256": pin}
+    if not ctx.online:
+        return _item(spec, cls, "not_run", **fields, reason="needs --online (reads a public RPC)")
+    genesis, url = CLUSTER_RPC[spec["cluster"]]
+    url = ctx.environ.get("CRUST_NOTE_RPC_URL") or url
+    try:
+        if _rpc(url, "getGenesisHash", []) != genesis:
+            return _item(spec, cls, "failed", **fields, reason="the RPC serves another cluster")
+        program, data, _ = _account(url, spec.get("program"))
+        if not program or program["owner"] != UPGRADEABLE_LOADER or data[:4] != b"\2\0\0\0":
+            return _item(spec, cls, "failed", **fields,
+                         reason="no upgradeable-loader program at this address")
+        _, data, slot = _account(url, b58encode(data[4:36]))
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        return _item(spec, cls, "not_run", **fields, reason=f"RPC unavailable: {exc}")
+    # ProgramData: tag 4 | slot 8 | authority option 1 + 32 | ELF, zero-padded to its allocation.
+    if len(data) < 45:
+        return _item(spec, cls, "failed", **fields, reason="the program has been closed")
+    elf = data[45:]
+    size = spec.get("elf_bytes", len(elf))
+    onchain = _sha(elf[:size])
+    fields.update(slot=slot, onchain_sha256=onchain, elf_bytes=size,
+                  upgrade_authority=b58encode(data[13:45]) if data[12] else None)
+    if onchain != pin or any(elf[size:]):
+        return _item(spec, cls, "failed", **fields, reason="the deployed bytes differ from the pin")
+    return _item(spec, cls, "matched", **fields)
 
 
 def _ev_devnet_tx(ctx, spec):
@@ -854,7 +921,7 @@ _RUNNERS = {
     "sbpf-verify-artifact": _ev_verify_artifact, "size-budget": _ev_size_budget,
     "sbpf-pq-gate-proof": _ev_pq_gate_proof, "sbpf-litesvm-cases": _ev_litesvm_cases,
     "sbpf-lean-correspondence": _ev_lean_correspondence,
-    "devnet-tx": _ev_devnet_tx,
+    "onchain-program": _ev_onchain_program, "devnet-tx": _ev_devnet_tx,
 }
 
 
@@ -865,6 +932,8 @@ def _claim_status(labels):
         return "failed"
     if "not_run" in labels:
         return "incomplete"
+    if "fail-closed" in labels:
+        return "partial"
     return "supported"
 
 
@@ -872,17 +941,19 @@ def _verdict(items, structure_errors):
     labels = [i["label"] for i in items]
     if structure_errors or "failed" in labels:
         return "fail"
-    return "incomplete" if "not_run" in labels else "pass"
+    # A vector set with cases nobody replayed is not a check that ran.
+    skipped = any((i.get("counts") or {}).get("skipped_no_provider") for i in items)
+    return "incomplete" if "not_run" in labels or skipped else "pass"
 
 
-def check_note(note_dir, mode="quick", environ=None) -> dict:
+def check_note(note_dir, mode="quick", environ=None, online=False) -> dict:
     """Run every evidence item of a note and return its receipt."""
     if mode not in ("quick", "full"):
         raise NoteError("mode must be quick or full")
     environ = os.environ if environ is None else environ
     note_dir = Path(note_dir)
     manifest = load_manifest(note_dir)
-    ctx = _Ctx(note_dir, mode, environ)
+    ctx = _Ctx(note_dir, mode, environ, online)
     structure = check_readme(note_dir)
     evidence = {}
     for cls in CLASSES:
@@ -981,6 +1052,14 @@ def validate_receipt(r, note_dir=None) -> list:
                 errors.append(f"{item.get('id')}: a devnet reference can only be 'referenced'")
             if item.get("label") == "proved" and (item.get("audit") or {}).get("status") != "passed":
                 errors.append(f"{item.get('id')}: proved without a passing audit")
+            if item.get("kind") == "lean-file" and item.get("label") == "proved":
+                statements = item.get("statements") or {}
+                axioms = (item.get("kernel") or {}).get("axioms") or {}
+                for t in item.get("theorems") or ["<none>"]:
+                    if not statements.get(t) or type(axioms.get(t)) is not list \
+                            or set(axioms[t]) - STANDARD_AXIOMS:
+                        errors.append(f"{item.get('id')}: {t} is called proved without a statement "
+                                      "and standard axioms")
             if item.get("id") in owner:
                 errors.append(f"{item.get('id')}: appears twice")
             owner[item.get("id")] = cls
@@ -1057,6 +1136,14 @@ def render_soundness(receipt: dict) -> str:
         for i in receipt["evidence"][cls]:
             lines.append(f"| `{i['id']}` | {i['kind']} | {i['label']} | {_detail(i)} |")
         lines.append("")
+    stated = [(t, st) for i in receipt["evidence"]["model_proofs"]
+              for t, st in (i.get("statements") or {}).items() if st]
+    if stated:
+        lines += ["### Statements", "",
+                  "As Lean's kernel holds them, printed from the compiled file. Read these, not the "
+                  "theorem names.", "", "```lean"]
+        lines += [f"{t} :\n  " + st.replace("\n", "\n  ") for t, st in stated]
+        lines += ["```", ""]
     lines += ["## Assumptions", ""]
     lines += [f"- **{a['id']}.** {a['text']}" for a in receipt["assumptions"]] or ["(none)"]
     lines += ["", "## Trusted base", ""]
@@ -1096,6 +1183,11 @@ def _detail(i):
         d = (" + ".join(f"{n} {b}" for n, b in i.get("components", []))
              + f" = {i.get('total_bytes')} bytes, {i.get('outcome')} the {i.get('limit_bytes')}-byte "
              f"{i.get('limit')}")
+    elif k == "onchain-program":
+        d = f"{i.get('cluster')} `{i.get('program')}`, SHA-256 `{i.get('elf_sha256')}`"
+        if i.get("slot"):
+            d += (f", read at slot {i['slot']}; " + (f"upgradeable by `{i['upgrade_authority']}`"
+                  if i.get("upgrade_authority") else "immutable"))
     elif k == "devnet-tx":
         d = f"{i.get('cluster')} `{i.get('signature')}`: {i.get('what')} (not fetched)"
     elif k == "sbpf-pq-gate-proof":
@@ -1153,6 +1245,7 @@ The assumptions (A1, ...) and trusted base (T1, ...) in `note.json`, rendered in
 
     ./check.sh quick   # every check that can run here; missing tools are reported as not_run
     ./check.sh full    # fails unless Lean, the ML-DSA provider and z3 all ran
+    ./check.sh full --online   # also compares deployed programs with their pinned hashes
 
 Both write `results/receipt.json` and regenerate `SOUNDNESS.md`. `crust note validate
 results/receipt.json --note .` re-checks a receipt without running anything.
@@ -1162,11 +1255,12 @@ results/receipt.json --note .` re-checks a receipt without running anything.
 CHECK_SH = """#!/usr/bin/env bash
 # ./check.sh quick   the crust-svm-research/v1 checks that can run here; missing tools are not_run
 # ./check.sh full    the same, but exit 3 unless every check ran (Lean, ML-DSA provider, z3)
+# Add --online to also compare deployed programs with their pinned hashes.
 # CRUST names the crust command; else crust on PATH, else $CRUST_ROOT/crust, else the enclosing Crust checkout.
 set -euo pipefail
 cd "$(dirname "$0")"
-level="${1:-quick}"
-case "$level" in quick|full) ;; *) echo "usage: ./check.sh quick|full" >&2; exit 64 ;; esac
+level="${1:-quick}"; shift || true
+case "$level" in quick|full) ;; *) echo "usage: ./check.sh quick|full [--online]" >&2; exit 64 ;; esac
 if [[ -n "${CRUST:-}" ]]; then cmd=($CRUST)
 elif command -v crust >/dev/null 2>&1; then cmd=(crust)
 elif [[ -n "${CRUST_ROOT:-}" ]]; then cmd=(python3 "$CRUST_ROOT/crust")
@@ -1176,7 +1270,7 @@ else
     [[ -f $root/crustcli/note.py ]] || { echo "check.sh: set CRUST or CRUST_ROOT, or put crust on PATH" >&2; exit 3; }
     cmd=(python3 "$root/crust")
 fi
-exec "${cmd[@]}" note check . --mode "$level"
+exec "${cmd[@]}" note check . --mode "$level" "$@"
 """
 
 
