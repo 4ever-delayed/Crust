@@ -22,3 +22,9 @@ Third-party material in this repository
   raydium-io/raydium-cp-swap (Apache License 2.0), commit 3d69122. They are
   new code written from that source. sdk/raydium-cpmm-reference downloads and
   builds that crate; Raydium's source is not redistributed here.
+- chains/demos/agent_permit.crust and compiler/sbpf_agent_permit.py restate
+  the account layouts and the delegate rule of metaplex-foundation/mpl-agent
+  (commit a46fba6) and metaplex-foundation/mpl-core (commit c85a8f2), both
+  under the Metaplex NFT Open Source License 1.0. They are new code.
+  sdk/metaplex-agent-reference downloads and builds those crates for testing;
+  Metaplex's source is not redistributed here.

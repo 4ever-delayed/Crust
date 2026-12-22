@@ -7,6 +7,7 @@ sdk/x402-settlement/**/target/
 sdk/x402-release/target/
 sdk/raydium-cpmm-reference/target/
 sdk/token-2022-payout/target/
+sdk/metaplex-agent-reference/target/
 
 # Crust Agent Council runtime handovers (keep directory via .gitkeep)
 council/handovers/*.stand.md
