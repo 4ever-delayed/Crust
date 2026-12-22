@@ -25,3 +25,9 @@ Third-party material in this repository
 - site/fonts/inter.woff2 (Inter) and site/fonts/jetbrains-mono.woff2
   (JetBrains Mono): SIL Open Font License 1.1, with the license texts beside
   the files.
+- chains/demos/agent_permit.crust and compiler/sbpf_agent_permit.py restate
+  the account layouts and the delegate rule of metaplex-foundation/mpl-agent
+  (commit a46fba6) and metaplex-foundation/mpl-core (commit c85a8f2), both
+  under the Metaplex NFT Open Source License 1.0. They are new code.
+  sdk/metaplex-agent-reference downloads and builds those crates for testing;
+  Metaplex's source is not redistributed here.

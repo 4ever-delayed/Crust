@@ -205,7 +205,7 @@ These limits matter when you quote the numbers:
 
 - **The AMM test is one program on one client.** All three binaries were rebuilt and run on LiteSVM 0.13.1, and every reading matched [0sumTX's published data](https://github.com/0sumTX/rootbit-amm-replay). 0sumTX adapted the Rattle and Rootbit AMMs to that client. This is not a comparison of whole languages.
 - **Rootbit's AMM binary is smaller:** 2,392 bytes, against 4,744 for Crust.
-- **The finance result is a mean, not a clean sweep.** Crust is lower on 8 of 14 operations and ties one. Rootbit 3.5 is lower by 0.2 to 1.6 CU on the other five and has the smaller binary. We ran both sides ourselves on a seed drawn after both binaries were frozen. See [`BENCHMARK.md`](BENCHMARK.md#all-14-finance-operations).
+- **The finance result is a mean, not a clean sweep.** Crust is lower on 8 of 14 operations and ties one. Rootbit 3.5 is lower by 0.2 to 1.5 CU on the other five and has the smaller binary. We ran both sides ourselves on a seed drawn after both binaries were frozen. See [`BENCHMARK.md`](BENCHMARK.md#all-14-finance-operations).
 - **The token transfer is one narrow program,** not a comparison of whole frameworks.
 
 <details>
