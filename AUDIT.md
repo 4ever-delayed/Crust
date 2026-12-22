@@ -95,7 +95,7 @@ The suite above passed on this revision. Agave, LiteSVM and E2B tests are opt-in
 4. **Proxy header trust.** The public-mode same-origin check trusts `X-Forwarded-Host`. That is safe only if the hosting proxy overwrites the header, so confirm this for Render and Railway.
 5. **Hosted app files are world-readable in the image.** The image runs as an unprivileged user and is pinned by digest and hash, but `COPY . /app` still ships tests and docs. Recommendation: copy only what Studio serves.
 6. **CI dependencies without hashes.** The image and the installer use hash-locked files. Most workflows still install `solders` and `z3-solver` by version only, and Lean from Ubuntu's `elan` package.
-7. **Generated deploy workflow.** `crustcli/github_ops.py` writes a workflow into users' repositories that still clones Crust's latest `main`, installs the latest Agave CLI and keeps the keypair in `/tmp`, all in the job that holds the key. It needs the same split and pins as `solana-deploy.yml`.
+7. **Repositories generated earlier.** Workflows that Crust writes now have the same split and pins as `solana-deploy.yml`. Repositories created before that still have the old one, which kept the keypair in `/tmp` and ran the latest Crust and Agave. Their owners need to generate it again. New ones run the commit in `CRUST_COMMIT` (`crustcli/github_ops.py`), which has to be raised by hand.
 8. **Reporting channel.** `SECURITY.md` names no concrete private channel. Recommendation: enable GitHub private vulnerability reporting before the audit starts.
 
 ## Suggested focus, in order
