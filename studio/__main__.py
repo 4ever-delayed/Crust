@@ -24,6 +24,7 @@ from crustcli.github_app import (
 )
 import secrets
 from studio.playground import crust_reference, studio_health
+from studio.sandbox import SandboxBusy
 from studio.service import dispatch, examples
 from studio.workbench import load_benchmarks
 from studio import gateway, hub
@@ -77,7 +78,6 @@ POSTS = {
     "/api/solana/rehearsal",
     "/api/solana/readback",
     "/api/solana/multisig-proposal",
-    "/api/solana/keygen",
     "/api/solana/balance",
     "/api/solana/airdrop",
     "/api/solana/deploy",
@@ -90,6 +90,52 @@ POSTS = {
     "/api/trigger/dispatch",
     "/api/trigger/status",
 } | set(hub.POST_ROUTES)
+
+
+# Requests that start a compiler job, and requests that start a paid cloud machine.
+BUILD_ROUTES = {"/api/compile-native", "/api/check", "/api/pipeline", "/api/sbpf/disassemble", "/api/solana/deploy",
+                "/api/solana/multisig-proposal", "/api/pq/attest"}
+MACHINE_ROUTES = {"/api/e2b/run", "/api/e2b/test-template", "/api/e2b/interpreter", "/api/e2b/computer/start",
+                  "/api/trigger/dispatch"}
+BUILD_LIMITER = hub.SlidingWindowLimiter(30, 60.0)
+MACHINE_LIMITER = hub.SlidingWindowLimiter(10, 600.0)
+SECRET_FIELDS = {"keypair", "program_keypair", "secret_key", "secretkey", "secret_key_array", "secret_key_b64",
+                 "private_key", "privatekey", "seed_phrase", "mnemonic"}
+
+
+def uses_machine(path: str, body) -> bool:
+    """True for a request that starts, drives or reads a cloud machine or task."""
+    if path.startswith(("/api/e2b/", "/api/trigger/")):
+        return True
+    if path == "/api/clawd/prove":
+        return not isinstance(body, dict) or body.get("mode", "auto") != "generate"
+    return path == "/api/solana/rehearsal" and isinstance(body, dict) and bool(body.get("use_e2b"))
+
+
+def starts_machine(path: str, body) -> bool:
+    return path in MACHINE_ROUTES or path in ("/api/clawd/prove", "/api/solana/rehearsal") and uses_machine(path, body)
+
+
+def refuse_keys(value, depth=0) -> None:
+    """Stop a request that carries a wallet key, whatever field it is in. The value is never echoed."""
+    if depth > 6:
+        return
+    if isinstance(value, dict):
+        for name, item in value.items():
+            if str(name).lower().replace("-", "_") in SECRET_FIELDS and item not in (None, "", [], {}):
+                raise ValueError("Studio does not accept private keys or seed phrases. Sign in your own wallet or terminal.")
+            refuse_keys(item, depth + 1)
+    elif isinstance(value, list):
+        if len(value) in (32, 64) and all(type(x) is int and 0 <= x <= 255 for x in value):
+            raise ValueError("That looks like a private key. Studio does not accept keys. Nothing was stored.")
+        for item in value:
+            refuse_keys(item, depth + 1)
+    elif isinstance(value, str) and len(value) < 2000 and value.strip()[:1] == "[":
+        try:
+            parsed = json.loads(value)
+        except (ValueError, RecursionError):
+            return
+        refuse_keys(parsed, depth + 1)
 
 
 class LocalHandler(BaseHTTPRequestHandler):
@@ -217,7 +263,8 @@ class LocalHandler(BaseHTTPRequestHandler):
             except ValueError as exc:
                 return self.json(422, {"error": str(exc)})
         if path == "/api/health":
-            return self.json(200, studio_health())
+            signed_in = bool(get_oauth_session(self._cookie("crust_gh_session")))
+            return self.json(200, dict(studio_health(), machines_need_sign_in=self._public_mode() and not signed_in))
         if path == "/api/examples":
             return self.json(200, examples())
         if path == "/api/templates":
@@ -260,7 +307,7 @@ class LocalHandler(BaseHTTPRequestHandler):
             return self.json(200, {"authenticated": False, "oauth": cfg})
         if path == "/oauth/login":
             try:
-                url, state = build_oauth_authorize_url()
+                url, state = build_oauth_authorize_url(parse_qs(parsed_req.query).get("for") == ["machines"])
             except ValueError as exc:
                 return self.json(503, {"error": str(exc)})
             sec = "; Secure" if self._public_mode() else ""
@@ -334,6 +381,23 @@ class LocalHandler(BaseHTTPRequestHandler):
                 self.headers, self.client_address[0] if self.client_address else "local")
             if path == "/mcp":
                 return self._mcp(body, hub_token, hub_client)
+            if not is_webhook:
+                refuse_keys(body)
+            if path in BUILD_ROUTES:
+                BUILD_LIMITER.check(hub_client)
+            owner = uid
+            if uses_machine(path, body):
+                if self._public_mode():
+                    login = str((get_oauth_session(self._cookie("crust_gh_session")) or {}).get("login") or "").lower()
+                    if not login:
+                        ready = oauth_config()["configured"]
+                        return self.json(401 if ready else 503, {
+                            "error": "Sign in with GitHub to use cloud machines." if ready else
+                                     "Cloud machines need GitHub sign-in, which is not set up on this server.",
+                            "login_path": "/oauth/login?for=machines" if ready else None}, uid_headers)
+                    owner = f"github:{login}"
+                if starts_machine(path, body):
+                    MACHINE_LIMITER.check(owner if self._public_mode() else hub_client)
             if is_hub:
                 return self.json(200, hub.hub_post(path, body, hub_token, hub_client), uid_headers)
             if path == "/api/github/logout":
@@ -360,11 +424,13 @@ class LocalHandler(BaseHTTPRequestHandler):
                         raise PermissionError("Sign in with GitHub or enter your own token to push.")
                     body = dict(body, github_token=token)
                 if path.startswith("/api/e2b/computer/") and isinstance(body, dict):
-                    body = dict(body, _owner_id=uid)
+                    body = dict(body, _owner_id=owner)
                 result = dispatch(path, body)
         except hub.HubRateLimitError as exc:
             return self.json(429, {"error": str(exc), "retry_after": exc.retry_after},
                              list(uid_headers) + [("Retry-After", str(exc.retry_after))])
+        except SandboxBusy as exc:
+            return self.json(429, {"error": str(exc), "retry_after": 5}, list(uid_headers) + [("Retry-After", "5")])
         except hub.HubAuthError as exc:
             extra = [("WWW-Authenticate", "Bearer")] if exc.status == 401 else []
             return self.json(exc.status, {"error": str(exc)}, list(uid_headers) + extra)

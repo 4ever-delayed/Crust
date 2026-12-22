@@ -14,6 +14,7 @@ import sys
 from collections import Counter, defaultdict
 
 from . import RESULT_SCHEMA, SUITE_VERSION, EVIDENCE_CLASS, EVIDENCE_NOTE, DISCLAIMER
+from . import falcon_round3
 from . import vectors as V
 from .impls import CryptographyMLDSA, RustHarness, Unavailable
 
@@ -339,12 +340,38 @@ def _score_falcon(t: Tally, replies: dict, expect: dict, vector: str):
               detail=None if ok else f"{mode}: got {[g[:16] for g in got]} expected {[w[:16] for w in want]}")
 
 
+FALCON_CHECKS_REF = {
+    "kat-signature-verify": "falcon_round3.verify accepts each KAT signature for its message and key",
+    "kat-tampered-message": "falcon_round3.verify refuses the same signature for the message with "
+                            "one bit flipped",
+}
+
+FALCON_SCHEME = falcon_round3.SCHEME
+FN_DSA_SCHEME = "fn-dsa-draft-0.4.0"
+
+
+def _score_reference(kats, vector: str) -> Tally:
+    t = Tally()
+    for k in kats:
+        parts = V.split_falcon_sm(_b(k["sm"]), k["mlen"])
+        msg = parts["msg"]
+        flipped = bytes([msg[0] ^ 1]) + msg[1:]
+        for mode, m, want in (("kat-signature-verify", msg, True), ("kat-tampered-message", flipped, False)):
+            try:
+                got = falcon_round3.verify(_b(k["pk"]), m, parts["nonce"], parts["esig"])
+            except falcon_round3.FormatError as exc:
+                got = str(exc)
+            t.add(mode, "passed" if got is want else "failed", ps="Falcon-512", vector=vector,
+                  tc=k["count"], detail=None if got is want else f"got {got!r}, expected {want}")
+    return t
+
+
 def run_falcon(manifest, *, full=False, rust=None, rust_error=None):
     item = V.entry(manifest, "falcon512-round3-KAT")
     kats = V.load(item, full=full)
-    impls = [_impl_record({"name": "python", "language": "python"}, None, checks={},
-                          reason="no Falcon/FN-DSA implementation in Crust's pinned Python stack "
-                                 "(requirements-pq.txt pins only cryptography, which has none)")]
+    impls = [_impl_record({"name": "python:falcon_round3", "language": "python",
+                           "version": SUITE_VERSION, "scheme": FALCON_SCHEME, "role": "reference verifier, not shipped"},
+                          _score_reference(kats, item["id"]), checks=FALCON_CHECKS_REF)]
     if rust is None:
         impls.append(_impl_record({"name": "rust:fn-dsa", "language": "rust",
                                    "crates": {"fn-dsa": "0.4.0", "fn-dsa-vrfy": "0.4.0"}}, None,
@@ -374,6 +401,7 @@ def run_falcon(manifest, *, full=False, rust=None, rust_error=None):
                                   if not t.summary()["totals"]["passed"] else None))
     doc = _document("Falcon", "Falcon round-3 (NIST PQC round 3); not FIPS 206", [item], impls,
                     full, manifest)
+    doc["scheme_version"] = FALCON_SCHEME
     doc["fn_dsa_fips206"] = manifest["fn_dsa_fips206"]
     doc["format_probe"] = falcon_pk_format_probe(kats)
     return doc
@@ -402,6 +430,78 @@ def falcon_pk_format_probe(kats) -> dict:
         "with_coefficients_ge_q_under_little_endian_packing": le_out_of_range,
         "note": "informational stdlib unpacking only; explains why fn-dsa 0.4.0 rejects the keys",
     }
+
+
+# ------------------------------------------------------------------ fn-dsa 0.4.0
+
+FN_DSA_CHECKS = {
+    "self-consistency": "fn-dsa 0.4.0 generates a key and signs; fn-dsa-vrfy 0.4.0 accepts the "
+                        "signature and refuses it for a changed message. A library agreeing with "
+                        "itself, not conformance to a standard",
+    "refuses-round3-key": "fn-dsa-vrfy 0.4.0 refuses each round-3 KAT public key at decode",
+    "round3-refuses-fn-dsa-key": "the round-3 reference verifier refuses each fn-dsa 0.4.0 public key "
+                                 "at decode, although both are 897 bytes with the same header byte",
+    "round3-refuses-fn-dsa-signature": "the round-3 reference verifier refuses each fn-dsa 0.4.0 "
+                                       "signature under a round-3 KAT key",
+}
+FN_DSA_CASES = 20
+
+
+def run_fn_dsa(manifest, *, full=False, rust=None, rust_error=None):
+    """The draft format's own track. It can never be ``passed``: there is nothing official to pass."""
+    item = V.entry(manifest, "falcon512-round3-KAT")
+    kats = V.load(item, full=full)
+    crates = {"fn-dsa": "0.4.0", "fn-dsa-vrfy": "0.4.0"}
+    base = {"name": "rust:fn-dsa", "language": "rust", "scheme": FN_DSA_SCHEME, "crates": crates}
+    if rust is None:
+        impl = _impl_record(base, None, checks=FN_DSA_CHECKS, reason=rust_error)
+    else:
+        t = Tally()
+        reqs = [(f"g{i}", "FNDSA_KEYGEN_SIGN_VERIFY", i.to_bytes(4, "big"), b"crust fn-dsa track %d" % i)
+                for i in range(FN_DSA_CASES)]
+        reqs += [(f"d{k['count']}", "FALCON_PK_DECODE", _b(k["pk"])) for k in kats]
+        replies = rust.call(reqs)
+
+        def score(mode, ok, tc, detail):
+            t.add(mode, "passed" if ok else "failed", ps="FN-DSA-512", vector="generated", tc=tc,
+                  detail=None if ok else detail)
+
+        for i in range(FN_DSA_CASES):
+            status, *f = replies.get(f"g{i}", ["ERR", "no reply from harness"])
+            score("self-consistency", status == "OK" and f[2:4] == ["1", "1"], i, " ".join(f)[:200])
+            if status != "OK":
+                continue
+            pk, sig = _b(f[0]), _b(f[1])
+            score("round3-refuses-fn-dsa-key", _round3_refuses(pk, b"m", sig), i, "accepted")
+            score("round3-refuses-fn-dsa-signature",
+                  _round3_refuses(_b(kats[i % len(kats)]["pk"]), b"crust fn-dsa track %d" % i, sig), i,
+                  "accepted")
+        for k in kats:
+            reply = replies.get(f"d{k['count']}", ["ERR"])
+            score("refuses-round3-key", reply == ["OK", "0"], k["count"], f"reply {reply[:2]}")
+        impl = _impl_record(base, t, checks=FN_DSA_CHECKS)
+    doc = _document("FN-DSA", "none yet: fn-dsa 0.4.0's pre-standard format", [], [impl], full, manifest)
+    doc["scheme_version"] = FN_DSA_SCHEME
+    doc["checks_status"] = doc["status"]
+    doc["status"] = "failed" if doc["status"] == "failed" else "pending-standard"
+    doc["status_rule"] = ("pending-standard = FIPS 206 is not final and has no official vectors, so this "
+                          "track reports self-consistency and cross-format refusals only and is never "
+                          "'passed'; checks_status says whether those checks ran and held")
+    doc["fn_dsa_fips206"] = manifest["fn_dsa_fips206"]
+    return doc
+
+
+def _round3_refuses(pk: bytes, msg: bytes, sig: bytes) -> bool:
+    """fn-dsa signatures are header, 40-byte nonce, body; try the body under every round-3 framing."""
+    nonce, body = sig[1:41], sig[41:]
+    for esig in (sig[:1] + body, bytes([falcon_round3.SIG_HEADER]) + body,
+                 bytes([falcon_round3.SIG_HEADER]) + body.rstrip(b"\0")):
+        try:
+            if falcon_round3.verify(pk, msg, nonce, esig):
+                return False
+        except falcon_round3.FormatError:
+            pass
+    return True
 
 
 # ------------------------------------------------------------------ document
@@ -472,4 +572,6 @@ def run_all(schemes, *, full=False, rust_bin=None, use_rust=True, allow_unpinned
         out["slh-dsa"] = run_slh_dsa(manifest, full=full, rust=rust, rust_error=rust_error)
     if "falcon" in schemes:
         out["falcon"] = run_falcon(manifest, full=full, rust=rust, rust_error=rust_error)
+    if "fn-dsa" in schemes:
+        out["fn-dsa"] = run_fn_dsa(manifest, full=full, rust=rust, rust_error=rust_error)
     return out

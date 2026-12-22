@@ -83,14 +83,14 @@ The suite above passed on this revision. Agave, LiteSVM and E2B tests are opt-in
 
 ### Open, for the auditor to assess
 
-1. **No authentication or quotas on costly hosted routes.**
-   - The routes are `/api/e2b/interpreter`, `/api/e2b/run`, `/api/e2b/computer/*` and `/api/trigger/*`. In public mode, any visitor can run code or tasks billed to the operator's keys.
-   - Per-visitor cookies keep one user's sandboxes isolated from another's, but they don't stop abuse.
-   - Recommendation: require GitHub login plus per-user quotas, or disable these routes in public mode.
-2. **Keys in transit through the hosted server.**
-   - `/api/solana/keygen` generates a secret key on the server and returns it.
-   - `/api/solana/deploy` accepts a keypair in the request body.
-   - Both are acceptable on loopback but not on a shared host. Recommendation: generate and sign client-side, and disable both routes in public mode.
+1. **Costly hosted routes: sign-in added, please confirm.**
+   - On the hosted Studio, every `/api/e2b/*` and `/api/trigger/*` route needs a GitHub session, as do prover and rehearsal requests that use a cloud machine. Without GitHub OAuth set up, those routes stay closed.
+   - The GitHub account owns its machines. Starting one is limited to 10 in 10 minutes for each account. The count is in memory, so it restarts with the server.
+   - Any GitHub account is accepted, so someone with many accounts can still run up cost. Actions inside a running machine are not counted. When 12 machines are running, a new one closes the oldest.
+   - A Studio running on your own computer needs no sign-in, because it uses your own keys.
+2. **Keys in transit through the hosted server: closed in the code, please confirm.**
+   - `/api/solana/keygen` is gone. `/api/solana/deploy` returns commands to run locally and never signs or sends.
+   - Every other Studio request is refused if it carries a field named like a key, or 32 or 64 bytes written as a JSON array. `POST /mcp` has its own argument schemas and is not scanned. This is a safety net: a key pasted as base58 or as words into an unrelated field is not detected.
 3. **DNS-based SSRF.** Fix 5 checks hostnames and IP literals but does not resolve names. A public hostname that resolves to a private address still passes. Recommendation: resolve, check and pin the address per request, or use an egress proxy.
 4. **Proxy header trust.** The public-mode same-origin check trusts `X-Forwarded-Host`. That is safe only if the hosting proxy overwrites the header, so confirm this for Render and Railway.
 5. **Hosted app files are world-readable in the image.** The image runs as an unprivileged user and is pinned by digest and hash, but `COPY . /app` still ships tests and docs. Recommendation: copy only what Studio serves.

@@ -1,7 +1,7 @@
 {
   "schema": "solana-evidence/v1",
   "project": "crust",
-  "source_commit": "fcd47f9d959d293595e87d49e7984588f4ad21d3",
+  "source_commit": "5327126ed539a1fb2f9afbf8b773ef991ac6d5db",
   "question": "Which signature formats does the code that Crust ships agree with?",
   "evidence": [
     {
@@ -34,15 +34,29 @@
     },
     {
       "kind": "signature_conformance",
-      "status": "unsupported",
+      "status": "reported",
       "network": "none",
-      "scope": "The fn-dsa 0.4.0 crate uses a different draft format and rejects the round-3 encoding. PQai has a separate round-3 verifier for research.",
+      "scope": "A reference verifier written for this check accepted all 10 vendored official signatures and refused each after a one-bit message change. Crust ships no Falcon round-3 support, and the fn-dsa 0.4.0 crate refuses these keys.",
       "signature_profile": "falcon-round3",
       "command": "python3 -m conformance.pq",
       "artifacts": [
         {
           "path": "conformance/pq/results/falcon.json",
-          "sha256": "f97f8f08dda5535d865a18d04c3775085a170a8c19b527ba91ab859016bff7e2"
+          "sha256": "9548a1c5d7b7779c41ec7c75f094365b947e33f35c5e0bbc46f7c86e91fb370d"
+        }
+      ]
+    },
+    {
+      "kind": "signature_conformance",
+      "status": "reported",
+      "network": "none",
+      "scope": "No official vectors exist and FIPS 206 is not final, so this is not conformance to a standard. The fn-dsa 0.4.0 crates agreed with themselves on 20 generated keys, and that format and Falcon round-3 refused each other's keys.",
+      "signature_profile": "fn-dsa-draft-0.4.0",
+      "command": "python3 -m conformance.pq",
+      "artifacts": [
+        {
+          "path": "conformance/pq/results/fn-dsa.json",
+          "sha256": "05125c08a33d6b652cd1987013dd0e021920a01bc6c1aeee4157b117bf512926"
         }
       ]
     }

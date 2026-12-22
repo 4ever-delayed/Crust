@@ -134,6 +134,7 @@ matching document before quoting a CU or size figure.
 | [aristotle-integration.md](aristotle-integration.md) | Optional Aristotle intake caveats |
 | [../chains/starter/README.md](../chains/starter/README.md) | Four chain-spec starters |
 | [x402-release.md](x402-release.md) | `crust x402-preview`: the escrow release as a program, with a proof of the exact binary, Rust and TypeScript clients, and local replay |
+| [studio-safety.md](studio-safety.md) | How Studio handles keys, mainnet, build limits, network checks and the evidence panel |
 | [solana-protocols.md](solana-protocols.md) | Percolator, Raydium, Token-2022 and Metaplex side by side: commands, what is proved, what is tested, and the limits |
 | [agent-permit.md](agent-permit.md) | May this delegate act for this Metaplex agent now? A read-only program with an expiry, beside Metaplex's own code |
 | [token-2022-payout.md](token-2022-payout.md) | A three-way payout: Crust math and an on-chain check, Rust Token-2022 transfers, all or nothing |

@@ -316,6 +316,20 @@ fn falcon_sign_verify(sk: &[u8], pk: &[u8], msg: &[u8], seed: &[u8]) -> Result<V
     ])
 }
 
+/// A fresh fn-dsa 0.4.0 key and signature: pk, sig, accepted, tampered refused.
+fn fndsa_keygen_sign_verify(seed: &[u8], msg: &[u8]) -> Result<Vec<String>, String> {
+    use fn_dsa::{KeyPairGenerator, KeyPairGenerator512, FN_DSA_LOGN_512};
+    let mut sk = vec![0u8; fn_dsa::sign_key_size(FN_DSA_LOGN_512)];
+    let mut pk = vec![0u8; fn_dsa::vrfy_key_size(FN_DSA_LOGN_512)];
+    KeyPairGenerator512::default().keygen(FN_DSA_LOGN_512, &mut ShakeRng::new(seed), &mut sk, &mut pk);
+    let verdicts = falcon_sign_verify(&sk, &pk, msg, seed)?;
+    let mut k = <fn_dsa::SigningKey512 as fn_dsa::SigningKey>::decode(&sk).ok_or("signing key did not decode")?;
+    let mut sig = vec![0u8; fn_dsa::signature_size(FN_DSA_LOGN_512)];
+    fn_dsa::SigningKey::sign(&mut k, &mut ShakeRng::new(seed), &fn_dsa::DOMAIN_NONE, &fn_dsa::HASH_ID_RAW, msg, &mut sig)
+        .ok_or("signing failed")?;
+    Ok([vec![hex(&pk), hex(&sig)], verdicts].concat())
+}
+
 // ---------------------------------------------------------------- driver
 
 fn handle(f: &[&str]) -> Result<Vec<String>, String> {
@@ -357,6 +371,7 @@ fn handle(f: &[&str]) -> Result<Vec<String>, String> {
         "FALCON_PK_FROM_SK" => falcon_pk_from_sk(&b(1)?),
         "FALCON_PK_DECODE" => falcon_pk_decode(&b(1)?),
         "FALCON_SIGN_VERIFY" => falcon_sign_verify(&b(1)?, &b(2)?, &b(3)?, &b(4)?),
+        "FNDSA_KEYGEN_SIGN_VERIFY" => fndsa_keygen_sign_verify(&b(1)?, &b(2)?),
         other => Err(format!("unknown op {other}")),
     }
 }
