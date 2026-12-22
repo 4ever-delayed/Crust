@@ -1,10 +1,13 @@
 """A custom RPC must match the requested network, and secrets must stay out of errors."""
+from pathlib import Path
 import subprocess
+import sys
 import unittest
 from unittest import mock
 
 from crustcli import solana_ops as ops
 
+ROOT = Path(__file__).resolve().parents[1]
 URL = "https://rpc.example/?api-key=TOPSECRET"
 ELF = {"valid_sbpf": True, "machine": "sBPF"}
 WORDS = " ".join(["apple"] * 12)
@@ -36,6 +39,17 @@ class DeployGuard(unittest.TestCase):
         result = self.deploy(ops.GENESIS["devnet"], mock.Mock(return_value=ok))
         self.assertEqual(result["program_id"], "abc")
         self.assertNotIn("TOPSECRET", str(result))
+
+    def test_a_key_never_leaves_this_machine_when_the_cli_is_missing(self):
+        with mock.patch.dict(ops.os.environ, {"E2B_API_KEY": "set"}), \
+             mock.patch.dict(sys.modules, {"e2b": None}), \
+             mock.patch.object(ops, "inspect_elf", return_value=ELF), \
+             mock.patch.object(ops, "_find_solana_cli", return_value=None), \
+             mock.patch.object(ops, "rpc_call", side_effect=AssertionError("network used")):
+            result = ops.deploy_program(b"", "devnet", keypair=[1] * 64)
+        self.assertEqual(result["status"], "cli_ready")
+        self.assertNotIn("1, 1", str(result))
+        self.assertNotRegex((ROOT / "e2b_runtime/controller.py").read_text(encoding="utf-8"), "payer.json|keypair")
 
 
 if __name__ == "__main__":

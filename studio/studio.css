@@ -243,3 +243,15 @@ footer a{color:var(--muted)}
 .intro-side .edge-mini{display:grid;gap:0;justify-items:start;padding:0}
 @media(min-width:1101px) and (max-width:1500px){.pill.state,.product,.sep{display:none}.top{flex-wrap:nowrap}.nav-pill{padding-inline:9px;white-space:nowrap}.icon-btn{white-space:nowrap}.studio-nav{flex-wrap:nowrap}.pill{white-space:nowrap}}
 @media(min-width:1101px) and (max-width:1360px){.links a:nth-child(n+4){display:none}.pill.mode{display:none}.wallet-btn{margin-left:auto}}
+
+/* Evidence for the last build */
+.evidence{margin:0 0 14px;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.evidence-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.evidence-top h3{margin:0;font-size:16px}
+.evidence-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}
+.evidence-card{min-width:0;padding:12px 14px;border:1px solid var(--line);border-radius:10px;display:grid;gap:4px;align-content:start}
+.evidence-card small{font:600 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.evidence-card p{margin:0;font-size:12.5px;line-height:1.5;color:var(--muted);overflow-wrap:anywhere}
+.evidence-card.good strong{color:var(--green)}
+.evidence-card.reject strong{color:var(--coral)}
+.evidence .hint{margin:10px 0 0}

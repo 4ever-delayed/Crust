@@ -241,10 +241,9 @@ def call_tool(name: str, args: dict) -> dict:
     spec = next(t for t in TOOLS if t["name"] == name)["inputSchema"]
     if set(args) - set(spec["properties"]) or set(spec["required"]) - set(args):
         raise ValueError("Unexpected or missing arguments for " + name + ".")
-    if name == "crust_check":
-        return check(args["source"])
-    if name == "crust_compile":
-        return compile_source(args["source"], args["target"])
+    if name in ("crust_check", "crust_compile"):
+        from studio import sandbox
+        return sandbox.run("tool", name, args)
     if name == "crust_targets":
         return list_targets()
     if name == "crust_example":
