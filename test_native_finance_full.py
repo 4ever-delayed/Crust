@@ -19,7 +19,7 @@ SRC = ROOT.joinpath("native/examples/finance_amm.crust").read_text()
 RECEIPT = json.loads(ROOT.joinpath("native/receipts/finance-full-14-op.json").read_text())
 FRESH = json.loads(ROOT.joinpath("native/receipts/finance-full-14-op-fresh.json").read_text())
 SWEEP = json.loads(ROOT.joinpath("native/receipts/finance-full-14-op-sweep.json").read_text())
-ELF_SHA256 = "b7cb6b158144b1ee0d9aa1c3425e6343d69e56125fb53b55f61df22e529cd3d1"
+ELF_SHA256 = "ff320179e0657d31d279e2949300cdf1dcca715d1614a74c5b3962963d23e82f"
 U = 2**64 - 1
 
 
