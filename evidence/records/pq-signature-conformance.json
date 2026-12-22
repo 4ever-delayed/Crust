@@ -1,0 +1,56 @@
+{
+  "schema": "solana-evidence/v1",
+  "project": "crust",
+  "source_commit": "fcd47f9d959d293595e87d49e7984588f4ad21d3",
+  "question": "Which signature formats does the code that Crust ships agree with?",
+  "evidence": [
+    {
+      "kind": "signature_conformance",
+      "status": "reported",
+      "network": "none",
+      "scope": "The saved run passed every case it could run from the vendored NIST ACVP subset, in both the Python and Rust implementations. Skipped cases are listed in the file.",
+      "signature_profile": "ml-dsa-fips204",
+      "command": "python3 -m conformance.pq",
+      "artifacts": [
+        {
+          "path": "conformance/pq/results/ml-dsa.json",
+          "sha256": "58738a8efc5afa43d4d2001a7cd301ca39c352f1c91b2b9e4fcfecc0123fef7d"
+        }
+      ]
+    },
+    {
+      "kind": "signature_conformance",
+      "status": "reported",
+      "network": "none",
+      "scope": "The saved run passed all 144 vendored NIST ACVP cases in the Rust implementation. Crust has no Python implementation.",
+      "signature_profile": "slh-dsa-fips205",
+      "command": "python3 -m conformance.pq",
+      "artifacts": [
+        {
+          "path": "conformance/pq/results/slh-dsa.json",
+          "sha256": "2b0845db38b64dfabf053fa3ab35162f419bc00d6dfca9fa7900104e23644a1a"
+        }
+      ]
+    },
+    {
+      "kind": "signature_conformance",
+      "status": "unsupported",
+      "network": "none",
+      "scope": "The fn-dsa 0.4.0 crate uses a different draft format and rejects the round-3 encoding. PQai has a separate round-3 verifier for research.",
+      "signature_profile": "falcon-round3",
+      "command": "python3 -m conformance.pq",
+      "artifacts": [
+        {
+          "path": "conformance/pq/results/falcon.json",
+          "sha256": "f97f8f08dda5535d865a18d04c3775085a170a8c19b527ba91ab859016bff7e2"
+        }
+      ]
+    }
+  ],
+  "limitations": [
+    "These are saved results. Checking this record does not run the vectors again.",
+    "The vectors are a subset of the official files.",
+    "Agreement on test vectors is not proof of security, and does not show that Solana accepts these signatures."
+  ],
+  "authorization": false
+}
