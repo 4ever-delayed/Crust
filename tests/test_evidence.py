@@ -19,6 +19,8 @@ class Test(unittest.TestCase):
 
     def broken(self, change):
         r = copy.deepcopy(RECORDS[0])
+        r["evidence"][0]["status"] = "local_checked"  # the status with the strictest rules
+        self.assertEqual(ce.check(r), [])
         change(r)
         self.assertTrue(ce.check(r))
 
