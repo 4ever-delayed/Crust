@@ -1,6 +1,6 @@
 # The Crust Solana Protocol Challenge 🦞
 
-Calling all Solana developers: help us build a reliable, reproducible body of evidence for proof-oriented programming on Solana. We invite maintainers, developers, researchers and independent reviewers to evaluate the following four research tracks, subject to written evaluation permission.
+Calling all Solana developers: help us build a reliable, reproducible body of evidence for proof-oriented programming on Solana. We invite maintainers, developers, researchers and independent reviewers to evaluate the following four research tracks, under the [Crust Evaluation License](EVALUATION-LICENSE.md).
 
 ## Compiler performance challenge
 
@@ -19,9 +19,9 @@ The numbers refer to the linked research results, not to a claim about every pro
 
 ## Participate
 
-1. Read the linked project documentation and license. **Request a separate written evaluation agreement signed by the copyright holder before running Crust.** See [LICENSE](LICENSE) and [CONTRIBUTING.md](CONTRIBUTING.md). This invitation does not grant permission, change the license, or authorize public redistribution of Crust or its trademarks.
-2. After permission is granted, choose one track and use its approved local synthetic-data research procedure. Review the published receipt and assumptions, and record whether the result reproduced.
-3. Share feedback in [GitHub Issues](https://github.com/Solizardking/Crust/issues) where your agreement permits. Report a possible security concern privately using [SECURITY.md](SECURITY.md); do not publicly post sensitive details or exploit reproductions.
+1. Read the linked project documentation and the [Crust Evaluation License](EVALUATION-LICENSE.md). It lets anyone run, test and write about Crust for free, with no request needed. Production use, real funds and redistribution still need separate written permission.
+2. Choose one track and use its approved local synthetic-data research procedure. Review the published receipt and assumptions, and record whether the result reproduced.
+3. Share feedback in [GitHub Issues](https://github.com/Solizardking/Crust/issues) where the license permits. Report a possible security concern privately using [SECURITY.md](SECURITY.md); do not publicly post sensitive details or exploit reproductions.
 
 ## Submission template
 
