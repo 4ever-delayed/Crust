@@ -15,7 +15,8 @@ def require(condition, detail):
         raise AssertionError(detail)
 
 
-def replay():
+def replay(vault=None):
+    """Replay the compiled vault, or a candidate ELF passed as ``vault``."""
     from solders import __version__
     from solders.account import Account
     from solders.instruction import Instruction, AccountMeta
@@ -27,7 +28,7 @@ def replay():
 
     if __version__ != "0.29.0":
         raise RuntimeError("Use pinned Solders 0.29.0")
-    vault=compile_vault((ROOT/"native/examples/token_vault.crust").read_text())
+    vault=vault or compile_vault((ROOT/"native/examples/token_vault.crust").read_text())
     token=compile_token((ROOT/"stdlib/token.crust").read_text())
     pid,tpid=(Pubkey.from_bytes(x) for x in (b"V"*32,TOKEN))
     key=lambda n: Keypair.from_seed(bytes([n])*32)

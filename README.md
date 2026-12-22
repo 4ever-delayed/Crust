@@ -163,6 +163,8 @@ Each size has 100 swaps. Two extra boundary swaps, at 2^32 − 1 and 2^32, bring
 
 ELF SHA-256: `c30498e7d726846a1e931466e968a7621089cec0ffe44e4b5df8890a5612f56c`. [Reproduce the run](benchmarks/draft-amm-802/README.md), or replay the smaller in-repo set with `./crust bench draft-amm`.
 
+The [benchmark loop](BENCHMARK.md) replays fresh transactions every six hours and fails on a wrong result, a larger ELF or higher CU.
+
 </details>
 
 ## What is in the repository
