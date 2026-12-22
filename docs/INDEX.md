@@ -123,6 +123,8 @@ matching document before quoting a CU or size figure.
 | [../INTEROP.md](../INTEROP.md) | Adapter and protection boundaries |
 | [crust-token.md](crust-token.md) | Compact token balance-cell preview |
 | [omnichain-messaging.md](omnichain-messaging.md) | Offline Crustacean routing between chain models |
+| [solana-zcash-research.md](solana-zcash-research.md) | Solana–Zcash interoperability evidence gates |
+| [solana-zcash-bridge-model.md](solana-zcash-bridge-model.md) | Solana–Zcash bridge via CLAWD Chain: model proof only |
 | [pq-crust.md](pq-crust.md) | Detached ML-DSA-44 / hybrid verification |
 | [pq-artifact.md](pq-artifact.md) | Offline publisher attestations |
 | [svm-crypto-research.md](svm-crypto-research.md) | Offline SVM cryptography research profile and evidence manifest |

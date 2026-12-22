@@ -25,4 +25,8 @@ Status: offline model research only. No live bridge, asset movement, network int
 
 Use synthetic values and ordinary public known-answer fixtures, not real user notes, keys, addresses or funds. Keep model statements, compiler equivalence and cryptographic guarantees distinct. Do not derive real wallet signing or bridge authorization from a model checkbox or a reported receipt. The public MCP remains a read-only toolchain interface; no signing, broadcasting or bridge execution capability is added.
 
-The next defensible deliverable is a source-pinned offline accounting model and its actual kernel-check result. This document alone does not constitute that proof. Report all unresolved claims as such, and do not imply native compilation for every chain from the shared model compiler.
+The next defensible deliverable is a source-pinned offline accounting model and its actual kernel-check result. This document alone does not constitute that proof.
+
+## First evidence: bridge accounting model proof
+
+[Solana–Zcash bridge via CLAWD Chain: model proof](solana-zcash-bridge-model.md) offers locally kernel-checked theorems against the "Abstract accounting conservation" row only. These are no double mint, no replayed release nullifier, conservation under stated trust hypotheses, and release and mint backed by prior burn and lock. Evidence class: model proof only. It adds no Sapling cryptography, live adapter, asset bridge or native Zcash compiler target. It is not post-quantum, and Crust still compiles native programs only for Solana. Every other row above stays as stated. Report all unresolved claims as such, and do not imply native compilation for every chain from the shared model compiler.
