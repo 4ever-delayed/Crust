@@ -23,4 +23,4 @@ DISCLAIMER = (
     "environment. It is not an audit, not a side-channel or constant-time assessment, not "
     "FIPS 140 / CAVP validation, and not on-chain verification. All keys are public test "
     "keys from the vectors and must never hold value.")
-SCHEMES = ("ml-dsa", "slh-dsa", "falcon")
+SCHEMES = ("ml-dsa", "slh-dsa", "falcon", "fn-dsa")

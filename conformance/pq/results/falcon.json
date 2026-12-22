@@ -5,7 +5,7 @@
   "standard": "Falcon round-3 (NIST PQC round 3); not FIPS 206",
   "evidence_class": "signature-conformance",
   "evidence_note": "Known-answer conformance of a signature implementation against published test vectors. Kept distinct from model proofs (Lean/kernel evidence) and from executable or on-chain evidence (receipts, deployed programs); it implies neither.",
-  "status": "incompatible",
+  "status": "passed",
   "status_rule": "passed = at least one implementation ran and every case it ran matched; failed = any case mismatched; incompatible = an implementation ran but rejected the vector encodings as outside its format, so no conformance claim either way; not-run = no implementation ran",
   "vector_set": "subset",
   "vectors": [
@@ -26,15 +26,39 @@
   ],
   "implementations": [
     {
-      "name": "python",
+      "name": "python:falcon_round3",
       "language": "python",
-      "status": "not-run",
-      "reason": "no Falcon/FN-DSA implementation in Crust's pinned Python stack (requirements-pq.txt pins only cryptography, which has none)",
+      "version": "0.1.0",
+      "scheme": "falcon-round3",
+      "role": "reference verifier, not shipped",
+      "status": "passed",
+      "checks": {
+        "kat-signature-verify": "falcon_round3.verify accepts each KAT signature for its message and key",
+        "kat-tampered-message": "falcon_round3.verify refuses the same signature for the message with one bit flipped"
+      },
+      "parameter_sets": [
+        "Falcon-512"
+      ],
       "totals": {
-        "passed": 0,
+        "passed": 20,
         "failed": 0,
         "skipped": 0
-      }
+      },
+      "by_mode": {
+        "kat-signature-verify": {
+          "passed": 10,
+          "failed": 0,
+          "skipped": 0
+        },
+        "kat-tampered-message": {
+          "passed": 10,
+          "failed": 0,
+          "skipped": 0
+        }
+      },
+      "skip_reasons": {},
+      "failures": [],
+      "failures_truncated": 0
     },
     {
       "name": "rust:fn-dsa",
@@ -60,7 +84,7 @@
       ],
       "harness": "conformance/pq/rust",
       "build": "cargo build --release --locked",
-      "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+      "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
       "status": "incompatible",
       "reason": "fn-dsa 0.4.0 is Pornin's pre-standard 'best guess' FN-DSA (its README: keys and signatures are NOT backward compatible and will change again with the FIPS 206 draft). Its verifying-key and signing-key encodings differ from Falcon round-3 (e.g. little-endian 14-bit packing of h), so it rejects the round-3 KAT keys at decode. This is a format incompatibility, not a measured conformance failure; there is no official vector set in fn-dsa 0.4.0's format.",
       "checks": {
@@ -115,11 +139,12 @@
     }
   ],
   "environment": {
-    "python": "3.12.16",
+    "python": "3.13.18",
     "platform": "linux",
-    "machine": "aarch64"
+    "machine": "x86_64"
   },
   "disclaimer": "Passing means the named library build reproduced the listed public vectors in this environment. It is not an audit, not a side-channel or constant-time assessment, not FIPS 140 / CAVP validation, and not on-chain verification. All keys are public test keys from the vectors and must never hold value.",
+  "scheme_version": "falcon-round3",
   "fn_dsa_fips206": {
     "status": "no-official-vectors",
     "statement": "FIPS 206 (FN-DSA) is not final and NIST ACVP-Server publishes no FN-DSA vector files (checked: gen-val/json-files at commit 3adf0837732eab0f801b387692b2db2166687208 lists ML-DSA and SLH-DSA but no FN-DSA directory). This suite does not invent FN-DSA vectors; the Falcon track uses the Falcon-512 round-3 KATs instead.",
