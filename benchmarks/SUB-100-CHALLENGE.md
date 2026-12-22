@@ -4,7 +4,7 @@ Can your compiler beat Crust on the **same local workload**, with identical resu
 
 ## Frozen targets
 
-The December 22, 2026 [benchmark receipt](https://github.com/Solizardking/Crust/blob/53841bac239198f87d99b871dfb91d84278b93d5/benchmarks/loop/latest-million.json) is the comparison baseline (receipt also available [on main](../benchmarks/loop/latest-million.json)). Source revision recorded by the receipt: `53841bac239198f87d99b871dfb91d84278b93d5`. If an archived receipt cannot be fetched at that source revision, use the copy on main and retain its recorded source commit.
+The December 22, 2026 [benchmark receipt](https://github.com/Solizardking/Crust/blob/36439d0c0970b554e0038dca07f54a5e9347c241/benchmarks/loop/latest-million.json) is the comparison baseline (receipt also available [on main](../benchmarks/loop/latest-million.json)). Source revision recorded by the receipt: `53841bac239198f87d99b871dfb91d84278b93d5`. The receipt is pinned separately from the source it measures.
 
 | Track | Mean CU, accepted only | Total transactions | Accepted | Rejected | Wrong results |
 |---|---:|---:|---:|---:|---:|
