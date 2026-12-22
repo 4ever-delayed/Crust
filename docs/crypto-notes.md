@@ -50,7 +50,7 @@ a bytecode check.
 |-|-|-|
 | `model_proofs` | `lean-file` (a core-Lean file and its listed theorems), `crust-spec` (a Solana chain spec whose obligations `crust prove` discharges) | `proved`, `not_run`, `failed` |
 | `signature_conformance` | `registry-intent-vectors` (fixtures/pq-registry-intent-v1.json through `pq_registry.verify_all_and_advance`), `registry-v1-commitments` (fixtures/pq-key-registry-v1.json: records, commitments, inclusion proofs), `pq-shield-policy` (all inputs of `stdlib/pq.crust`), `pq-shield-detached` (`pq_shield.demo()` round trip) | `conformant`, `checked`, `tested`, `fail-closed`, `not_run`, `failed` |
-| `executable` | `sbpf-build` (build with an sbpf target, static size and CU via `verify/cu_report.py`), `sbpf-wide-expr-proof` (Z3 check that the bytes compute the source), `sbpf-verify-artifact` (`crust verify-artifact` with an ABI profile), `size-budget` (byte sums against the 1232-byte packet), `devnet-tx` (a transaction signature, only ever `referenced`) | `symbolic-checked`, `replayed`, `measured`, `computed`, `referenced`, `not_run`, `failed` |
+| `executable` | `sbpf-build` (build with an sbpf target, static size and CU via `verify/cu_report.py`), `sbpf-wide-expr-proof` (Z3 check that the bytes compute the source), `sbpf-verify-artifact` (`crust verify-artifact` with an ABI profile), `sbpf-pq-gate-proof` (Z3 check of an `sbpf-pq-gate` ELF against its source and a hand-written rule, `verify/pq_gate.py`), `sbpf-litesvm-cases` (the gate's exit paths in LiteSVM, with CU per path), `sbpf-lean-correspondence` (Z3 plus a LiteSVM grid that must equal a kernel-checked table in a Lean file), `size-budget` (byte sums against the 1232-byte packet), `devnet-tx` (a transaction signature, only ever `referenced`) | `symbolic-checked`, `replayed`, `measured`, `computed`, `referenced`, `not_run`, `failed` |
 
 - **proved**: the static audit passed and Lean's kernel accepted the theorems, and
   `#print axioms` names nothing beyond `propext`, `Classical.choice`, `Quot.sound`. For a
@@ -128,5 +128,9 @@ structural only; class separation across claims, verdicts and hashes are enforce
   nothing in `model_proofs` concerns sBPF bytes.
 - `registry-intent-vectors` and `pq-shield-detached` need `cryptography` with ML-DSA
   (`requirements-pq.txt`); `sbpf-wide-expr-proof` and the symbolic part of
-  `sbpf-verify-artifact` need `z3-solver`; LiteSVM replay needs `solders`.
+  `sbpf-verify-artifact` need `z3-solver`; LiteSVM replay, `sbpf-litesvm-cases` and the grid of
+  `sbpf-lean-correspondence` need `solders`.
+- `sbpf-lean-correspondence` is executable evidence even though it names a Lean file: it checks
+  that executed bytes reproduce the Lean file's table. The theorem that the Lean function matches
+  the table is a separate `lean-file` item in `model_proofs`, and neither class cites the other.
 - The profile builds and measures; it never deploys, signs, sends or fetches a transaction.

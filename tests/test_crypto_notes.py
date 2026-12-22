@@ -11,6 +11,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from importlib.util import find_spec
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -309,7 +310,18 @@ class WorkedExample(unittest.TestCase):
             self.assertEqual(sig["registry-v1"]["label"], "conformant")
             self.assertEqual(sig["registry-intents"]["counts"]["wrongly_accepted"], 0)
             if HAVE_LEAN:
-                for cid in ("C1", "C2", "C3"):
+                for cid in ("C1", "C2", "C3", "C9", "C10"):
+                    self.assertEqual(claims[cid]["status"], "supported", cid)
+            self.assertEqual(ex["pq-gate-elf"]["target"], "sbpf-pq-gate")
+            self.assertEqual(ex["pq-gate-elf"]["sbpf_version"], 3)
+            corr = ex["pq-gate-correspondence"]
+            self.assertIn(corr["label"], ("symbolic-checked", "replayed", "not_run"))
+            if find_spec("z3") and find_spec("solders"):
+                self.assertEqual(ex["pq-gate-matches-source"]["label"], "symbolic-checked")
+                self.assertEqual(ex["pq-gate-litesvm"]["label"], "replayed")
+                self.assertEqual(corr["label"], "symbolic-checked")
+                self.assertEqual(corr["correspondence"]["grid"]["rows"], 512)
+                for cid in ("C11", "C12"):
                     self.assertEqual(claims[cid]["status"], "supported", cid)
 
     def test_committed_receipt_is_valid(self):

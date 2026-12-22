@@ -14,6 +14,7 @@ import sys
 import threading
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -221,9 +222,15 @@ class ProveV2StubTests(unittest.TestCase):
                                       daemon=True)
         cls.thread.start()
         cls.url = f"http://127.0.0.1:{cls.server.server_address[1]}"
+        # The stub is on loopback: an HTTP(S)_PROXY in the environment must not carry the
+        # request elsewhere (urllib reads proxies from os.environ, not from `environ`).
+        loopback = ",".join(filter(None, ("127.0.0.1", "localhost", os.environ.get("NO_PROXY"))))
+        cls._no_proxy = mock.patch.dict(os.environ, {"NO_PROXY": loopback, "no_proxy": loopback})
+        cls._no_proxy.start()
 
     @classmethod
     def tearDownClass(cls):
+        cls._no_proxy.stop()
         cls.server.shutdown()
         cls._tmp.cleanup()
 
