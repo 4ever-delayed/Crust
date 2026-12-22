@@ -1,35 +1,43 @@
-"""Translate the straight-line exact_in kernel to Lean, one checked operation at a time.
+"""Translate a straight-line u64 kernel to Lean, one checked operation at a time.
 
-The rate denominator and its predecessor become parameters, because Lean is slow on large literals.
-`kernel` puts the source's 1000000 and 999999 back.
+Large literals become parameters, because Lean is slow on them. `kernel` puts the source's values
+back. The payout splitter uses this too.
 """
 from compiler import ast_nodes as A
 from compiler.parser import parse_source
 
-NAMED = {1000000: "million", 999999: "most"}
+RAYDIUM_NAMES = {1000000: "million", 999999: "most"}
 OPS = {"+": "ckAdd", "-": "ckSub", "*": "ckMul", "/": "ckDiv"}
 
 
-def expr(node):
+def expr(node, named):
     if isinstance(node, A.IntLit):
-        return NAMED.get(node.value, str(node.value))
+        return named.get(node.value, str(node.value))
     if isinstance(node, A.Ident):
         return node.name
     if isinstance(node, A.Call):
-        return f"(← {'ckMuldiv' if node.name == 'muldiv' else 'ckCeildiv'} {' '.join(map(expr, node.args))})"
-    return f"(← {OPS[node.op]} {expr(node.left)} {expr(node.right)})"
+        args = " ".join(expr(a, named) for a in node.args)
+        return f"(← {'ckMuldiv' if node.name == 'muldiv' else 'ckCeildiv'} {args})"
+    return f"(← {OPS[node.op]} {expr(node.left, named)} {expr(node.right, named)})"
 
 
-def translate(source):
+def names(node):
+    if isinstance(node, A.Ident):
+        return {node.name}
+    parts = node.args if isinstance(node, A.Call) else (node.left, node.right) if isinstance(node, A.BinOp) else ()
+    return set().union(*map(names, parts))
+
+
+def translate(source, named=RAYDIUM_NAMES):
     fn = parse_source(source).items[0]
     params = " ".join(n for n, _ in fn.params)
-    lines = [f"def kernelOver (million most {params} : Nat) : Option Nat := do"]
+    lines = [f"def kernelOver ({' '.join(named.values())} {params} : Nat) : Option Nat := do"]
+    used = set().union(names(fn.body.tail), *(names(s.expr) for s in fn.body.stmts))
     for s in fn.body.stmts:
-        used = s.name in ("creator_on_output", "input_rate", "net", "swapped", "out")
-        lines.append(f"  let {s.name if used else '_' + s.name} ← {expr(s.expr)[3:-1]}")
-    return "\n".join(lines + [f"  return {expr(fn.body.tail)}", "",
+        lines.append(f"  let {s.name if s.name in used else '_' + s.name} ← {expr(s.expr, named)[3:-1]}")
+    return "\n".join(lines + [f"  return {expr(fn.body.tail, named)}", "",
                               f"def kernel ({params} : Nat) : Option Nat :=",
-                              f"  kernelOver 1000000 999999 {params}"]) + "\n"
+                              f"  kernelOver {' '.join(map(str, named))} {params}"]) + "\n"
 
 
 if __name__ == "__main__":
