@@ -453,6 +453,22 @@ def _instruction_bytes(ix, instruction, opcode):
     return payload
 
 
+def entry_is_first_instruction(image):
+    """Whether the runtime would enter at the first instruction of ``elf_text``.
+
+    The symbolic engine always starts there. For any other entry point its
+    result would describe an execution that the runtime never performs.
+    """
+    _, file_offset = elf_text(image)
+    entry, e_phoff = struct.unpack_from("<QQ", image, 24)
+    e_phentsize, e_phnum = struct.unpack_from("<HH", image, 54)
+    for i in range(e_phnum):
+        p_type, _flags, p_offset, p_vaddr = struct.unpack_from("<IIQQ", image, e_phoff + i * e_phentsize)
+        if p_type == 1 and p_offset == file_offset and p_vaddr == entry == 1 << 32:
+            return True
+    return False
+
+
 def elf_text(image):
     """Return the executable sBPF text of an ELF64 image.
 
