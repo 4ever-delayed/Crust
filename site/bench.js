@@ -280,6 +280,33 @@
       ]));
     }).catch(function () { problem($("protocols"), "The protocol receipts"); });
   }
+  function showTrading() {
+    var R = "native/receipts/";
+    Promise.all([R + "swap-route.json", R + "rise-margin.json", R + "meteora-dlmm-vectors.json"].map(file)).then(function (d) {
+      var route = d[0].programs, rise = d[1].programs, meteora = d[2].full_run;
+      var total = function (tally) { return Object.keys(tally).reduce(function (s, k) { return s + tally[k]; }, 0); };
+      var row = function (name, what, p, with_, doc) {
+        return [el("b", "", name), what, p.binary_proof.status === "proved" ? chip("ok", "Proved") : chip("bad", "Not proved"), with_, n(p.bytes, 0), n(p.everyday_compute_units.mean, 0), link(WEB + "/blob/main/docs/" + doc, "What is covered")];
+      };
+      var client = "Meteora's client, " + n(meteora.cases, 0) + " swaps across both quotes. No output differed";
+      var integers = function (p) { return "Big-integer reference, " + n(total(p.replay), 0) + " cases, all the same"; };
+      var phoenix = function (p) {
+        var off = p.beside_rise["Rise one lower"] || 0;
+        return "Phoenix's Rise code, " + n(total(p.beside_rise), 0) + " cases, " + (off ? off + " where Rise is one lower" : "all the same");
+      };
+      fill($("trading-table"), table([["Program"], ["What it checks"], ["Bytes equal source"], ["Compared with"], ["Bytes", "num"], ["Mean CU", "num"], ["Scope"]], [
+        row("Meteora, sell X", "Output of a swap inside one price bin", route.dlmm_sell_x, client, "swap-route.md"),
+        row("Meteora, sell Y", "The other direction", route.dlmm_sell_y, client, "swap-route.md"),
+        row("Round trip", "Raydium, then Meteora, with at least the profit you set", route.round_trip, integers(route.round_trip), "swap-route.md"),
+        row("Settlement", "What left and what arrived, after any swap", route.settle_swap, integers(route.settle_swap), "swap-route.md"),
+        row("Phoenix margin", "Collateral needed to open a position", rise.rise_margin, phoenix(rise.rise_margin), "rise-margin.md"),
+        row("Phoenix open", "Enough collateral, with your own buffer", rise.rise_open, phoenix(rise.rise_open), "rise-margin.md"),
+        row("Phoenix health", "Distance above the liquidation line", rise.rise_health, phoenix(rise.rise_health), "rise-margin.md"),
+        row("Phoenix bid", "Margin for one resting bid", rise.rise_bid, phoenix(rise.rise_bid), "rise-margin.md"),
+        row("Phoenix leverage", "Most leverage allowed between two size tiers", rise.rise_leverage, phoenix(rise.rise_leverage), "rise-margin.md")
+      ]));
+    }).catch(function () { problem($("trading-table"), "The trading receipts"); });
+  }
   function showWorkflows() {
     var seen = {}, list = [];
     runs.forEach(function (r) { if (/^\.github\/workflows\//.test(r.path) && !seen[r.path]) { seen[r.path] = 1; list.push(r); } });
@@ -361,7 +388,7 @@
       if (!runs) fill($("workflows"), el("p", "problem", e.reset ? "GitHub's hourly limit for your network is used up. Workflow results return at " + when(e.reset) + "." : "Workflow results could not be loaded from GitHub. Reload the page to try again."));
     }).then(function () { showRun(); setTimeout(watch, wait); });
   }
-  showBlocks(); showProtocols();
+  showBlocks(); showTrading(); showProtocols();
   get(RAW + "main/BENCHMARK.md").then(function (r) { return r.text(); }).then(function (t) { fill($("doc"), markdown(t)); }).catch(function () { problem($("doc"), "BENCHMARK.md"); });
   loadFeed(false).catch(function () {
     $("run-big").textContent = "No live data";

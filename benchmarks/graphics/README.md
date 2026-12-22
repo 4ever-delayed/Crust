@@ -16,6 +16,9 @@ changes and the cards do not.
 | [Everyday math](../../marketing/crust-everyday-math.png) | Seven common calculations, before and after |
 | [Proofs](../../marketing/crust-proofs.png) | Programs checked on their compiled bytes |
 | [What ran](../../marketing/crust-what-ran.png) | Every test, its size and its result |
+| [Trading](../../marketing/crust-trading.png) | Compute and size of the nine swap, route and perp checks |
+| [Same answers](../../marketing/crust-same-answers.png) | Crust beside code from Phoenix, Raydium and Meteora |
+| [Trading art](../../marketing/crust-trading-art.png) | Artwork, not data. Drawn by formula in `trading_art` |
 
 ```bash
 python3 benchmarks/graphics/render.py --images

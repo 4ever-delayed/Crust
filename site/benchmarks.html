@@ -29,6 +29,7 @@
   <nav aria-label="Primary">
     <a href="#trends">Trends</a>
     <a href="#rivals">Head to head</a>
+    <a href="#trading">Trading</a>
     <a href="#programs">Programs</a>
     <a class="opt" href="#checks">Checks</a>
     <a class="opt" href="#cards">Cards</a>
@@ -66,12 +67,19 @@
   <div class="blocks" id="blocks"></div>
 </section>
 
-<section class="alt" id="programs" aria-labelledby="h-programs">
-  <div class="head"><h2 id="h-programs">All 15 compiled programs</h2><p>Each run compiles every target three times, then looks for a smaller version. A program that grows past its baseline fails the run.</p></div>
+<section class="alt" id="trading" aria-labelledby="h-trading">
+  <div class="head"><h2 id="h-trading">Swaps, routes and perps</h2><p>Nine small programs that check a trade: Meteora quotes, a Raydium-to-Meteora round trip, settlement after any swap, and Phoenix margin. They do the arithmetic only. They read no pool, move no token and place no order.</p></div>
+  <img class="art" loading="lazy" src="benchmarks/crust-trading-art.webp" width="2000" height="1125" alt="Artwork: stacked purple and green price bins, with a loop of light passing through them and back">
+  <div class="scroll" id="trading-table"></div>
+  <p class="fine subfine">Meteora and Phoenix rows use code those teams publish, never a program on chain. &ldquo;Proved&rdquo; assumes one shared 128-bit division routine that was tested, not proved. Compute is the mean at everyday sizes. No team has reviewed or endorsed this.</p>
+</section>
+
+<section id="programs" aria-labelledby="h-programs">
+  <div class="head"><h2 id="h-programs">All 24 compiled programs</h2><p>Each run compiles every target three times, then looks for a smaller version. A program that grows past its baseline fails the run.</p></div>
   <div class="scroll" id="targets"></div>
 </section>
 
-<section id="checks" aria-labelledby="h-checks">
+<section class="alt" id="checks" aria-labelledby="h-checks">
   <div class="head"><h2 id="h-checks">Protocol checks</h2><p>Programs whose compiled bytes were compared with their rules on every path, under Crust's model and stated assumptions.</p></div>
   <div class="scroll" id="protocols"></div>
   <h3 class="subhead">Workflows</h3>
@@ -79,7 +87,7 @@
   <div class="scroll" id="workflows"></div>
 </section>
 
-<section class="alt" id="cards" aria-labelledby="h-cards">
+<section id="cards" aria-labelledby="h-cards">
   <div class="head"><h2 id="h-cards">Benchmark cards</h2><p>Drawn from committed receipts. A test fails if a receipt changes and its card does not. Keep the footer when you share one.</p></div>
   <div class="shots">
     <figure><a href="benchmarks/crust-headline.webp"><img loading="lazy" src="benchmarks/crust-headline.webp" width="2000" height="1125" alt="Crust 110.41 mean compute units against 139.86 for Rootbit 3.5"></a><figcaption>Finance suite against Rootbit 3.5</figcaption></figure>
@@ -90,10 +98,13 @@
     <figure><a href="benchmarks/crust-proofs.webp"><img loading="lazy" src="benchmarks/crust-proofs.webp" width="2000" height="1125" alt="Four programs checked on their compiled bytes"></a><figcaption>Programs checked on their compiled bytes</figcaption></figure>
     <figure><a href="benchmarks/crust-what-ran.webp"><img loading="lazy" src="benchmarks/crust-what-ran.webp" width="2000" height="1125" alt="Seven test runs and their results"></a><figcaption>Every run, its size and its result</figcaption></figure>
     <figure><a href="benchmarks/crust-social.webp"><img loading="lazy" src="benchmarks/crust-social.webp" width="2000" height="2000" alt="21% less compute than Rootbit 3.5, on average, across 14 finance operations"></a><figcaption>The finance mean, for sharing</figcaption></figure>
+    <figure><a href="benchmarks/crust-trading.webp"><img loading="lazy" src="benchmarks/crust-trading.webp" width="2000" height="1675" alt="Compute and size of nine trading programs, from 44 to 343 compute units"></a><figcaption>Nine trading checks: compute and size</figcaption></figure>
+    <figure><a href="benchmarks/crust-same-answers.webp"><img loading="lazy" src="benchmarks/crust-same-answers.webp" width="2000" height="1125" alt="45,531 cases beside Phoenix Rise, 44,136 beside Raydium and 20,519 beside Meteora"></a><figcaption>Crust beside code from Phoenix, Raydium and Meteora</figcaption></figure>
+    <figure><a href="benchmarks/crust-trading-art.webp"><img loading="lazy" src="benchmarks/crust-trading-art.webp" width="2000" height="1125" alt="Artwork of price bins with a loop of light passing through them"></a><figcaption>Artwork for the trading checks</figcaption></figure>
   </div>
 </section>
 
-<section id="report" aria-labelledby="h-report">
+<section class="alt" id="report" aria-labelledby="h-report">
   <div class="head"><h2 id="h-report">The full report</h2><p>This is <a href="https://github.com/Solizardking/Crust/blob/main/BENCHMARK.md">BENCHMARK.md</a> as it stands on main.</p></div>
   <article class="doc" id="doc"><p class="fine">Loading the report.</p></article>
 </section>
