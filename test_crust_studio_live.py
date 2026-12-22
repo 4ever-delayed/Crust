@@ -95,12 +95,12 @@ class CrustLivePlatformTests(unittest.TestCase):
     def test_oauth_and_trigger_config(self):
         with patch.dict(os.environ, {
             "GITHUB_CLIENT_ID": "Ov23libo01BDpRQa1Ufz",
-            "GITHUB_OAUTH_REDIRECT_URI": "https://studio.lean.trading/oauth/redirect",
+            "GITHUB_OAUTH_REDIRECT_URI": "https://studio.crust.trade/oauth/redirect",
             "TRIGGER_API_KEY": "tr_prod_sk_dummy",
         }, clear=False):
             oc = oauth_config()
             self.assertEqual(oc["client_id"], "Ov23libo01BDpRQa1Ufz")
-            self.assertEqual(oc["redirect_uri"], "https://studio.lean.trading/oauth/redirect")
+            self.assertEqual(oc["redirect_uri"], "https://studio.crust.trade/oauth/redirect")
             ts = trigger_status()
             self.assertTrue(ts["configured"])
             self.assertEqual(ts["mode"], "prod")

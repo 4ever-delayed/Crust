@@ -9,12 +9,14 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-# Install curl, git, bzip2, ca-certificates, and Node.js 22 (for LiteSVM replay) + Agave Solana CLI
+# Install curl, git, bzip2, ca-certificates, and Node.js 22 (for LiteSVM replay) + the Agave CLI.
+# Crust emits sBPF v3, which Agave CLIs before 4.x refuse to deploy.
 RUN apt-get update && apt-get install -y --no-install-recommends \
       bzip2 ca-certificates curl git jq gnupg \
     && curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
     && apt-get install -y --no-install-recommends nodejs \
-    && curl -sSfL https://release.anza.xyz/v2.2.14/solana-release-x86_64-unknown-linux-gnu.tar.bz2 -o /tmp/solana.tar.bz2 \
+    && curl -sSfL https://github.com/anza-xyz/agave/releases/download/v4.3.2/solana-release-x86_64-unknown-linux-gnu.tar.bz2 -o /tmp/solana.tar.bz2 \
+    && echo "5c9599d7fa397375df69d58e8d4f550ee45463dd6d1ecad9e5a1f053ce8e0933  /tmp/solana.tar.bz2" | sha256sum -c - \
     && mkdir -p /opt/solana \
     && tar -xjf /tmp/solana.tar.bz2 --strip-components=1 -C /opt/solana \
     && ln -sf /opt/solana/bin/solana /usr/local/bin/solana \

@@ -21,12 +21,12 @@ class Graphics(unittest.TestCase):
             self.assertTrue((ROOT / f"site/benchmarks/crust-{key}.webp").is_file(), key)
 
     def test_site_and_readme_match_the_rematch(self):
-        site = (ROOT / "site/index.html").read_text(encoding="utf-8")
+        site = (ROOT / "site/evidence.html").read_text(encoding="utf-8")
         match = render.receipt("finance-full-14-op-rematch")["accepted"]
         for name, row in match["per_operation"].items():
             cells = re.search(rf"\({row['opcode']}\)</td><td class=\"num[^>]*>([\d.]+)</td><td class=\"num\">([\d.]+)</td>", site)
             self.assertEqual(cells.groups(), (f"{row['crust']['mean']:.2f}", f"{row['rootbit']['mean']:.2f}"), name)
-        for page in ("site/index.html", "BENCHMARK.md"):
+        for page in ("site/evidence.html", "BENCHMARK.md"):
             text = (ROOT / page).read_text(encoding="utf-8")
             for value in match["mean_cu"].values():
                 self.assertIn(f"{value:.2f}", text, page)
@@ -42,9 +42,9 @@ class Graphics(unittest.TestCase):
         self.assertEqual(loop["lanes"]["finance-full"]["elf_sha256"], sha)
 
     def test_every_site_image_exists(self):
-        site = (ROOT / "site/index.html").read_text(encoding="utf-8")
-        for src in re.findall(r'<img[^>]* src="([^"]+)"', site):
-            self.assertTrue((ROOT / "site" / src).is_file(), src)
+        for page in (ROOT / "site").glob("*.html"):
+            for src in re.findall(r'<img[^>]* src="([^"]+)"', page.read_text(encoding="utf-8")):
+                self.assertTrue((ROOT / "site" / src).is_file(), f"{page.name}: {src}")
 
 
 if __name__ == "__main__":

@@ -13,7 +13,7 @@
   · <a href="#what-is-proved">증명된 내용</a>
   · <a href="#benchmarks">벤치마크</a>
   · <a href="../INDEX.md">문서</a>
-  · <a href="https://crust.lean.trading">웹사이트</a>
+  · <a href="https://crust.trade">웹사이트</a>
 </p>
 
 # Crust

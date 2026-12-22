@@ -14,7 +14,7 @@
   · <a href="#what-is-proved">What is proved</a>
   · <a href="#benchmarks">Benchmarks</a>
   · <a href="docs/INDEX.md">Docs</a>
-  · <a href="https://crust.lean.trading">Website</a>
+  · <a href="https://crust.trade">Website</a>
 </p>
 
 # Crust
@@ -58,7 +58,15 @@ VERIFIED: 3/3 obligations proved (model-level)
 
 ## Quickstart
 
-Run these from the repository root. You need Python 3.10 or newer. No wallet or RPC endpoint is needed.
+Install the `crust` command on Linux or macOS. Add `-s -- --lean` for proofs:
+
+```bash
+curl -fsSL https://install.crust.trade | sh
+```
+
+[`install.sh`](install.sh) works for the current user only, never uses sudo, and checks that the compiler reproduces a known program before it installs anything. Remove it with `-s -- --uninstall`. You can also try Crust in [Studio](https://studio.crust.trade), or connect an agent to `https://crust.trade/mcp` ([skill file](SKILL.md)).
+
+Or work from a checkout. Run these from the repository root. You need Python 3.10 or newer. No wallet or RPC endpoint is needed.
 
 **1. Check a spec.** This uses only the Python standard library.
 

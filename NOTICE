@@ -22,6 +22,9 @@ Third-party material in this repository
   raydium-io/raydium-cp-swap (Apache License 2.0), commit 3d69122. They are
   new code written from that source. sdk/raydium-cpmm-reference downloads and
   builds that crate; Raydium's source is not redistributed here.
+- site/fonts/inter.woff2 (Inter) and site/fonts/jetbrains-mono.woff2
+  (JetBrains Mono): SIL Open Font License 1.1, with the license texts beside
+  the files.
 - chains/demos/agent_permit.crust and compiler/sbpf_agent_permit.py restate
   the account layouts and the delegate rule of metaplex-foundation/mpl-agent
   (commit a46fba6) and metaplex-foundation/mpl-core (commit c85a8f2), both

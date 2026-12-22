@@ -17,7 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 PAGE = ROOT / "marketing" / "benchmarks.html"
 CARDS = ("headline", "per-operation", "progress", "social", "amm", "everyday-math", "proofs", "what-ran")
-SITE = ("headline", "per-operation", "progress", "amm", "everyday-math", "proofs")
+SITE = ("headline", "per-operation", "progress", "amm", "everyday-math", "proofs", "what-ran")
 OPS = {"Swap (input fee)": "Swap, input fee", "Swap (output fee)": "Swap, output fee"}
 
 
@@ -229,7 +229,7 @@ def share():
     """The 1200 x 630 link preview. It carries no benchmark number."""
     return card("og", "Built for Solana", 'Code without blind <span>trust.</span>',
                 '<p class="lead">A proof-oriented, Rust-inspired programming language for blockchains and financial systems.</p>',
-                "Independent project. Not affiliated with the Solana Foundation or Solana Labs. crust.lean.trading",
+                "Independent project. Not affiliated with the Solana Foundation or Solana Labs. crust.trade",
                 chip="Developer preview", cls="og")
 
 

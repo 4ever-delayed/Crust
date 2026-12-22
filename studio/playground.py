@@ -60,6 +60,7 @@ SBPF_EMITTERS = (
     "sbpf-pda-cpi",
     "sbpf-canary",
     "sbpf-anton",
+    "sbpf-draft-amm",
 )
 CHAIN_TARGETS = ("chain:solana", "chain:bitcoin", "chain:ethereum", "chain:zcash")
 
@@ -122,6 +123,9 @@ def _emit_sbpf(source: str, target: str) -> bytes:
     if target == "sbpf-anton":
         from compiler.sbpf_anton import compile_anton
         return compile_anton(source)
+    if target == "sbpf-draft-amm":
+        from compiler.sbpf_draft_amm import compile_draft_amm
+        return compile_draft_amm(source)
     raise ValueError(f"Unsupported sBPF target '{target}'.")
 
 
@@ -143,7 +147,7 @@ def compile_any(source: str, target: str) -> dict:
             "sha256": elf_info["sha256"],
             "elf": elf_info,
             "binary_b64": base64.b64encode(elf).decode("ascii"),
-            "warning": "Local fixture shape only — review before funding." if target in ("sbpf-payment", "sbpf-ctc1-vault") else None,
+            "warning": "Local fixture shape only — review before funding." if target in ("sbpf-payment", "sbpf-ctc1-vault", "sbpf-draft-amm") else None,
         }
 
     if target in ("ir-json", "python"):
