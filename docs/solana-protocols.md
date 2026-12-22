@@ -15,8 +15,8 @@ There is no wallet, public RPC or real money in any of them, and nothing was dep
 reviewed or endorsed this work, and none of it is a security audit.
 
 > [!IMPORTANT]
-> Crust is proprietary. Reading this repository is fine, but running it needs written permission. See the
-> [license](../LICENSE).
+> You may run these for free under the [evaluation license](../EVALUATION-LICENSE.md). Production use, real funds and
+> redistribution need written permission. The percolator-rattle repository has its own license.
 
 ## Run them
 

@@ -23,7 +23,7 @@ Crust es un lenguaje y un conjunto de herramientas para programas de Solana cuya
 Cada resultado incluye un recibo que indica qué se comprobó y qué no.
 
 > [!IMPORTANT]
-> Crust es una vista previa para desarrolladores y es software propietario. Puede leer este repositorio, pero para ejecutar o reutilizar el código necesita permiso por escrito. Consulte la [licencia](../../LICENSE).
+> Crust es una vista previa para desarrolladores y es software propietario. Cualquiera puede ejecutarlo gratis para evaluarlo, según la [licencia de evaluación](../../EVALUATION-LICENSE.md) (en inglés). El uso en producción, con fondos reales o la redistribución requieren permiso por escrito.
 
 ## Un ejemplo
 

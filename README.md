@@ -24,7 +24,7 @@ Crust is a language and toolchain for Solana programs whose rules you can check.
 Every result comes with a receipt that says what was checked and what was not.
 
 > [!IMPORTANT]
-> Crust is a developer preview and is proprietary. You can read this repository, but running or reusing the code needs written permission. See the [license](LICENSE).
+> Crust is a developer preview and is proprietary. Anyone may run it for free to evaluate it, under the [evaluation license](EVALUATION-LICENSE.md). Production use, real funds and redistribution need written permission.
 
 ## See it work
 
@@ -100,7 +100,7 @@ There is also a [simple-English quickstart](GETTING_STARTED.md), and a [runbook 
 
 ## Crust Model Check
 
-Run [Crust Model Check](https://github.com/marketplace/actions/crust-model-check) on each pull request. With permission to run Crust under the [license](https://github.com/Solizardking/Crust/blob/main/LICENSE), save this workflow as `.github/workflows/crust.yml` and replace `specs/payment.crust` with a file in your repository.
+Run [Crust Model Check](https://github.com/marketplace/actions/crust-model-check) on each pull request. The [evaluation license](https://github.com/Solizardking/Crust/blob/main/EVALUATION-LICENSE.md) covers trying it in your CI. Save this workflow as `.github/workflows/crust.yml` and replace `specs/payment.crust` with a file in your repository.
 
 ```yaml
 name: Crust Model Check
@@ -268,6 +268,6 @@ CI also runs [finance regression](https://github.com/Solizardking/Crust/actions/
 
 Ideas and bug reports are welcome in [issues](https://github.com/Solizardking/Crust/issues). Code contributions need a written agreement first, as explained in [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems privately through [SECURITY.md](SECURITY.md).
 
-Copyright © 2026 Solana Clawd. All rights reserved. Crust is proprietary, and public visibility is not a license to use it. Crust is independent of the Solana Foundation and Solana Labs.
+Copyright © 2026 Solana Clawd. All rights reserved. Crust is proprietary. The [evaluation license](EVALUATION-LICENSE.md) says what you may do for free, and the [license](LICENSE) covers everything else. Crust is independent of the Solana Foundation and Solana Labs.
 
 **Other languages:** [Deutsch](README.de.md) · [Español](docs/i18n/README.es.md) · [Français](docs/i18n/README.fr.md) · [中文](docs/i18n/README.zh-CN.md) · [日本語](docs/i18n/README.ja.md) · [한국어](docs/i18n/README.ko.md). Translations may lag behind this page.
