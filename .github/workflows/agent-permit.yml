@@ -12,7 +12,7 @@ on:
       - 'compiler/sbpf_finance_wide.py'
       - 'verify/agent_permit.py'
       - 'verify/x402_release.py'
-      - 'test_agent_permit.py'
+      - 'tests/test_agent_permit.py'
       - '.github/workflows/agent-permit.yml'
   workflow_dispatch:
 
@@ -40,5 +40,5 @@ jobs:
         run: |
           set -euo pipefail
           python -m pip install solders==0.29.0 z3-solver==5.5.0
-          python -m unittest test_agent_permit -v
+          python -m unittest tests.test_agent_permit -v
           python -m native.agent_permit --no-agave --out-dir "$RUNNER_TEMP/permit"

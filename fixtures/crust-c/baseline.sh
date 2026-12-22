@@ -14,7 +14,7 @@ lean="${CRUST_LEAN:-lean}"
 if grep -Eq 'sorryAx|native_decide|ofReduceBool' "$out/reference/model-axioms.txt"; then exit 1; fi
 CRUST_LEAN="$(command -v "$lean")"
 export CRUST_LEAN
-python3 -m unittest -v test_crust_c 2>&1 | tee "$out/reference/tests.txt"
+python3 -m unittest -v tests.test_crust_c 2>&1 | tee "$out/reference/tests.txt"
 if grep -Eq 'skipped' "$out/reference/tests.txt"; then
   echo "Crust-C tests were skipped, so the proof lane did not run" >&2; exit 1
 fi

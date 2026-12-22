@@ -12,7 +12,7 @@ on:
       - 'compiler/sbpf_wide_expr.py'
       - 'compiler/sbpf_finance_wide.py'
       - 'verify/wide_expr.py'
-      - 'test_token2022_payout.py'
+      - 'tests/test_token2022_payout.py'
       - '.github/workflows/token-2022-payout.yml'
   workflow_dispatch:
 
@@ -40,5 +40,5 @@ jobs:
         run: |
           set -euo pipefail
           python -m pip install solders==0.29.0 z3-solver==5.5.0
-          python -m unittest test_token2022_payout -v
+          python -m unittest tests.test_token2022_payout -v
           python -m native.token2022_payout --no-agave --out-dir "$RUNNER_TEMP/payout"

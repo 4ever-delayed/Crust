@@ -173,7 +173,7 @@ python3 -m native.finance_full_score fresh "$out/bin/rootbit/full.so" --seed 202
 # optional head to head, with the pinned Rootbit reference ELF:
 python3 -m native.finance_full_score fresh "$out/bin/rootbit/full.so" --seed 20261220 --count 28000 --rootbit "$ROOTBIT_ELF"
 python3 -m native.finance_full_score sweep "$out/bin/rootbit/full.so" --rootbit "$ROOTBIT_ELF" --seeds 20261220 1 777 424242 99991 --count 56000
-python3 -m unittest -v test_native_finance_full
+python3 -m unittest -v tests.test_native_finance_full
 ```
 
 ## Automated reference rebuild
