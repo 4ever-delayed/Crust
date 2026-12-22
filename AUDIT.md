@@ -77,6 +77,9 @@ The suite above passed on this revision. Agave, LiteSVM and E2B tests are opt-in
    - In public mode, loopback, private, link-local and unspecified addresses, `*.localhost`, `*.internal` and URLs with embedded credentials are now refused.
    - Local mode keeps `http://localhost` validators.
    - Regression tests cover both modes.
+6. **Deploy workflow split.** The build job has no secrets. The deploy job checks the build's SHA-256 before it reads the keypair, and each cluster gets only its own RPC secrets. Mainnet is closed until the owner creates the `solana-mainnet-beta` environment and sets `MAINNET_DEPLOY_ENABLED` there.
+7. **Container.** The image is pinned by digest, checks the SHA-256 of the Solana tools, installs hash-locked Python packages and runs as user 10001. Node.js and `curl | bash` are gone.
+8. **Installer.** Lean's version manager is a fixed release checked by SHA-256 before it runs, and Python packages are hash-locked.
 
 ### Open, for the auditor to assess
 
@@ -90,12 +93,9 @@ The suite above passed on this revision. Agave, LiteSVM and E2B tests are opt-in
    - Both are acceptable on loopback but not on a shared host. Recommendation: generate and sign client-side, and disable both routes in public mode.
 3. **DNS-based SSRF.** Fix 5 checks hostnames and IP literals but does not resolve names. A public hostname that resolves to a private address still passes. Recommendation: resolve, check and pin the address per request, or use an egress proxy.
 4. **Proxy header trust.** The public-mode same-origin check trusts `X-Forwarded-Host`. That is safe only if the hosting proxy overwrites the header, so confirm this for Render and Railway.
-5. **Container.** The image runs as root and installs Node.js via `curl | bash` from NodeSource. Recommendation: use a non-root `USER` and pinned packages or checksums.
-6. **Dependency pins.**
-   - `e2b-desktop>=2.0.0` and `cryptography>=44.0.0` in `e2b_runtime/requirements.txt` are open ranges.
-   - No requirements file uses hashes.
-   - Recommendation: pin exact versions with `--require-hashes`.
-7. **Mainnet deploy gate.** Mainnet deployment is gated only by typing `DEPLOY-MAINNET`. Recommendation: a protected GitHub environment with required reviewers for the deploy job.
+5. **Hosted app files are world-readable in the image.** The image runs as an unprivileged user and is pinned by digest and hash, but `COPY . /app` still ships tests and docs. Recommendation: copy only what Studio serves.
+6. **CI dependencies without hashes.** The image and the installer use hash-locked files. Most workflows still install `solders` and `z3-solver` by version only, and Lean from Ubuntu's `elan` package.
+7. **Generated deploy workflow.** `crustcli/github_ops.py` writes a workflow into users' repositories that still clones Crust's latest `main`, installs the latest Agave CLI and keeps the keypair in `/tmp`, all in the job that holds the key. It needs the same split and pins as `solana-deploy.yml`.
 8. **Reporting channel.** `SECURITY.md` names no concrete private channel. Recommendation: enable GitHub private vulnerability reporting before the audit starts.
 
 ## Suggested focus, in order

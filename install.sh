@@ -18,6 +18,9 @@ set -eu
 
 REPO="https://github.com/Solizardking/Crust"
 LEAN_TOOLCHAIN="leanprover/lean4:v4.36.0"
+# elan installs Lean. Its own install script always fetches the latest release, so
+# this installer downloads one fixed release and checks it instead.
+ELAN_VERSION="4.5.0"
 # The transfer program every correct install must reproduce, byte for byte.
 EXPECT_SHA="3dcd429c04de41885be6747ee3b79aa0c55a5a2dd14e0aae2d3753dea1f20793"
 EXPECT_BYTES=880
@@ -36,6 +39,9 @@ ok()   { printf '%s ok %s %s\n' "$GREEN" "$OFF" "$*"; }
 warn() { printf '%swarning:%s %s\n' "$BOLD" "$OFF" "$*" >&2; }
 die()  { printf '%serror:%s %s\n' "$RED" "$OFF" "$*" >&2; exit 1; }
 have() { command -v "$1" >/dev/null 2>&1; }
+
+# Downloads use HTTPS only, including after a redirect.
+fetch() { curl --proto '=https' --proto-redir '=https' --tlsv1.2 -fsSL --retry 3 "$1" -o "$2"; }
 
 usage() {
   cat <<'EOF'
@@ -74,9 +80,12 @@ guard_prefix() {
   esac
   case "$PREFIX" in
     *[!A-Za-z0-9_./@+-]*) die "--prefix may only use letters, digits and _ . / @ + -" ;;
+    */../*|*/..|*/./*|*/.|*//*) die "--prefix must be a plain path without . or .. parts." ;;
   esac
-  if [ "$PREFIX" = / ] || [ "$PREFIX" = "$HOME" ] || [ "$PREFIX" = "$HOME/" ]; then
-    die "Refusing to use $PREFIX as the install directory."
+  PREFIX=${PREFIX%/}
+  if [ -L "$PREFIX" ]; then die "$PREFIX is a symbolic link. Pass --prefix with a real directory."; fi
+  if [ -z "$PREFIX" ] || [ "$PREFIX" = "${HOME%/}" ]; then
+    die "Refusing to use ${PREFIX:-/} as the install directory."
   fi
   if [ -d "$PREFIX" ] && [ ! -f "$PREFIX/.crust-install" ] && [ -n "$(ls -A "$PREFIX")" ]; then
     die "$PREFIX already exists and was not made by this installer. Pass --prefix with another directory."
@@ -100,14 +109,19 @@ fetch_source() {
   if have git; then
     git init -q "$WORK/src"
     git -C "$WORK/src" remote add origin "$REPO"
-    git -C "$WORK/src" fetch -q --depth 1 origin "$REF" ||
+    GIT_TERMINAL_PROMPT=0 GIT_ALLOW_PROTOCOL=https git -C "$WORK/src" fetch -q --depth 1 origin "$REF" ||
       die "Could not download '$REF' from $REPO."
     git -C "$WORK/src" -c advice.detachedHead=false checkout -q FETCH_HEAD
     COMMIT=$(git -C "$WORK/src" rev-parse HEAD)
+    # A full commit ID names exact contents, so hold the download to it.
+    case "$REF" in
+      *[!0-9a-f]*) ;;
+      *) if [ ${#REF} -eq 40 ] && [ "$COMMIT" != "$REF" ]; then die "Asked for $REF but received $COMMIT."; fi ;;
+    esac
   else
     have curl || die "Install git or curl, then run this again."
     have tar || die "Install git or tar, then run this again."
-    curl -fsSL --retry 3 "$REPO/archive/$REF.tar.gz" -o "$WORK/src.tgz" ||
+    fetch "$REPO/archive/$REF.tar.gz" "$WORK/src.tgz" ||
       die "Could not download '$REF' from $REPO."
     mkdir "$WORK/src"
     tar -xzf "$WORK/src.tgz" --strip-components=1 -C "$WORK/src"
@@ -119,10 +133,29 @@ fetch_source() {
 install_lean() {
   if [ ! -x "$HOME/.elan/bin/elan" ] && ! have elan; then
     have curl || die "Lean needs curl to install."
-    step "Installing elan, the Lean version manager"
-    curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$WORK/elan-init.sh" ||
+    have tar || die "Lean needs tar to install."
+    case "$(uname -s)-$(uname -m)" in
+      Linux-x86_64)
+        host=x86_64-unknown-linux-gnu
+        want=797beeb1244d07a6887942f85b32b5c03339c5a69adbb24ffa6ca747eb6bd5e4 ;;
+      Linux-aarch64|Linux-arm64)
+        host=aarch64-unknown-linux-gnu
+        want=bcbd317af7c5b6a14c55cbaa601045f4bd2513ec36ae38cc0764bd894e270695 ;;
+      Darwin-x86_64)
+        host=x86_64-apple-darwin
+        want=bc2d0b6e303237480fe03080469f758748775a3f84d84c979e6ecce0517f425e ;;
+      Darwin-arm64)
+        host=aarch64-apple-darwin
+        want=168e74a381e01c4d6d322f04dc72ab08fec416cbfb3aaa7805f209231f61acf6 ;;
+      *) die "No checked Lean installer for this machine. Install elan yourself, then run this again." ;;
+    esac
+    step "Installing elan $ELAN_VERSION, the Lean version manager"
+    fetch "https://github.com/leanprover/elan/releases/download/v$ELAN_VERSION/elan-$host.tar.gz" "$WORK/elan.tgz" ||
       die "Could not download the Lean installer."
-    sh "$WORK/elan-init.sh" -y --no-modify-path --default-toolchain none >/dev/null ||
+    got=$(sha256 "$WORK/elan.tgz")
+    [ "$got" = "$want" ] || die "The Lean installer does not match its expected hash ($got). It was not run."
+    tar -xzf "$WORK/elan.tgz" -C "$WORK" elan-init
+    "$WORK/elan-init" -y --no-modify-path --default-toolchain none >/dev/null ||
       die "The Lean installer failed."
   fi
   ELAN="$HOME/.elan/bin/elan"
@@ -177,6 +210,9 @@ main() {
   esac
   PYTHON=$(find_python) || die "Crust needs Python 3.10 or newer. Install it, then run this again."
 
+  if [ "$(id -u)" = 0 ]; then warn "Running as root. Crust does not need it; a normal user account is safer."; fi
+
+  umask 022
   WORK=$(mktemp -d)
   trap 'rm -rf "$WORK"' EXIT
   trap 'exit 130' INT TERM
@@ -210,7 +246,7 @@ main() {
     step "Installing the replay and byte-check packages"
     if { [ -x "$PREFIX/venv/bin/python" ] || "$PYTHON" -m venv "$PREFIX/venv" >/dev/null 2>&1; } &&
        "$PREFIX/venv/bin/python" -m pip install --quiet --disable-pip-version-check --only-binary=:all: \
-         -r "$PREFIX/src/native/requirements-replay.txt" z3-solver==5.5.0 >"$WORK/pip.log" 2>&1; then
+         --require-hashes -r "$PREFIX/src/native/requirements-install.lock" >"$WORK/pip.log" 2>&1; then
       RUNTIME="$PREFIX/venv/bin/python"
       ok "solders and z3-solver, in a private environment"
     else

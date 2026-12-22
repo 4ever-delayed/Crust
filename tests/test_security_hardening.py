@@ -1,5 +1,6 @@
 """Regression tests for the audit-readiness hardening."""
 import os
+import re
 from pathlib import Path
 import unittest
 from unittest import mock
@@ -49,6 +50,53 @@ class WorkflowHardeningTests(unittest.TestCase):
             script = block.split("\n      - ")[0]
             with self.subTest(script=script[:60]):
                 self.assertNotIn("${{", script)
+
+    def test_deploy_secrets_stay_out_of_the_build_job(self):
+        text = (ROOT / ".github/workflows/solana-deploy.yml").read_text()
+        build, deploy = text.split("\n  deploy:\n")
+        self.assertNotIn("{{ secrets", build)
+        self.assertIn("environment: solana-${{ inputs.cluster }}", deploy)
+        self.assertIn("vars.MAINNET_DEPLOY_ENABLED", deploy)
+        self.assertLess(deploy.index("Refuse mainnet"), deploy.index("secrets."))
+        self.assertLess(deploy.index("sha256sum -c"), deploy.index("secrets."))
+
+
+class PinnedDownloadTests(unittest.TestCase):
+    def test_image_is_pinned_and_unprivileged(self):
+        text = (ROOT / "Dockerfile").read_text()
+        for line in text.splitlines():
+            if line.startswith("FROM "):
+                self.assertRegex(line, r"@sha256:[0-9a-f]{64}( AS \w+)?$")
+        self.assertIn("\nUSER 10001:10001\n", text)
+        self.assertIn("--require-hashes", text)
+        self.assertNotRegex(text, r"curl[^\n]*\|")
+        self.assertIn(".git", (ROOT / ".dockerignore").read_text().split())
+
+    def test_lock_files_match_their_inputs(self):
+        lock = (ROOT / "e2b_runtime/requirements.lock").read_text()
+        for line in (ROOT / "e2b_runtime/requirements.txt").read_text().split():
+            self.assertRegex(line, r"^[a-z0-9-]+==[0-9.]+$")
+            self.assertIn(line + " ", lock)
+        for name in ("e2b_runtime/requirements.lock", "native/requirements-install.lock"):
+            text = (ROOT / name).read_text()
+            for entry in text.replace("\\\n", " ").strip().splitlines():
+                self.assertIn("--hash=sha256:", entry, name)
+
+    def test_installer_checks_what_it_runs(self):
+        text = (ROOT / "install.sh").read_text()
+        self.assertEqual(text, (ROOT / "site/install.sh").read_text())
+        self.assertNotIn("elan-init.sh", text)
+        self.assertEqual(len(set(re.findall(r"want=([0-9a-f]{64})", text))), 4)
+        self.assertLess(text.index("It was not run."), text.index('"$WORK/elan-init" -y'))
+        self.assertIn("--require-hashes", text)
+        for line in text.splitlines():
+            if "curl " in line and not line.startswith("#") and "crust.trade" not in line and "die " not in line:
+                self.assertIn("--proto '=https'", line)
+
+    def test_solana_download_is_the_same_everywhere(self):
+        from scripts.fetch_solana import SHA256, VERSION
+        self.assertEqual(VERSION, "4.3.2")
+        self.assertRegex(SHA256, r"^[0-9a-f]{64}$")
 
 
 if __name__ == "__main__":

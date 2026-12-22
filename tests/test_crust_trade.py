@@ -131,9 +131,11 @@ class SiteFileTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as home:
             (Path(home) / "mine").mkdir()
             (Path(home) / "mine/keep.txt").write_text("x")
+            (Path(home) / "link").symlink_to(Path(home) / "mine")
             env = {"HOME": home, "PATH": "/usr/local/bin:/usr/bin:/bin"}
             for args in (["--prefix", home], ["--prefix", "relative"], ["--prefix", home + "/mine"],
                          ["--prefix", home + "/mine", "--uninstall"], ["--ref", "$(id)"], ["--ref", "--x"],
+                         ["--prefix", home + "/a/../mine"], ["--prefix", "/"], ["--prefix", home + "/link"],
                          ["--nope"]):
                 with self.subTest(args=args):
                     run = subprocess.run(["sh", script, *args], env=env, capture_output=True, text=True)
