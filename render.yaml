@@ -44,3 +44,6 @@ services:
         sync: false
       - key: GITHUB_CLIENT_SECRET
         sync: false
+      # Webhooks stay off until this is set, here and in the GitHub App.
+      - key: GITHUB_APP_WEBHOOK_SECRET
+        sync: false

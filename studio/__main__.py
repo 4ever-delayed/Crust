@@ -20,6 +20,7 @@ from crustcli.github_app import (
     handle_webhook,
     list_installed_repositories,
     oauth_config,
+    webhook_secret_set,
 )
 import secrets
 from studio.playground import crust_reference, studio_health
@@ -104,6 +105,12 @@ class LocalHandler(BaseHTTPRequestHandler):
         c = SimpleCookie()
         c.load(raw)
         return c[name].value if name in c else None
+
+    def _own_installations(self, installations) -> list[dict]:
+        """On the hosted Studio, a visitor sees only installations on their own GitHub account."""
+        sess = get_oauth_session(self._cookie("crust_gh_session"))
+        login = str((sess or {}).get("login") or "").lower()
+        return [i for i in installations or [] if login and str(i.get("account") or "").lower() == login]
 
     def _user_id(self) -> tuple[str, list[tuple[str, str]]]:
         uid = self._cookie("crust_uid")
@@ -222,13 +229,20 @@ class LocalHandler(BaseHTTPRequestHandler):
         if path == "/api/github/app":
             try:
                 info = get_app_info()
+                if self._public_mode():
+                    info["installations"] = self._own_installations(info.get("installations"))
                 info["oauth"] = oauth_config()
                 return self.json(200, info)
             except Exception as exc:
                 return self.json(502, {"error": str(exc)})
         if path == "/api/github/installations":
             try:
-                return self.json(200, list_installed_repositories())
+                if not self._public_mode():
+                    return self.json(200, list_installed_repositories())
+                sess = get_oauth_session(self._cookie("crust_gh_session"))
+                if not sess or not sess.get("login"):
+                    return self.json(401, {"error": "Sign in with GitHub to list your repositories."})
+                return self.json(200, list_installed_repositories(account=sess["login"]))
             except Exception as exc:
                 return self.json(502, {"error": str(exc)})
         if path == "/api/github/me":
@@ -328,14 +342,23 @@ class LocalHandler(BaseHTTPRequestHandler):
                     ("Set-Cookie", "crust_gh_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0")
                 ])
             if is_webhook:
+                if self._public_mode() and not webhook_secret_set():
+                    return self.json(503, {"error": "Webhooks are off: GITHUB_APP_WEBHOOK_SECRET is not set."})
                 event = self.headers.get("X-GitHub-Event", "ping")
                 sig = self.headers.get("X-Hub-Signature-256")
                 result = handle_webhook(event, body, raw_bytes, sig)
             else:
-                if path == "/api/github/push" and isinstance(body, dict) and not body.get("github_token"):
-                    sess = get_oauth_session(self._cookie("crust_gh_session"))
-                    if sess and sess.get("access_token"):
-                        body = dict(body, github_token=sess["access_token"])
+                if path == "/api/github/push" and isinstance(body, dict):
+                    token = body.get("github_token")
+                    token = token.strip() if isinstance(token, str) else ""
+                    if not token:
+                        sess = get_oauth_session(self._cookie("crust_gh_session"))
+                        token = (sess or {}).get("access_token") or ""
+                    # Without a token, push falls back to the server's own GitHub access.
+                    # That is right on your own machine and never right for a visitor.
+                    if not token and self._public_mode():
+                        raise PermissionError("Sign in with GitHub or enter your own token to push.")
+                    body = dict(body, github_token=token)
                 if path.startswith("/api/e2b/computer/") and isinstance(body, dict):
                     body = dict(body, _owner_id=uid)
                 result = dispatch(path, body)
