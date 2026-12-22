@@ -32,6 +32,11 @@ MAINNET_FALLBACK_RPC = "https://api.mainnet-beta.solana.com"
 MAINNET_FALLBACK_WSS = "wss://api.mainnet-beta.solana.com"
 
 CLUSTERS = ("edgenet", "devnet", "mainnet-beta")
+GENESIS = {
+    "edgenet": EDGENET_GENESIS,
+    "devnet": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+    "mainnet-beta": "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d",
+}
 B58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
 
 
@@ -657,6 +662,22 @@ def _find_solana_cli() -> str | None:
     return None
 
 
+def _require_cluster(cluster: str, rpc_url: str) -> None:
+    """Refuse a custom remote RPC that serves a different network than requested."""
+    if urlparse(rpc_url).hostname in ("127.0.0.1", "localhost"):
+        return
+    if rpc_call(cluster, "getGenesisHash", rpc_url_override=rpc_url) != GENESIS[cluster]:
+        raise ValueError(f"The custom RPC is not {cluster}. Nothing was deployed.")
+
+
+def _redact(text: str, *secrets: str) -> str:
+    """Drop RPC credentials and the buffer seed phrase from CLI output."""
+    for secret in secrets:
+        if secret:
+            text = text.replace(secret, "***")
+    return re.sub(r"(?m)^(?:[a-z]+ ){11,23}[a-z]+$", "[seed phrase removed]", text)
+
+
 def deploy_program(
     elf_bytes: bytes,
     cluster: str,
@@ -677,6 +698,8 @@ def deploy_program(
 
     rpc_url, _, headers, provider = _resolve_endpoint(cluster, rpc_url_override)
     cfg = cluster_config(cluster, rpc_url_override)
+    if rpc_url_override:
+        _require_cluster(cluster, rpc_url)
 
     # Effective RPC URL for solana CLI (supports ?api-key=... when Solana Tracker URL already includes it,
     # or header-based auth isn't needed for public/keyed URLs)
@@ -717,9 +740,9 @@ def deploy_program(
                 cmd += ["--program-id", str(prog_path)]
 
             proc = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
-            # Sanitize any access key out of output
-            stdout = proc.stdout.replace(tracker_key, "***") if tracker_key else proc.stdout
-            stderr = proc.stderr.replace(tracker_key, "***") if tracker_key else proc.stderr
+            query = urlparse(effective_cli_url).query
+            secrets = (effective_cli_url, query, *(v.partition("=")[2] for v in query.split("&")), tracker_key)
+            stdout, stderr = _redact(proc.stdout, *secrets), _redact(proc.stderr, *secrets)
             if proc.returncode != 0:
                 raise RuntimeError(f"solana program deploy failed (exit {proc.returncode}): {(stderr or stdout)[-1500:]}")
             parsed_out = {}

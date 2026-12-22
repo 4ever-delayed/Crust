@@ -13,7 +13,7 @@
   · <a href="#what-is-proved">证明了什么</a>
   · <a href="#benchmarks">基准测试</a>
   · <a href="../INDEX.md">文档</a>
-  · <a href="https://crust.lean.trading">网站</a>
+  · <a href="https://crust.trade">网站</a>
 </p>
 
 # Crust

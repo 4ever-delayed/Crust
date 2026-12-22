@@ -25,7 +25,7 @@ import secrets
 from studio.playground import crust_reference, studio_health
 from studio.service import dispatch, examples
 from studio.workbench import load_benchmarks
-from studio import hub
+from studio import gateway, hub
 
 BASE = Path(__file__).resolve().parent
 ROOT = BASE.parent
@@ -38,7 +38,7 @@ LARGE_BODY_ROUTES = {
     "/api/github/webhook", "/api/compile-native", "/api/e2b/run",
     "/api/e2b/computer/push", "/api/e2b/interpreter", "/api/pipeline",
     "/api/sbpf/disassemble", "/api/clawd/prove", "/api/solana/multisig-proposal",
-    "/api/pq/attest",
+    "/api/pq/attest", "/mcp",
 }
 MAX_LARGE_BODY = 524288
 STATIC = {
@@ -46,6 +46,8 @@ STATIC = {
     "/studio.css": ("studio.css", "text/css; charset=utf-8"),
     "/studio.js": ("studio.js", "text/javascript; charset=utf-8"),
     "/favicon.svg": ("favicon.svg", "image/svg+xml"),
+    "/fonts/inter.woff2": ("../site/fonts/inter.woff2", "font/woff2"),
+    "/fonts/jetbrains-mono.woff2": ("../site/fonts/jetbrains-mono.woff2", "font/woff2"),
 }
 POSTS = {
     "/api/payment",
@@ -137,6 +139,36 @@ class LocalHandler(BaseHTTPRequestHandler):
         host = self.headers.get("X-Forwarded-Host") or self.headers.get("Host") or ""
         return parsed.netloc == host
 
+    def _site(self) -> str:
+        override = getattr(self.server, "site", None)
+        if override:
+            return override
+        return gateway.site_for(self.headers.get("Host")) if self._public_mode() else "studio"
+
+    def _public_site(self, site: str, path: str):
+        status, body, headers = gateway.respond(site, path, self.headers.get("If-None-Match"))
+        self.send_response(status)
+        if status != 304:
+            self.send_header("Content-Length", str(len(body)))
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "strict-origin-when-cross-origin")
+        for key, value in headers:
+            self.send_header(key, value)
+        self.end_headers()
+        if self.command != "HEAD" and body:
+            self.wfile.write(body)
+
+    def _mcp_get(self, site: str):
+        """This server has no event stream. Send a browser to the setup guide."""
+        if "text/html" in (self.headers.get("Accept") or ""):
+            return self._redirect("/#agents" if site == "landing" else "https://crust.trade/#agents")
+        self.json(405, {"jsonrpc": "2.0", "id": None,
+                        "error": {"code": -32000, "message": "Send JSON-RPC with POST."}},
+                  [("Allow", "POST")])
+
+    def do_HEAD(self):
+        self.do_GET()
+
     def reply(self, status, payload, content_type, extra_headers=None):
         self.send_response(status)
         self.send_header("Content-Type", content_type)
@@ -147,14 +179,15 @@ class LocalHandler(BaseHTTPRequestHandler):
         self.send_header(
             "Content-Security-Policy",
             "default-src 'none'; script-src 'self'; style-src 'self'; "
-            "connect-src 'self'; img-src 'self' data: https://avatars.githubusercontent.com; "
+            "connect-src 'self'; font-src 'self'; img-src 'self' data: https://avatars.githubusercontent.com; "
             "frame-src https://*.e2b.app https://*.e2b.dev; "
             "base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
         )
         for k, v in (extra_headers or []):
             self.send_header(k, v)
         self.end_headers()
-        self.wfile.write(payload)
+        if self.command != "HEAD":
+            self.wfile.write(payload)
 
     def json(self, status, payload, extra_headers=None):
         self.reply(status, json.dumps(payload, ensure_ascii=True).encode(), "application/json", extra_headers)
@@ -164,6 +197,13 @@ class LocalHandler(BaseHTTPRequestHandler):
             return self.json(403, {"error": "Localhost host required."})
         parsed_req = urlparse(self.path)
         path = parsed_req.path
+        site = self._site()
+        if path == "/mcp" and site != "install":
+            return self._mcp_get(site)
+        if site != "studio" and path == "/api/health":
+            return self.json(200, {"status": "ok", "service": f"crust-{site}"})
+        if site != "studio":
+            return self._public_site(site, path)
         if path in hub.GET_ROUTES:
             try:
                 return self.json(200, hub.hub_get(path, parse_qs(parsed_req.query, keep_blank_values=True)))
@@ -246,6 +286,9 @@ class LocalHandler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = self.path.split("?", 1)[0]
+        site = self._site()
+        if site == "install" or (site == "landing" and path != "/mcp"):
+            return self.json(404, {"error": "Unknown route."})
         is_webhook = path == "/api/github/webhook"
         is_hub = path in hub.POST_ROUTES
         # Hub/MCP writes come from installed bots (no browser Origin header). A
@@ -273,7 +316,8 @@ class LocalHandler(BaseHTTPRequestHandler):
         try:
             body = json.loads(raw_bytes)
             hub_token = hub.token_from_headers(self.headers) if is_hub else None
-            hub_client = self.client_address[0] if self.client_address else "local"
+            hub_client = gateway.client_key(
+                self.headers, self.client_address[0] if self.client_address else "local")
             if path == "/mcp":
                 return self._mcp(body, hub_token, hub_client)
             if is_hub:
@@ -349,11 +393,14 @@ def main():
     parser.add_argument("--host", default=default_host)
     parser.add_argument("--port", type=int, default=default_port)
     parser.add_argument("--public", action="store_true", default=public_env)
+    parser.add_argument("--site", choices=gateway.SITES,
+                        help="always serve this site, instead of choosing by host name")
     args = parser.parse_args()
     if not 1 <= args.port <= 65535:
         parser.error("port must be between 1 and 65535")
     with ThreadingHTTPServer((args.host, args.port), LocalHandler) as server:
         server.public_mode = bool(args.public)
+        server.site = args.site
         mode = "public cloud" if server.public_mode else "local loopback"
         print(f"Crust Studio ({mode}): http://{args.host}:{server.server_port}", flush=True)
         try:

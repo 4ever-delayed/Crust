@@ -25,10 +25,12 @@
   </nav>
   <span class="pill mode" id="runtime-mode"><span class="dot" aria-hidden="true"></span>Checking runtime…</span>
   <span class="pill state" id="studio-status" aria-hidden="true">Ready</span>
-  <button id="wallet-connect-btn" class="primary wallet-btn" type="button">Connect Solana Wallet</button>
+  <button id="wallet-connect-btn" class="outline wallet-btn" type="button">Connect wallet</button>
   <button id="theme-toggle" class="outline icon-btn" type="button" title="Toggle Dark/Light Theme">☀ / ☾</button>
   <nav class="links" aria-label="Project">
-    <a href="https://crust.lean.trading" target="_blank" rel="noopener noreferrer">Site</a>
+    <a href="https://crust.trade" target="_blank" rel="noopener noreferrer">Site</a>
+    <a href="https://crust.trade/#install" target="_blank" rel="noopener noreferrer">Install</a>
+    <a href="https://crust.trade/#agents" target="_blank" rel="noopener noreferrer">MCP</a>
     <a href="https://github.com/Solizardking/Crust" target="_blank" rel="noopener noreferrer">GitHub</a>
     <a href="https://edgenet.solana.com/info.json" target="_blank" rel="noopener noreferrer">EdgeNet</a>
   </nav>
@@ -70,44 +72,17 @@
 </div>
 
 <main>
-  <section class="hero-grid">
-    <div class="hero-copy">
-      <span class="eyebrow-pill"><span class="dot-gold"></span>Live Studio · E2B Computer · Solana Native</span>
-      <h1>Code without<br>blind <span class="grad-trust">trust.</span></h1>
-      <p class="hero-lead">A proof-oriented, Rust-inspired programming language for blockchains and financial systems. Write Crust programs, compile native Solana sBPF ELFs, inspect AST &amp; Lean 4 obligations, boot an E2B Crust Computer, and deploy across EdgeNet, Devnet, and Mainnet.</p>
-      <div class="hero-ctas">
-        <a href="#editor-title" class="primary btn-link" id="hero-open-ide">Open Compiler Studio →</a>
-        <button id="hero-wallet-btn" class="outline" type="button">Connect Solana Wallet</button>
-        <button id="hero-boot-computer" class="outline" type="button">Boot Crust Computer</button>
-        <a href="https://github.com/Solizardking/Crust" target="_blank" rel="noopener noreferrer" class="outline btn-link">View GitHub</a>
-      </div>
-      <p class="hero-sub mono">crust compile stdlib/token.crust --target sbpf-token · 880 bytes · 95 CU · EdgeNet + Tatum Devnet + Solana Tracker Mainnet</p>
+  <section class="intro">
+    <div>
+      <h1>Write, check and compile <span class="grad-trust">Crust.</span></h1>
+      <p>You don't need a wallet to edit, check, compile or replay. Studio is a developer preview, and its programs are unaudited.</p>
     </div>
-    <div class="hero-card panel">
-      <div class="panel-top">
-        <span class="mono muted">unlock.crust</span>
-        <span class="mono muted">policy · Crust source</span>
-      </div>
-      <pre class="hero-code"><span class="kw">policy</span> unlock {
-  <span class="kw">chain</span> solana.edgenet;
-  <span class="kw">asset</span> sol;
-  <span class="kw">amount</span> <span class="num">1000000</span> lamports;
-  <span class="kw">recipient</span> quote;
-  <span class="kw">finality</span> finalized;
-  <span class="kw">bind</span> request;
-}</pre>
-      <div class="hero-trace-block">
-        <div class="hero-trace-head">
-          <span class="mono muted">SYNTHETIC FIXTURE TRACE · LIVE REPLAY</span>
-          <button id="edge-connect" class="outline mini-btn" type="button">Verify EdgeNet</button>
-        </div>
-        <div class="trace-row good"><span>exact payment</span><span class="mono">✓ fixture accepted</span></div>
-        <div class="trace-row reject"><span>wrong amount</span><span class="mono">✕ quote_mismatch</span></div>
-        <div class="trace-row reject"><span>replay</span><span class="mono">✕ already_consumed</span></div>
-        <div class="edge-mini" aria-live="polite">
-          <strong id="edge-state">EdgeNet not checked</strong>
-          <small id="edge-detail">Read-only genesis check · wnK3YuJP…</small>
-        </div>
+    <div class="intro-side">
+      <button id="hero-boot-computer" class="outline" type="button">Boot Crust Computer</button>
+      <button id="edge-connect" class="outline" type="button">Verify EdgeNet</button>
+      <div class="edge-mini" aria-live="polite">
+        <strong id="edge-state">EdgeNet not checked</strong>
+        <small id="edge-detail">Read-only genesis check · wnK3YuJP…</small>
       </div>
     </div>
   </section>
@@ -165,6 +140,7 @@
               <option value="sbpf-ctc1-vault">sbpf-ctc1-vault (PDA CPI Vault)</option>
               <option value="sbpf-pda-cpi">sbpf-pda-cpi (PDA + CPI Caller)</option>
               <option value="sbpf-anton">sbpf-anton (Anton AMM Trade)</option>
+              <option value="sbpf-draft-amm">sbpf-draft-amm (Draft AMM · 4,744 B)</option>
               <option value="sbpf-canary">sbpf-canary (sBPF Canary)</option>
             </optgroup>
             <optgroup label="Multi-Chain Verification Packages">
@@ -286,28 +262,28 @@
 
         <div class="panel pad-lg">
           <span class="badge-pill green-dot">Measured · All 14 operations · 9,952 B ELF</span>
-          <h3>Native finance vs Rootbit v2.5.0</h3>
+          <h3>Native finance vs Rootbit 3.5</h3>
           <table class="crust-table compact-table">
-            <thead><tr><th>OPERATION (OP)</th><th class="num-col">CRUST CU</th><th class="num-col">ROOTBIT CU</th><th class="num-col">LOWER</th></tr></thead>
+            <thead><tr><th>OPERATION (OP)</th><th class="num-col">CRUST CU</th><th class="num-col">ROOTBIT CU</th></tr></thead>
             <tbody>
-              <tr><td>Wallet (1)</td><td class="num-col mono accent-green">56.14</td><td class="num-col mono">112.27</td><td class="num-col mono">50%</td></tr>
-              <tr><td>Claim (2)</td><td class="num-col mono accent-green">118.07</td><td class="num-col mono">233.63</td><td class="num-col mono">49%</td></tr>
-              <tr><td>Swap, input fee (3)</td><td class="num-col mono accent-green">176.70</td><td class="num-col mono">416.42</td><td class="num-col mono">58%</td></tr>
-              <tr><td>Swap, output fee (4)</td><td class="num-col mono accent-green">172.69</td><td class="num-col mono">418.77</td><td class="num-col mono">59%</td></tr>
-              <tr><td>Add Liquidity (5)</td><td class="num-col mono accent-green">273.06</td><td class="num-col mono">471.80</td><td class="num-col mono">42%</td></tr>
-              <tr><td>Remove Liquidity (6)</td><td class="num-col mono accent-green">156.61</td><td class="num-col mono">251.88</td><td class="num-col mono">38%</td></tr>
-              <tr><td>Pump Curve (7)</td><td class="num-col mono accent-green">94.61</td><td class="num-col mono">465.69</td><td class="num-col mono">80%</td></tr>
-              <tr><td>Fee Schedule (8)</td><td class="num-col mono accent-green">125.69</td><td class="num-col mono">468.68</td><td class="num-col mono">73%</td></tr>
-              <tr><td>Vesting (9)</td><td class="num-col mono accent-green">52.57</td><td class="num-col mono">68.01</td><td class="num-col mono">23%</td></tr>
-              <tr><td>Vault Coverage (10)</td><td class="num-col mono accent-green">50.00</td><td class="num-col mono">53</td><td class="num-col mono">6%</td></tr>
-              <tr><td>Rent Transition (11)</td><td class="num-col mono accent-green">60.63</td><td class="num-col mono">73.72</td><td class="num-col mono">18%</td></tr>
-              <tr><td>Compute Budget (12)</td><td class="num-col mono accent-green">66.38</td><td class="num-col mono">95.21</td><td class="num-col mono">30%</td></tr>
-              <tr><td>Priority Cost (13)</td><td class="num-col mono accent-green">88.00</td><td class="num-col mono">120.50</td><td class="num-col mono">27%</td></tr>
-              <tr><td>Block Fit (14)</td><td class="num-col mono accent-green">54.40</td><td class="num-col mono">71.85</td><td class="num-col mono">24%</td></tr>
-              <tr><td><strong>All 140,000 cases</strong></td><td class="num-col mono accent-green"><strong>110.40</strong></td><td class="num-col mono"><strong>237.24</strong></td><td class="num-col mono accent-green"><strong>53.5%</strong></td></tr>
+              <tr><td>Wallet (1)</td><td class="num-col mono accent-green">56.13</td><td class="num-col mono">56.43</td></tr>
+              <tr><td>Claim (2)</td><td class="num-col mono accent-green">118.04</td><td class="num-col mono">119.19</td></tr>
+              <tr><td>Swap (input fee) (3)</td><td class="num-col mono accent-green">176.66</td><td class="num-col mono">200.52</td></tr>
+              <tr><td>Swap (output fee) (4)</td><td class="num-col mono accent-green">172.69</td><td class="num-col mono">202.42</td></tr>
+              <tr><td>Add Liquidity (5)</td><td class="num-col mono accent-green">273.95</td><td class="num-col mono">361.06</td></tr>
+              <tr><td>Remove Liquidity (6)</td><td class="num-col mono accent-green">156.79</td><td class="num-col mono">190.25</td></tr>
+              <tr><td>Pump Curve (7)</td><td class="num-col mono accent-green">94.35</td><td class="num-col mono">308.99</td></tr>
+              <tr><td>Fee Schedule (8)</td><td class="num-col mono accent-green">125.14</td><td class="num-col mono">152.15</td></tr>
+              <tr><td>Vesting (9)</td><td class="num-col mono">52.44</td><td class="num-col mono accent-green">51.25</td></tr>
+              <tr><td>Vault Coverage (10)</td><td class="num-col mono">50.00</td><td class="num-col mono">50.00</td></tr>
+              <tr><td>Rent Transition (11)</td><td class="num-col mono">60.65</td><td class="num-col mono accent-green">59.75</td></tr>
+              <tr><td>Compute Budget (12)</td><td class="num-col mono">66.46</td><td class="num-col mono accent-green">66.22</td></tr>
+              <tr><td>Priority Cost (13)</td><td class="num-col mono">88.00</td><td class="num-col mono accent-green">87.00</td></tr>
+              <tr><td>Block Fit (14)</td><td class="num-col mono">54.41</td><td class="num-col mono accent-green">52.86</td></tr>
+              <tr><td><strong>All 140,000 cases</strong></td><td class="num-col mono accent-green"><strong>110.41</strong></td><td class="num-col mono"><strong>139.86</strong></td></tr>
             </tbody>
           </table>
-          <blockquote class="scope-note">All 14 ops compile into one 9,952 B sBPF ELF (Rootbit: 10,248 B). On Rootbit's unmodified Rust harness (<code>decisions --full rootbit</code>, LiteSVM 0.18.1) over 140,000 cases: 140,000 wins, 0 ties, 0 losses; narrowest margin opcode 10 (50 vs 53 CU); plus 28,000 fresh seeded cases matching an independent big-integer reference. Development measurement on a pinned harness, not a leaderboard result; differential testing, not a formal proof; fixed lowering of a fixed source profile, not a general compiler; local LiteSVM only.</blockquote>
+          <blockquote class="scope-note">Mean compute units, lower is better. Rootbit 3.5 is lower on five operations, by 0.2 to 1.6 CU, and its program is smaller: 8,392 bytes against 9,952. We ran both sides on LiteSVM. This is a local measurement, not a leaderboard result or a proof.</blockquote>
           <button id="home-load-finance" class="outline" type="button">Load All-14 Finance Profile in Editor →</button>
         </div>
       </div>
@@ -680,7 +656,7 @@ print("Rendered all-14 Crust vs Rootbit CU benchmark chart (zero-based axis)!")<
     </section>
   </div>
 
-  <footer><span>Crust Studio · Native sBPF Compiler · E2B Crust Computer · Solana EdgeNet/Devnet/Mainnet Playground</span><span><a href="https://crust.lean.trading/compiler.html" target="_blank" rel="noopener noreferrer">Recorded Playground</a> · <a href="https://github.com/Solizardking/Crust/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">Security</a> · Crustaceans everywhere. 🦞</span></footer>
+  <footer><span>Crust Studio · Native sBPF Compiler · E2B Crust Computer · Solana EdgeNet/Devnet/Mainnet Playground</span><span><a href="https://crust.trade/compiler.html" target="_blank" rel="noopener noreferrer">Recorded Playground</a> · <a href="https://github.com/Solizardking/Crust/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">Security</a> · Crustaceans everywhere. 🦞</span></footer>
 </main>
 </body>
 </html>

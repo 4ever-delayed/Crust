@@ -43,6 +43,9 @@ permissions:
 jobs:
   compile-and-deploy:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash  # adds pipefail, so a failed command piped to tee fails the job
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -85,7 +88,9 @@ jobs:
 
       - name: Install Agave Solana CLI
         run: |
-          curl -sSfL https://release.anza.xyz/v2.2.14/solana-release-x86_64-unknown-linux-gnu.tar.bz2 -o /tmp/solana.tar.bz2
+          # Crust emits sBPF v3, which older CLIs refuse to deploy.
+          curl -sSfL https://github.com/anza-xyz/agave/releases/download/v4.3.2/solana-release-x86_64-unknown-linux-gnu.tar.bz2 -o /tmp/solana.tar.bz2
+          echo "5c9599d7fa397375df69d58e8d4f550ee45463dd6d1ecad9e5a1f053ce8e0933  /tmp/solana.tar.bz2" | sha256sum -c -
           mkdir -p "$HOME/.local/solana"
           tar -xjf /tmp/solana.tar.bz2 --strip-components=1 -C "$HOME/.local/solana"
           echo "$HOME/.local/solana/bin" >> "$GITHUB_PATH"
@@ -95,6 +100,7 @@ jobs:
           CLUSTER: ${{ github.event.inputs.cluster }}
           CONFIRM_MAINNET: ${{ github.event.inputs.confirm_mainnet }}
           SOLANA_DEPLOYER_KEYPAIR: ${{ secrets.SOLANA_DEPLOYER_KEYPAIR }}
+          CRUST_RPC_URL: ${{ secrets.CRUST_RPC_URL }}
           TATUM_DEVNET: ${{ secrets.TATUM_DEVNET }}
           TATUM_API_KEY: ${{ secrets.TATUM_API_KEY }}
           SOLANA_TRACKER_RPC_URL: ${{ secrets.SOLANA_TRACKER_RPC_URL }}
@@ -110,14 +116,18 @@ jobs:
           keyfile=$(mktemp)
           trap 'rm -f "$keyfile"' EXIT
           printf '%s' "$SOLANA_DEPLOYER_KEYPAIR" > "$keyfile"
-          EXTRA=""
+          EXTRA=()
           if [ "$CLUSTER" = "mainnet-beta" ] && [ "$CONFIRM_MAINNET" = "DEPLOY-MAINNET" ]; then
-            EXTRA="--confirm-mainnet"
+            EXTRA+=(--confirm-mainnet)
+          fi
+          # The deploy stops if this RPC is not really devnet.
+          if [ "$CLUSTER" = "devnet" ] && [ -n "${CRUST_RPC_URL:-}" ]; then
+            EXTRA+=(--rpc-url "$CRUST_RPC_URL")
           fi
           python3 -m crustcli solana deploy dist/program.so \
             --cluster "$CLUSTER" \
             --keypair "$keyfile" \
-            $EXTRA | tee dist/deploy-receipt.json
+            "${EXTRA[@]}" | tee dist/deploy-receipt.json
 
       - name: Upload compiled program & deployment receipt
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

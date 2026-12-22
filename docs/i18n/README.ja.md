@@ -13,7 +13,7 @@
   · <a href="#what-is-proved">証明の範囲</a>
   · <a href="#benchmarks">ベンチマーク</a>
   · <a href="../INDEX.md">ドキュメント</a>
-  · <a href="https://crust.lean.trading">ウェブサイト</a>
+  · <a href="https://crust.trade">ウェブサイト</a>
 </p>
 
 # Crust

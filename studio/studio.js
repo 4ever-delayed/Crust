@@ -972,8 +972,8 @@ function syncWalletUI() {
     if (!$("ms-authority").value.trim()) $("ms-authority").value = connectedWallet.pubkey;
     if (connectedWallet.secretArray) $("pg-keypair").value = JSON.stringify(connectedWallet.secretArray);
   } else {
-    btn.textContent = "Connect Solana Wallet";
-    if (heroBtn) heroBtn.textContent = "Connect Solana Wallet";
+    btn.textContent = "Connect wallet";
+    if (heroBtn) heroBtn.textContent = "Connect wallet";
     box.hidden = true;
     $("wallet-sign-output").hidden = true;
   }
@@ -1048,7 +1048,6 @@ function openWalletModal() {
 function closeWalletModal() { $("wallet-modal").hidden = true; }
 
 $("wallet-connect-btn").addEventListener("click", openWalletModal);
-$("hero-wallet-btn").addEventListener("click", openWalletModal);
 $("wallet-modal-close").addEventListener("click", closeWalletModal);
 $("wallet-modal").addEventListener("click", (e) => { if (e.target === $("wallet-modal")) closeWalletModal(); });
 $("wallet-cluster-select").addEventListener("change", () => runAction(refreshConnectedWalletBalance));

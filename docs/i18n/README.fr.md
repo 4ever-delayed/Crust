@@ -13,7 +13,7 @@
   · <a href="#what-is-proved">Ce qui est prouvé</a>
   · <a href="#benchmarks">Mesures</a>
   · <a href="../INDEX.md">Documentation</a>
-  · <a href="https://crust.lean.trading">Site web</a>
+  · <a href="https://crust.trade">Site web</a>
 </p>
 
 # Crust
