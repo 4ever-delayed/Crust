@@ -44,7 +44,7 @@
       <button id="wallet-modal-close" class="outline mini-btn" type="button" aria-label="Close wallet dialog">✕</button>
     </div>
     <div class="pad-box">
-      <p class="muted" style="margin-top:0">Connect a browser Solana wallet (Phantom, Solflare, Backpack, or Wallet Standard) or spin up a disposable Playground keypair for EdgeNet &amp; Tatum Devnet testing.</p>
+      <p class="muted" style="margin-top:0">Connect a browser Solana wallet (Phantom, Solflare, Backpack, or Wallet Standard) to read a balance or sign a message. Signing happens in the wallet. Studio never asks for a private key or seed phrase.</p>
       <div id="wallet-connected-box" class="wallet-connected-box" hidden>
         <div class="wallet-conn-head">
           <strong id="wallet-conn-provider" class="mono">Connected</strong>
@@ -65,8 +65,6 @@
         <pre id="wallet-sign-output" hidden></pre>
       </div>
       <div id="wallet-providers-list" class="wallet-list"></div>
-      <div class="wallet-divider"><span>OR DISPOSABLE TESTNET KEYPAIR</span></div>
-      <button id="wallet-ephemeral-btn" class="outline full-btn" type="button">Generate Ephemeral Playground Wallet (EdgeNet / Devnet)</button>
     </div>
   </div>
 </div>
@@ -81,8 +79,8 @@
       <button id="hero-boot-computer" class="outline" type="button">Boot Crust Computer</button>
       <button id="edge-connect" class="outline" type="button">Verify EdgeNet</button>
       <div class="edge-mini" aria-live="polite">
-        <strong id="edge-state">EdgeNet not checked</strong>
-        <small id="edge-detail">Read-only genesis check · wnK3YuJP…</small>
+        <strong id="edge-state">EdgeNet not verified</strong>
+        <small id="edge-detail">Studio shows it as connected only after its genesis hash matches wnK3YuJP…</small>
       </div>
     </div>
   </section>
@@ -183,6 +181,12 @@
               <button id="send-to-playground" class="primary" type="button" disabled>Open in Solana Playground →</button>
               <button id="e2b-compile-btn" class="outline" type="button">Compile in E2B Sandbox</button>
             </div>
+            <section id="evidence" class="evidence" aria-labelledby="evidence-title" hidden>
+              <div class="evidence-top"><h3 id="evidence-title">Evidence for this build</h3><button id="download-evidence" class="outline mini-btn" type="button">Download JSON</button></div>
+              <div id="evidence-cards" class="evidence-cards"></div>
+              <p id="evidence-stale" class="hint" hidden>The source has changed since this build. Compile again to refresh the evidence.</p>
+              <p class="hint">Evidence is tied to these exact bytes. A replay is a test, not a proof, and neither is a security audit.</p>
+            </section>
             <pre id="artifact-output">Pick a template and click "Compile Target" to emit a native Solana sBPF ELF (.so) or multi-chain verification package.</pre>
           </div>
           <div id="view-pipeline" class="view" hidden>
@@ -490,17 +494,14 @@ print("Rendered all-14 Crust vs Rootbit CU benchmark chart (zero-based axis)!")<
           <span id="pg-balance-badge" class="status">0 SOL</span>
         </div>
         <div class="controls">
-          <button id="pg-keygen" class="primary" type="button">Generate Ephemeral Keypair</button>
-          <button id="pg-balance" class="outline" type="button">Check Balance</button>
+          <button id="pg-balance" class="primary" type="button">Check Balance</button>
           <input id="pg-airdrop-sol" type="number" min="0.1" max="1000" step="0.5" value="2" class="text-input small mono" aria-label="Airdrop SOL amount">
           <button id="pg-airdrop" class="outline" type="button">Request Airdrop</button>
         </div>
         <div class="pad-box">
-          <label class="field-label" for="pg-pubkey">Deployer Public Key</label>
-          <input id="pg-pubkey" type="text" class="text-input full mono" placeholder="Generate a keypair or paste a Solana public key">
-          <label class="field-label" for="pg-keypair" style="margin-top:10px">Deployer Secret Keypair JSON (64-byte array — sent only to deploy endpoint, never stored)</label>
-          <textarea id="pg-keypair" class="mini-textarea mono" placeholder="[12, 34, ...]" spellcheck="false"></textarea>
-          <pre id="pg-wallet-log">Generate a disposable keypair for EdgeNet or Devnet testing.</pre>
+          <label class="field-label" for="pg-pubkey">Public address</label>
+          <input id="pg-pubkey" type="text" class="text-input full mono" placeholder="Connect a wallet or paste a public address">
+          <pre id="pg-wallet-log">Enter a public address to read its balance or ask a test faucet for SOL. Never paste a private key here.</pre>
         </div>
       </section>
     </div>
@@ -532,17 +533,15 @@ print("Rendered all-14 Crust vs Rootbit CU benchmark chart (zero-based axis)!")<
 
       <section class="panel">
         <div class="panel-top">
-          <h2>Deploy Native Crust sBPF Program (.so)</h2>
+          <h2>Deploy From Your Own Machine</h2>
           <span id="pg-deploy-badge" class="status">Ready</span>
         </div>
         <div class="controls">
-          <span id="pg-artifact-summary" class="muted mono">No compiled .so yet — deploy will compile current editor source using selected sBPF target.</span>
-          <label class="check-label" id="pg-mainnet-guard" hidden>
-            <input type="checkbox" id="pg-confirm-mainnet"> Confirm LIVE Mainnet-beta deploy
-          </label>
-          <button id="pg-deploy-btn" class="primary" type="button">Compile &amp; Deploy to Selected Cluster</button>
+          <span id="pg-artifact-summary" class="muted mono">No compiled .so yet. The editor source will be compiled for the selected target.</span>
+          <span id="pg-mainnet-guard" class="status caution" hidden>Mainnet is read-only</span>
+          <button id="pg-deploy-btn" class="primary" type="button">Prepare Deploy Commands</button>
         </div>
-        <div class="pad-box"><pre id="pg-deploy-output">Compile any native sBPF target (`sbpf-token`, `sbpf-hello`, `sbpf-counter`, `sbpf-lifecycle`, `sbpf-finance`, etc.) and deploy straight to EdgeNet, Devnet, or Mainnet-beta.</pre></div>
+        <div class="pad-box"><pre id="pg-deploy-output">Compile any native sBPF target (`sbpf-token`, `sbpf-hello`, `sbpf-counter`, `sbpf-lifecycle`, `sbpf-finance`, etc.) and get the exact commands to deploy it from your own machine. Studio checks the network first. It never signs or sends.</pre></div>
       </section>
     </div>
 

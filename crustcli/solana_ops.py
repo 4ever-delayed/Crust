@@ -168,7 +168,7 @@ def cluster_config(cluster: str, rpc_url_override: str | None = None) -> dict:
         "allow_airdrop": cluster in ("edgenet", "devnet"),
         "max_airdrop_sol": 1000 if cluster == "edgenet" else (5 if cluster == "devnet" else 0),
         "requires_mainnet_confirmation": cluster == "mainnet-beta",
-        "expected_genesis_hash": EDGENET_GENESIS if cluster == "edgenet" else None,
+        "expected_genesis_hash": GENESIS[cluster],
         "info_url": EDGENET_INFO_URL if cluster == "edgenet" else None,
     }
 
@@ -252,17 +252,32 @@ def fetch_edgenet_info(timeout: int = 10) -> dict:
     }
 
 
+def network_identity(cluster: str, rpc_url_override: str | None = None) -> dict:
+    """Ask the endpoint which network it serves. Only the pinned genesis hash counts as verified."""
+    expected = GENESIS[cluster] if cluster in GENESIS else None
+    if expected is None:
+        raise ValueError(f"Unsupported Solana cluster '{cluster}'.")
+    out = {"cluster": cluster, "expected_genesis": expected, "observed_genesis": None, "verified": False}
+    try:
+        out["observed_genesis"] = rpc_call(cluster, "getGenesisHash", rpc_url_override=rpc_url_override)
+    except Exception as exc:
+        return dict(out, status="unreachable", reason=str(exc))
+    out["verified"] = out["observed_genesis"] == expected
+    return dict(out, status="verified" if out["verified"] else "wrong_network",
+                reason=None if out["verified"] else f"This endpoint serves a different network, not {cluster}.")
+
+
 def cluster_info(cluster: str, rpc_url_override: str | None = None) -> dict:
     cfg = cluster_config(cluster, rpc_url_override)
     result = dict(cfg)
     try:
         if cfg["provider"] == "tatum-devnet":
             # Tatum free tier disallows JSON-RPC batch arrays (HTTP 402) and caps at 3 RPS.
-            # Two single calls (getEpochInfo + getVersion) stay under 3 RPS and return slot + version.
+            # Three single calls stay within that and return the genesis hash, slot and version.
+            genesis = rpc_call(cluster, "getGenesisHash", rpc_url_override=rpc_url_override)
             epoch = rpc_call(cluster, "getEpochInfo", [], rpc_url_override=rpc_url_override)
             version = rpc_call(cluster, "getVersion", [], rpc_url_override=rpc_url_override)
             slot = epoch.get("absoluteSlot") if isinstance(epoch, dict) else None
-            genesis = None
         else:
             genesis, version, slot, epoch = rpc_batch(
                 cluster,
@@ -277,13 +292,14 @@ def cluster_info(cluster: str, rpc_url_override: str | None = None) -> dict:
         result.update({
             "online": True,
             "genesis_hash": genesis,
-            "genesis_matches_pin": (genesis == EDGENET_GENESIS) if cluster == "edgenet" else True,
+            "genesis_matches_pin": genesis == GENESIS[cluster],
+            "verified": genesis == GENESIS[cluster],
             "version": version,
             "slot": slot,
             "epoch_info": epoch,
         })
     except Exception as exc:
-        result.update({"online": False, "rpc_error": str(exc)})
+        result.update({"online": False, "verified": False, "genesis_matches_pin": False, "rpc_error": str(exc)})
     if cluster == "edgenet":
         try:
             result["edgenet_info"] = fetch_edgenet_info()
@@ -408,6 +424,7 @@ def probe_all_clusters() -> dict:
             "slot": info.get("slot"),
             "version": info.get("version"),
             "genesis_matches_pin": info.get("genesis_matches_pin"),
+            "verified": bool(info.get("verified")),
             "error": info.get("rpc_error"),
         }
 
