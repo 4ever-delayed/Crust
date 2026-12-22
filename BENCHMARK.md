@@ -68,14 +68,15 @@ the v2.5.0 build on every case, but that build is no longer Rootbit's best.
   mean there was 154.41.
 - These are arithmetic workloads. They exclude signatures, token transfers and CPIs.
 
-### What the search found
+### What the loop has caught
 
-| Target | Today | Candidate | Behaviour check |
+| Target | Before | Now | What happened |
 | --- | ---: | ---: | --- |
-| `sbpf-ctc1-vault` | 2,216 B | 2,112 B (−4.7%) | Same results and CU on all 7 vault replay cases |
+| `sbpf-ctc1-vault` | 2,216 B | 1,600 B | [#143](https://github.com/Solizardking/Crust/pull/143) builds the vault address in. The baseline now refuses anything larger. |
 
-This is a lead, not a shipped change. It replaces two-slot constant loads with
-one-slot moves. The compiler still emits 2,216 bytes.
+The search first suggested 2,112 bytes. The compiler change went further. On the
+new program the search finds 8 more bytes, 1,592 B, with the same results and CU
+on all 7 replay cases. That is a lead, not a shipped change.
 
 ## The loop
 
@@ -137,9 +138,9 @@ python -m native.bench_loop gate --results /tmp/loop --transactions 100000
 
 - Replay is sampling. Zero wrong results means none on the inputs tried.
 - A candidate that passes replay can still be wrong on other inputs. The
-  optimizer on `main` has known bugs, fixed in
-  [#140](https://github.com/Solizardking/Crust/pull/140), so merge that before
-  using any candidate.
+  optimizer had such bugs until
+  [#140](https://github.com/Solizardking/Crust/pull/140), so review every
+  candidate.
 - Ten targets have no replay in the loop. Their candidates are marked `untested`.
 - GitHub pauses scheduled workflows after 60 days without repository activity.
 
