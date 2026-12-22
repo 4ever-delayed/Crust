@@ -50,10 +50,11 @@ a bytecode check.
 |-|-|-|
 | `model_proofs` | `lean-file` (a core-Lean file and its listed theorems), `crust-spec` (a Solana chain spec whose obligations `crust prove` discharges) | `proved`, `not_run`, `failed` |
 | `signature_conformance` | `registry-intent-vectors` (fixtures/pq-registry-intent-v1.json through `pq_registry.verify_all_and_advance`), `registry-v1-commitments` (fixtures/pq-key-registry-v1.json: records, commitments, inclusion proofs), `pq-shield-policy` (all inputs of `stdlib/pq.crust`), `pq-shield-detached` (`pq_shield.demo()` round trip) | `conformant`, `checked`, `tested`, `fail-closed`, `not_run`, `failed` |
-| `executable` | `sbpf-build` (build with an sbpf target, static size and CU via `verify/cu_report.py`), `sbpf-wide-expr-proof` (Z3 check that the bytes compute the source), `sbpf-verify-artifact` (`crust verify-artifact` with an ABI profile), `sbpf-pq-gate-proof` (Z3 check of an `sbpf-pq-gate` ELF against its source and a hand-written rule, `verify/pq_gate.py`), `sbpf-litesvm-cases` (the gate's exit paths in LiteSVM, with CU per path), `sbpf-lean-correspondence` (Z3 plus a LiteSVM grid that must equal a kernel-checked table in a Lean file), `size-budget` (byte sums against the 1232-byte packet), `devnet-tx` (a transaction signature, only ever `referenced`) | `symbolic-checked`, `replayed`, `measured`, `computed`, `referenced`, `not_run`, `failed` |
+| `executable` | `sbpf-build` (build with an sbpf target, static size and CU via `verify/cu_report.py`), `sbpf-wide-expr-proof` (Z3 check that the bytes compute the source), `sbpf-verify-artifact` (`crust verify-artifact` with an ABI profile), `sbpf-pq-gate-proof` (Z3 check of an `sbpf-pq-gate` ELF against its source and a hand-written rule, `verify/pq_gate.py`), `sbpf-litesvm-cases` (the gate's exit paths in LiteSVM, with CU per path), `sbpf-lean-correspondence` (Z3 plus a LiteSVM grid that must equal a kernel-checked table in a Lean file), `size-budget` (byte sums against the 1232-byte packet or, with `"limit": "tx-v1"`, a 4096-byte v1 transaction), `onchain-program` (a deployed program against a pinned SHA-256; reads a public RPC, only with `--online`), `devnet-tx` (a transaction signature, only ever `referenced`) | `symbolic-checked`, `replayed`, `matched`, `measured`, `computed`, `referenced`, `not_run`, `failed` |
 
-- **proved**: the static audit passed and Lean's kernel accepted the theorems, and
-  `#print axioms` names nothing beyond `propext`, `Classical.choice`, `Quot.sound`. For a
+- **proved**: the static audit passed, `leanchecker` replayed the compiled file through Lean's
+  kernel, and the theorems' axioms, read from that file by a separate process
+  (`prover/lean_audit.py`), are within `propext`, `Classical.choice`, `Quot.sound`. For a
   `crust-spec`, every obligation is proved and its recorded axioms are within those three.
 - The audit strips comments and strings and refuses `sorry`, `admit`, `axiom`,
   `native_decide`, `bv_decide`, `decide!`, `opaque`, `partial`, `unsafe`, `extern`,
@@ -64,8 +65,12 @@ a bytecode check.
   (for example, ML-DSA cases without the provider) or some were refused for a different
   reason than the reference gives.
 - **measured** is static: read from the ELF bytes, not timed on a validator.
+- **matched**: the program's bytes had the pinned hash at the recorded slot. Without `--online` the
+  item is `not_run`. The receipt records the upgrade authority: an upgradeable program can change.
 - **referenced**: Crust neither fetches nor re-executes a devnet transaction. The receipt
   records `fetched: false` and `re_executed: false`.
+- A claim is **partial** when its evidence is `fail-closed`, and the verdict is `incomplete` when
+  vectors were skipped for want of a provider.
 - **not_run** is never counted as passing. A missing Lean, ML-DSA provider or `z3-solver`
   produces `not_run` with the reason.
 
@@ -133,4 +138,7 @@ structural only; class separation across claims, verdicts and hashes are enforce
 - `sbpf-lean-correspondence` is executable evidence even though it names a Lean file: it checks
   that executed bytes reproduce the Lean file's table. The theorem that the Lean function matches
   the table is a separate `lean-file` item in `model_proofs`, and neither class cites the other.
-- The profile builds and measures; it never deploys, signs, sends or fetches a transaction.
+- The profile builds and measures; it never deploys, signs, sends or fetches a transaction. The
+  one network read is `onchain-program` with `--online`.
+- Checking a note elaborates its Lean files, and elaboration can run code. The verdict cannot be
+  faked that way, but the check is not a sandbox: run other people's notes in a container.

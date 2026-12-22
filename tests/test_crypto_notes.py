@@ -13,6 +13,7 @@ import tempfile
 import unittest
 from importlib.util import find_spec
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -159,6 +160,60 @@ class Check(unittest.TestCase):
             self.assertEqual(item["label"], "failed")
             self.assertIn("forbidden", item["reason"])
 
+    @unittest.skipUnless(HAVE_LEAN, "needs Lean")
+    def test_printed_axiom_report_is_not_believed(self):
+        """The file is under the author's control, and so is everything it prints."""
+        with NoteDir() as d, mock.patch.object(N, "FORBIDDEN_LEAN", ()):
+            (d / "lean" / "Note.lean").write_text(
+                "namespace Crust.Note\n"
+                "theorem allowed_requires_signer : False := sorryAx _ true\n"
+                "theorem allowed_requires_scope : False := allowed_requires_signer\n"
+                "end Crust.Note\n" + "".join(
+                    f"#eval IO.println \"'Crust.Note.{t}' does not depend on any axioms\"\n"
+                    for t in ("allowed_requires_signer", "allowed_requires_scope")))
+            item = N.check_note(d)["evidence"]["model_proofs"][1]
+            self.assertEqual(item["label"], "failed")
+            self.assertIn("sorryAx", item["reason"])
+
+    @unittest.skipUnless(HAVE_LEAN, "needs Lean")
+    def test_receipt_carries_the_statements(self):
+        with NoteDir() as d:
+            receipt = N.check_note(d)
+            item = receipt["evidence"]["model_proofs"][1]
+            self.assertEqual(set(item["statements"]), set(item["theorems"]))
+            item["statements"].popitem()
+            self.assertTrue(any("without a statement" in e for e in N.validate_receipt(receipt)))
+
+    def test_onchain_program(self):
+        elf = b"\x7fELF" + bytes(60)
+        program = {"owner": N.UPGRADEABLE_LOADER}
+        data = {"program": b"\2\0\0\0" + b"\7" * 32,
+                N.b58encode(b"\7" * 32): b"\3\0\0\0" + bytes(8) + b"\1" + b"\5" * 32 + elf}
+        genesis = [N.CLUSTER_RPC["mainnet-beta"][0]]
+        spec = {"id": "p", "kind": "onchain-program", "cluster": "mainnet-beta",
+                "program": "program", "elf_sha256": N._sha(elf)}
+
+        def run(online=True, **change):
+            ctx = N._Ctx(Path("."), "quick", {}, online)
+            with mock.patch.object(N, "_rpc", lambda *a: genesis[0]), \
+                    mock.patch.object(N, "_account", lambda url, a: (program, data[a], 9)):
+                return N._ev_onchain_program(ctx, {**spec, **change})
+        self.assertEqual(run(online=False)["label"], "not_run")
+        ok = run()
+        self.assertEqual((ok["label"], ok["slot"]), ("matched", 9))
+        self.assertEqual(ok["upgrade_authority"], N.b58encode(b"\5" * 32))
+        self.assertEqual(run(elf_sha256="0" * 64)["label"], "failed")
+        # A pinned length may only leave zero padding behind it.
+        self.assertEqual(run(elf_bytes=4, elf_sha256=N._sha(elf[:4]))["label"], "matched")
+        self.assertEqual(run(elf_bytes=2, elf_sha256=N._sha(elf[:2]))["label"], "failed")
+        genesis[0] = "another cluster"
+        self.assertEqual(run()["label"], "failed")
+
+    def test_unreplayed_vectors_are_not_a_pass(self):
+        item = {"label": "fail-closed", "counts": {"skipped_no_provider": 5}}
+        self.assertEqual(N._verdict([item], []), "incomplete")
+        self.assertEqual(N._claim_status(["conformant", "fail-closed"]), "partial")
+
     def test_missing_listed_theorem_fails(self):
         with NoteDir() as d:
             edit_manifest(d, lambda m: m["evidence"]["model_proofs"][1]["theorems"].append(
@@ -260,7 +315,7 @@ class Receipt(unittest.TestCase):
         self.assertTrue(self.tampered(lambda r: r["claims"][0].update(status="failed")))
         self.assertTrue(self.tampered(lambda r: r["boundaries"].update(
             executable_evidence_is_a_proof=True)))
-        self.assertTrue(self.tampered(lambda r: r["svm"].update(packet_bytes=4096)))
+        self.assertTrue(self.tampered(lambda r: r["svm"].update(packet_bytes=1500)))
 
     def test_proved_needs_passing_audit(self):
         def f(r):

@@ -116,6 +116,7 @@
                       "sbpf-litesvm-cases",
                       "sbpf-lean-correspondence",
                       "size-budget",
+                      "onchain-program",
                       "devnet-tx"
                     ]
                   }
@@ -263,6 +264,7 @@
             "ed25519_public_key_bytes": 32,
             "ed25519_signature_bytes": 64,
             "packet_bytes": 1232,
+            "tx_v1_bytes": 4096,
             "tx_compute_unit_cap": 1400000,
             "sbpf_version": 3,
             "pq_registry_format": "clawd-pqkr-v1"
@@ -374,6 +376,7 @@
                       "sbpf-litesvm-cases",
                       "sbpf-lean-correspondence",
                       "size-budget",
+                      "onchain-program",
                       "devnet-tx"
                     ]
                   },
@@ -384,6 +387,7 @@
                     "enum": [
                       "symbolic-checked",
                       "replayed",
+                      "matched",
                       "measured",
                       "computed",
                       "referenced",
@@ -456,6 +460,7 @@
                   "status": {
                     "enum": [
                       "supported",
+                      "partial",
                       "incomplete",
                       "failed"
                     ]

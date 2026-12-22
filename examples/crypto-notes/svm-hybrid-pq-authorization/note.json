@@ -117,11 +117,14 @@
       "evidence": [
         "hybrid-inline-exceeds-packet",
         "mldsa-key-exceeds-packet",
-        "intent-binding-fits"
+        "intent-binding-fits",
+        "hybrid-pair-fits-v1",
+        "fn-dsa-pair-exceeds-packet",
+        "fn-dsa-signature-fits"
       ],
       "id": "C8",
       "rests_on": [],
-      "text": "An Ed25519 + ML-DSA-44 signature pair (2,484 bytes) cannot travel inline in one 1232-byte packet, so the PQ signature must reach the verifier outside the transaction; an ML-DSA-44 key (1,312 bytes) does not fit either, while an Ed25519-signed intent binding of 176 bytes does.",
+      "text": "An Ed25519 + ML-DSA-44 signature pair (2,484 bytes) cannot travel in one 1,232-byte legacy or v0 packet, and an ML-DSA-44 key (1,312 bytes) does not fit either. A 4,096-byte v1 transaction has room for both pairs of keys and signatures (3,828 bytes) with 268 bytes left for everything else. An FN-DSA-512 signature (fn-dsa 0.4.0 format) fits the legacy packet if its key is already in an account.",
       "trusts": []
     },
     {
@@ -176,6 +179,18 @@
       "text": "Correspondence: the emitted bytes, executed in LiteSVM on all 512 rows, return exactly the codes in the Lean table that C10 checks against the Lean gateError; and Z3 finds no input with a 64-bit slot and cutover on which the bytes disagree with the rule.",
       "trusts": [
         "T7"
+      ]
+    },
+    {
+      "class": "executable",
+      "evidence": [
+        "registry-mainnet"
+      ],
+      "id": "C13",
+      "rests_on": [],
+      "text": "The PQ key registry program on Solana mainnet has exactly the pinned bytes. It stores commitments and verifies no PQ signature.",
+      "trusts": [
+        "T8"
       ]
     }
   ],
@@ -246,6 +261,46 @@
         "id": "intent-binding-fits",
         "kind": "size-budget",
         "limit": "packet"
+      },
+      {
+        "components": [
+          "ed25519-signature",
+          "ed25519-public-key",
+          "ml-dsa-44-signature",
+          "ml-dsa-44-public-key"
+        ],
+        "expect": "fits",
+        "id": "hybrid-pair-fits-v1",
+        "kind": "size-budget",
+        "limit": "tx-v1"
+      },
+      {
+        "components": [
+          "ed25519-signature",
+          "fn-dsa-512-signature",
+          "fn-dsa-512-public-key"
+        ],
+        "expect": "exceeds",
+        "id": "fn-dsa-pair-exceeds-packet",
+        "kind": "size-budget",
+        "limit": "packet"
+      },
+      {
+        "components": [
+          "ed25519-signature",
+          "fn-dsa-512-signature"
+        ],
+        "expect": "fits",
+        "id": "fn-dsa-signature-fits",
+        "kind": "size-budget",
+        "limit": "packet"
+      },
+      {
+        "cluster": "mainnet-beta",
+        "elf_sha256": "b0808be9a05a93c75ba270f90b47245cacabec06a1d10edfdf101de00fe7855d",
+        "id": "registry-mainnet",
+        "kind": "onchain-program",
+        "program": "4Qsunqiug2kSojoMWPPtnfShe7U3M3KiWmnBWPBrDkig"
       }
     ],
     "model_proofs": [
@@ -364,6 +419,10 @@
     {
       "id": "T7",
       "text": "For the PQ gate: compiler/sbpf_pq_gate.py's adapter (which account field feeds which fact), the sBPF and Clock model in verify/x402_release.py and verify/pq_gate.py, Z3, LiteSVM (solders 0.29.0) for executed runs, and the textual equality of the Lean gateError with codegen_lean's output (tests/test_pq_gate.py)."
+    },
+    {
+      "id": "T8",
+      "text": "The public RPC that served the account data. A dishonest RPC could return other bytes."
     }
   ]
 }

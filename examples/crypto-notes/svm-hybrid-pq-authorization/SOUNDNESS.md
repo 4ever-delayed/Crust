@@ -12,13 +12,14 @@ The evidence is kept in three classes that never support each other's claims. A 
 
 | Word | Meaning |
 |-|-|
-| proved | Lean's kernel accepted the named theorems; their axioms are within the three standard ones (propext, Classical.choice, Quot.sound). |
+| proved | Lean's kernel accepted the named theorems, replayed from the compiled file; their axioms are within the three standard ones (propext, Classical.choice, Quot.sound). |
 | conformant | Every vector was replayed and gave the expected result. |
 | checked | A program evaluated the property on every input of a finite domain; no theorem. |
 | tested | Run on some inputs. |
 | fail-closed | No vector was wrongly accepted, but some were not replayed (a provider is missing) or were refused for another reason than expected. |
 | symbolic-checked | A Z3 search over the bytecode model found no disagreeing input. Not a Lean proof; trusts the sBPF model and Z3. |
 | replayed | The ELF ran on concrete inputs (LiteSVM) with the expected results. |
+| matched | The program deployed at the named address had exactly the pinned bytes at the recorded slot. It says nothing about what those bytes do. |
 | measured | Read from the ELF bytes by a static tool (verify/cu_report.py); not a runtime measurement. |
 | computed | Computed from published sizes and SVM limits. |
 | not_run | The check did not run (a tool is missing); never counted as passing. |
@@ -49,9 +50,10 @@ The evidence is kept in three classes that never support each other's claims. A 
 | Claim | Word | Rests on | Evidence |
 |-|-|-|-|
 | C7. The arithmetic gate (hybrid_gate.crust) builds to a 552-byte sBPF v3 ELF with a static path of at most 52 instructions, far under the 1.4M CU transaction cap, and its bytes compute the Crust source on every modelled input. | measured, symbolic-checked | T6 | `gate-elf`, `gate-matches-source` |
-| C8. An Ed25519 + ML-DSA-44 signature pair (2,484 bytes) cannot travel inline in one 1232-byte packet, so the PQ signature must reach the verifier outside the transaction; an ML-DSA-44 key (1,312 bytes) does not fit either, while an Ed25519-signed intent binding of 176 bytes does. | computed |  | `hybrid-inline-exceeds-packet`, `mldsa-key-exceeds-packet`, `intent-binding-fits` |
+| C8. An Ed25519 + ML-DSA-44 signature pair (2,484 bytes) cannot travel in one 1,232-byte legacy or v0 packet, and an ML-DSA-44 key (1,312 bytes) does not fit either. A 4,096-byte v1 transaction has room for both pairs of keys and signatures (3,828 bytes) with 268 bytes left for everything else. An FN-DSA-512 signature (fn-dsa 0.4.0 format) fits the legacy packet if its key is already in an account. | computed |  | `hybrid-inline-exceeds-packet`, `mldsa-key-exceeds-packet`, `intent-binding-fits`, `hybrid-pair-fits-v1`, `fn-dsa-pair-exceeds-packet`, `fn-dsa-signature-fits` |
 | C11. The PQ gate builds with the native sBPF v3 compiler to a small read-only ELF with a static bound far under the 1.4M CU cap; on every modelled input (all account fields, the 32-byte intent, 64-bit slot and cutover) its exit code equals gateError from program.crust and a hand-written copy of the rule, it changes no account and calls only the Clock; in LiteSVM each exit path returns the expected code, with the CU recorded per path. | measured, replayed, symbolic-checked | T7 | `pq-gate-elf`, `pq-gate-matches-source`, `pq-gate-litesvm` |
 | C12. Correspondence: the emitted bytes, executed in LiteSVM on all 512 rows, return exactly the codes in the Lean table that C10 checks against the Lean gateError; and Z3 finds no input with a 64-bit slot and cutover on which the bytes disagree with the rule. | symbolic-checked | T7 | `pq-gate-correspondence` |
+| C13. The PQ key registry program on Solana mainnet has exactly the pinned bytes. It stores commitments and verifies no PQ signature. | matched | T8 | `registry-mainnet` |
 
 ## Evidence
 
@@ -87,6 +89,103 @@ The evidence is kept in three classes that never support each other's claims. A 
 | `hybrid-inline-exceeds-packet` | size-budget | computed | ed25519-signature 64 + ml-dsa-44-signature 2420 = 2484 bytes, exceeds the 1232-byte packet |
 | `mldsa-key-exceeds-packet` | size-budget | computed | ml-dsa-44-public-key 1312 = 1312 bytes, exceeds the 1232-byte packet |
 | `intent-binding-fits` | size-budget | computed | ed25519-signature 64 + ed25519-public-key 32 + bytes:32 32 + bytes:32 32 + bytes:16 16 = 176 bytes, fits the 1232-byte packet |
+| `hybrid-pair-fits-v1` | size-budget | computed | ed25519-signature 64 + ed25519-public-key 32 + ml-dsa-44-signature 2420 + ml-dsa-44-public-key 1312 = 3828 bytes, fits the 4096-byte tx-v1 |
+| `fn-dsa-pair-exceeds-packet` | size-budget | computed | ed25519-signature 64 + fn-dsa-512-signature 666 + fn-dsa-512-public-key 897 = 1627 bytes, exceeds the 1232-byte packet |
+| `fn-dsa-signature-fits` | size-budget | computed | ed25519-signature 64 + fn-dsa-512-signature 666 = 730 bytes, fits the 1232-byte packet |
+| `registry-mainnet` | onchain-program | matched | mainnet-beta `4Qsunqiug2kSojoMWPPtnfShe7U3M3KiWmnBWPBrDkig`, SHA-256 `b0808be9a05a93c75ba270f90b47245cacabec06a1d10edfdf101de00fe7855d`, read at slot 484764070; upgradeable by `7Kzv9sd4nPDQuRYV9LohTCbrV2ecyJvsn51Cf13nbexg` |
+
+### Statements
+
+As Lean's kernel holds them, printed from the compiled file. Read these, not the theorem names.
+
+```lean
+Crust.SvmHybrid.requires_pq :
+  ∀ {m : Crust.SvmHybrid.Mode} {s : Crust.SvmHybrid.Suite} {a b : Crust.SvmHybrid.Scope}
+    {e : Crust.SvmHybrid.Evidence}, Crust.SvmHybrid.accepts m s a b e → Eq e.pqValid Bool.true
+Crust.SvmHybrid.requires_ed25519 :
+  ∀ {m : Crust.SvmHybrid.Mode} {s : Crust.SvmHybrid.Suite} {a b : Crust.SvmHybrid.Scope}
+    {e : Crust.SvmHybrid.Evidence},
+    Crust.SvmHybrid.accepts m s a b e → And (Eq e.edPresent Bool.true) (Eq e.edValid Bool.true)
+Crust.SvmHybrid.requires_scope :
+  ∀ {m : Crust.SvmHybrid.Mode} {s : Crust.SvmHybrid.Suite} {a b : Crust.SvmHybrid.Scope}
+    {e : Crust.SvmHybrid.Evidence}, Crust.SvmHybrid.accepts m s a b e → Eq a b
+Crust.SvmHybrid.live_rejected :
+  ∀ {s : Crust.SvmHybrid.Suite} {a b : Crust.SvmHybrid.Scope} {e : Crust.SvmHybrid.Evidence},
+    Not (Crust.SvmHybrid.accepts Crust.SvmHybrid.Mode.live s a b e)
+Crust.SvmHybrid.unsupported_rejected :
+  ∀ {m : Crust.SvmHybrid.Mode} {a b : Crust.SvmHybrid.Scope} {e : Crust.SvmHybrid.Evidence},
+    Not (Crust.SvmHybrid.accepts m Crust.SvmHybrid.Suite.unsupported a b e)
+Crust.SvmHybrid.no_pq_only :
+  ∀ {m : Crust.SvmHybrid.Mode} {s : Crust.SvmHybrid.Suite} {a b : Crust.SvmHybrid.Scope}
+    (pq ed : Bool),
+    Not (Crust.SvmHybrid.accepts m s a b { pqValid := pq, edPresent := Bool.false, edValid := ed })
+Crust.SvmHybrid.no_classical_only :
+  ∀ {m : Crust.SvmHybrid.Mode} {s : Crust.SvmHybrid.Suite} {a b : Crust.SvmHybrid.Scope}
+    (present valid : Bool),
+    Not
+      (Crust.SvmHybrid.accepts m s a b
+        { pqValid := Bool.false, edPresent := present, edValid := valid })
+Crust.SvmHybrid.gate_one_iff :
+  ∀ (f s p e v : Bool),
+    Iff (Eq (Crust.SvmHybrid.gate f.toNat s.toNat p.toNat e.toNat v.toNat) 1)
+      (And (Eq f Bool.true)
+        (And (Eq s Bool.true) (And (Eq p Bool.true) (And (Eq e Bool.true) (Eq v Bool.true)))))
+Crust.PqShield.requires_pq :
+  ∀ {m : Crust.PqShield.Mode} {s : Crust.PqShield.Suite} {e i : Crust.PqShield.Scope} {p c v : Prop},
+    Crust.PqShield.accepts m s e i p c v → p
+Crust.PqShield.requires_scope :
+  ∀ {m : Crust.PqShield.Mode} {s : Crust.PqShield.Suite} {e i : Crust.PqShield.Scope} {p c v : Prop},
+    Crust.PqShield.accepts m s e i p c v → Eq e i
+Crust.PqShield.hybrid_requires_both :
+  ∀ {m : Crust.PqShield.Mode} {e i : Crust.PqShield.Scope} {p c v : Prop},
+    Crust.PqShield.accepts m Crust.PqShield.Suite.hybrid e i p c v → And p (And c v)
+Crust.PqShield.live_rejected :
+  ∀ {s : Crust.PqShield.Suite} {e i : Crust.PqShield.Scope} {p c v : Prop},
+    Not (Crust.PqShield.accepts Crust.PqShield.Mode.live s e i p c v)
+Crust.PqShield.unsupported_rejected :
+  ∀ {m : Crust.PqShield.Mode} {e i : Crust.PqShield.Scope} {p c v : Prop},
+    Not (Crust.PqShield.accepts m Crust.PqShield.Suite.unsupported e i p c v)
+Crust.SvmPqGate.classical_alone_denied :
+  ∀ (e r : Bool) (s c : Nat), Eq (Crust.SvmPqGate.authorize Bool.false e r s c) Bool.false
+Crust.SvmPqGate.unregistered_denied :
+  ∀ (p e : Bool) (s c : Nat), Eq (Crust.SvmPqGate.authorize p e Bool.false s c) Bool.false
+Crust.SvmPqGate.hybrid_before_cutover :
+  ∀ (s c : Nat),
+    instLTNat.lt s c → Eq (Crust.SvmPqGate.authorize Bool.true Bool.false Bool.true s c) Bool.false
+Crust.SvmPqGate.pq_only_after_cutover :
+  ∀ (s c : Nat),
+    instLENat.le c s → Eq (Crust.SvmPqGate.authorize Bool.true Bool.false Bool.true s c) Bool.true
+Crust.SvmPqGate.digest_binding :
+  ∀ (p e r o k : Bool) (s c : Nat), Ne (Crust.SvmPqGate.gateError p e r Bool.false o k s c) 0
+Crust.SvmPqGate.owner_binding :
+  ∀ (p e r d k : Bool) (s c : Nat), Ne (Crust.SvmPqGate.gateError p e r d Bool.false k s c) 0
+Crust.SvmPqGate.key_binding :
+  ∀ (p e r d o : Bool) (s c : Nat), Ne (Crust.SvmPqGate.gateError p e r d o Bool.false s c) 0
+Crust.SvmPqGate.accepted_iff :
+  ∀ (p e r d o k : Bool) (s c : Nat),
+    Iff (Eq (Crust.SvmPqGate.gateError p e r d o k s c) 0)
+      (And (Eq d Bool.true)
+        (And (Eq o Bool.true)
+          (And (Eq k Bool.true) (Eq (Crust.SvmPqGate.authorize p e r s c) Bool.true))))
+Crust.SvmPqGate.gate_classical_alone_denied :
+  ∀ (e r d o k : Bool) (s c : Nat), Ne (Crust.SvmPqGate.gateError Bool.false e r d o k s c) 0
+Crust.SvmPqGate.gate_unregistered_denied :
+  ∀ (p e d o k : Bool) (s c : Nat), Ne (Crust.SvmPqGate.gateError p e Bool.false d o k s c) 0
+Crust.SvmPqGate.gate_hybrid_before_cutover :
+  ∀ (d o k : Bool) (s c : Nat),
+    instLTNat.lt s c → Ne (Crust.SvmPqGate.gateError Bool.true Bool.false Bool.true d o k s c) 0
+Crust.SvmPqGate.authorize64_eq :
+  ∀ (p e r : Bool) (s c : BitVec 64),
+    Eq (Crust.SvmPqGate.authorize64 p e r s c) (Crust.SvmPqGate.authorize p e r s.toNat c.toNat)
+Crust.SvmPqGate.observed_matches_gateError :
+  Eq
+    (Crust.SvmPqGate.observed.all fun x =>
+      Crust.SvmPqGate.observed_matches_gateError.match_1 (fun x => Bool) x fun p e r d o k s c code =>
+        instBEqOfDecidableEq.beq (Crust.SvmPqGate.gateError p e r d o k s c) code)
+    Bool.true
+Crust.SvmPqGate.observed_length :
+  Eq Crust.SvmPqGate.observed.length 512
+```
 
 ## Assumptions
 
@@ -103,10 +202,11 @@ The evidence is kept in three classes that never support each other's claims. A 
 - **T5.** The vendored vector files, pinned by SHA-256 in note.json.
 - **T6.** The sbpf-wide-expr compiler, verify/cu_report.py, and for the bytecode check verify/wide_expr.py's sBPF model with Z3.
 - **T7.** For the PQ gate: compiler/sbpf_pq_gate.py's adapter (which account field feeds which fact), the sBPF and Clock model in verify/x402_release.py and verify/pq_gate.py, Z3, LiteSVM (solders 0.29.0) for executed runs, and the textual equality of the Lean gateError with codegen_lean's output (tests/test_pq_gate.py).
+- **T8.** The public RPC that served the account data. A dishonest RPC could return other bytes.
 
 ## Running the checks
 
     ./check.sh quick   # every check that can run here; missing tools are not_run
     ./check.sh full    # the same, and fails unless every check ran
 
-Toolchain of this receipt: Python 3.12.16, Lean 4.36.0, ML-DSA provider present, z3 present.
+Toolchain of this receipt: Python 3.13.18, Lean 4.36.0, ML-DSA provider present, z3 present.
