@@ -1,0 +1,523 @@
+{
+  "assumptions": [
+    {
+      "id": "A1",
+      "text": "The verifiers' booleans (pqValid, edPresent, edValid, scopeMatches) are computed over the exact intent bytes and the enrolled keys; the model takes them as inputs."
+    },
+    {
+      "id": "A2",
+      "text": "ML-DSA-44 (FIPS 204) and Ed25519 (RFC 8032) are unforgeable; the PQ key registry's SHA-256 commitments bind."
+    }
+  ],
+  "boundaries": {
+    "devnet_references_were_fetched": false,
+    "executable_evidence_is_a_proof": false,
+    "model_proofs_cover_bytecode": false,
+    "signature_conformance_is_onchain_verification": false
+  },
+  "claims": [
+    {
+      "class": "model_proofs",
+      "evidence": [
+        "policy-spec",
+        "policy-lean"
+      ],
+      "id": "C1",
+      "labels": [
+        "proved",
+        "proved"
+      ],
+      "rests_on": [
+        "A1"
+      ],
+      "status": "supported",
+      "text": "In the model, an authorization is accepted only in fixture mode, for the enrolled scope, with a valid ML-DSA-44 signature and a present, valid Ed25519 signature; PQ-only and Ed25519-only inputs are refused.",
+      "trusts": [
+        "T1",
+        "T2"
+      ]
+    },
+    {
+      "class": "model_proofs",
+      "evidence": [
+        "pq-shield-lean"
+      ],
+      "id": "C2",
+      "labels": [
+        "proved"
+      ],
+      "rests_on": [],
+      "status": "supported",
+      "text": "The existing PqShield model already requires PQ, the scope, and both signatures under the hybrid suite.",
+      "trusts": [
+        "T1"
+      ]
+    },
+    {
+      "class": "model_proofs",
+      "evidence": [
+        "policy-lean"
+      ],
+      "id": "C3",
+      "labels": [
+        "proved"
+      ],
+      "rests_on": [],
+      "status": "supported",
+      "text": "Over Nat, the gate arithmetic of program.crust equals 1 on 0/1 flags exactly when all five flags are 1.",
+      "trusts": [
+        "T1"
+      ]
+    },
+    {
+      "class": "signature_conformance",
+      "evidence": [
+        "pq-shield-policy"
+      ],
+      "id": "C4",
+      "labels": [
+        "checked"
+      ],
+      "rests_on": [],
+      "status": "supported",
+      "text": "On every input, stdlib/pq.crust accepts a hybrid detached check only with both signatures, in fixture mode, in scope, and never offers live payment or encryption.",
+      "trusts": [
+        "T3"
+      ]
+    },
+    {
+      "class": "signature_conformance",
+      "evidence": [
+        "pq-shield-detached"
+      ],
+      "id": "C5",
+      "labels": [
+        "not_run"
+      ],
+      "rests_on": [
+        "A2"
+      ],
+      "status": "incomplete",
+      "text": "pq_shield.py verifies a fresh hybrid round trip and refuses a missing PQ signature, a missing Ed25519 signature and a changed request.",
+      "trusts": [
+        "T3",
+        "T4"
+      ]
+    },
+    {
+      "class": "signature_conformance",
+      "evidence": [
+        "registry-v1",
+        "registry-intents"
+      ],
+      "id": "C6",
+      "labels": [
+        "conformant",
+        "fail-closed"
+      ],
+      "rests_on": [
+        "A2"
+      ],
+      "status": "supported",
+      "text": "Crust decodes PQ key registry v1 records and inclusion proofs as the registry's vectors do, and never accepts a registry intent that the reference verifier rejects.",
+      "trusts": [
+        "T3",
+        "T4",
+        "T5"
+      ]
+    },
+    {
+      "class": "executable",
+      "evidence": [
+        "gate-elf",
+        "gate-matches-source"
+      ],
+      "id": "C7",
+      "labels": [
+        "measured",
+        "not_run"
+      ],
+      "rests_on": [],
+      "status": "incomplete",
+      "text": "The gate builds to a 552-byte sBPF v3 ELF with a static path of at most 52 instructions, far under the 1.4M CU transaction cap, and its bytes compute the Crust source on every modelled input.",
+      "trusts": [
+        "T6"
+      ]
+    },
+    {
+      "class": "executable",
+      "evidence": [
+        "hybrid-inline-exceeds-packet",
+        "mldsa-key-exceeds-packet",
+        "intent-binding-fits"
+      ],
+      "id": "C8",
+      "labels": [
+        "computed",
+        "computed",
+        "computed"
+      ],
+      "rests_on": [],
+      "status": "supported",
+      "text": "An Ed25519 + ML-DSA-44 signature pair (2,484 bytes) cannot travel inline in one 1232-byte packet, so the PQ signature must reach the verifier outside the transaction; an ML-DSA-44 key (1,312 bytes) does not fit either, while an Ed25519-signed intent binding of 176 bytes does.",
+      "trusts": []
+    }
+  ],
+  "evidence": {
+    "executable": [
+      {
+        "checks": {
+          "sbpf_version_is_3": true,
+          "static_cu_bounded": true,
+          "static_cu_max_within_tx_cap": true
+        },
+        "class": "executable",
+        "elf_bytes": 552,
+        "elf_sha256": "9f97e0a593fd8bc7de1d8ff7ffd898018ddf8f5f9ff8259e1e362ada210fd9fd",
+        "id": "gate-elf",
+        "kind": "sbpf-build",
+        "label": "measured",
+        "method": "verify/cu_report.py analyze_elf on the emitted bytes (static)",
+        "sbpf_version": 3,
+        "source": "program.crust",
+        "source_sha256": "54b249d6d018a7a1976c2f6f3132d990fcfe5f60e713497d1d56178e98a8f421",
+        "static_cu": {
+          "floor": 4,
+          "kind": "static",
+          "max": 52
+        },
+        "target": "sbpf-wide-expr",
+        "tx_compute_unit_cap": 1400000
+      },
+      {
+        "build": "gate-elf",
+        "class": "executable",
+        "elf_sha256": "9f97e0a593fd8bc7de1d8ff7ffd898018ddf8f5f9ff8259e1e362ada210fd9fd",
+        "id": "gate-matches-source",
+        "kind": "sbpf-wide-expr-proof",
+        "label": "not_run",
+        "reason": "z3-solver is not installed (No module named 'z3')"
+      },
+      {
+        "class": "executable",
+        "components": [
+          [
+            "ed25519-signature",
+            64
+          ],
+          [
+            "ml-dsa-44-signature",
+            2420
+          ]
+        ],
+        "expect": "exceeds",
+        "id": "hybrid-inline-exceeds-packet",
+        "kind": "size-budget",
+        "label": "computed",
+        "limit": "packet",
+        "limit_bytes": 1232,
+        "outcome": "exceeds",
+        "sources": "Ed25519 sizes from RFC 8032; ML-DSA-44 and registry sizes from pq_registry.SCHEMES / RECORD_LEN; packet limit 1232 bytes",
+        "total_bytes": 2484
+      },
+      {
+        "class": "executable",
+        "components": [
+          [
+            "ml-dsa-44-public-key",
+            1312
+          ]
+        ],
+        "expect": "exceeds",
+        "id": "mldsa-key-exceeds-packet",
+        "kind": "size-budget",
+        "label": "computed",
+        "limit": "packet",
+        "limit_bytes": 1232,
+        "outcome": "exceeds",
+        "sources": "Ed25519 sizes from RFC 8032; ML-DSA-44 and registry sizes from pq_registry.SCHEMES / RECORD_LEN; packet limit 1232 bytes",
+        "total_bytes": 1312
+      },
+      {
+        "class": "executable",
+        "components": [
+          [
+            "ed25519-signature",
+            64
+          ],
+          [
+            "ed25519-public-key",
+            32
+          ],
+          [
+            "bytes:32",
+            32
+          ],
+          [
+            "bytes:32",
+            32
+          ],
+          [
+            "bytes:16",
+            16
+          ]
+        ],
+        "expect": "fits",
+        "id": "intent-binding-fits",
+        "kind": "size-budget",
+        "label": "computed",
+        "limit": "packet",
+        "limit_bytes": 1232,
+        "outcome": "fits",
+        "sources": "Ed25519 sizes from RFC 8032; ML-DSA-44 and registry sizes from pq_registry.SCHEMES / RECORD_LEN; packet limit 1232 bytes",
+        "total_bytes": 176
+      }
+    ],
+    "model_proofs": [
+      {
+        "audit": {
+          "forbidden": [],
+          "status": "passed"
+        },
+        "class": "model_proofs",
+        "id": "policy-spec",
+        "kind": "crust-spec",
+        "label": "proved",
+        "obligations": [
+          "acceptance_requires_pq",
+          "acceptance_requires_ed25519",
+          "acceptance_requires_scope",
+          "live_mode_is_refused",
+          "pq_only_is_refused",
+          "classical_only_is_refused"
+        ],
+        "path": "spec.crust",
+        "prover": {
+          "axioms": {
+            "acceptance_requires_ed25519": [],
+            "acceptance_requires_pq": [],
+            "acceptance_requires_scope": [],
+            "classical_only_is_refused": [],
+            "live_mode_is_refused": [],
+            "pq_only_is_refused": []
+          },
+          "model_sha256": "27747c0f156b54d1c392e08651c9f5f0788258f99819ec530ab70f63abc5fac5",
+          "schema": "crust/verification-receipt/v1",
+          "statuses": {
+            "acceptance_requires_ed25519": "proved",
+            "acceptance_requires_pq": "proved",
+            "acceptance_requires_scope": "proved",
+            "classical_only_is_refused": "proved",
+            "live_mode_is_refused": "proved",
+            "pq_only_is_refused": "proved"
+          }
+        },
+        "sha256": "0afb1b166f32b4ee66af33acf992a22d29a48f7e155ade5c86607938ed9d6aed",
+        "spec": "svm_hybrid_pq_policy"
+      },
+      {
+        "audit": {
+          "forbidden": [],
+          "missing_theorems": [],
+          "status": "passed"
+        },
+        "class": "model_proofs",
+        "id": "policy-lean",
+        "kernel": {
+          "axioms": {
+            "Crust.SvmHybrid.gate_one_iff": [],
+            "Crust.SvmHybrid.live_rejected": [],
+            "Crust.SvmHybrid.no_classical_only": [],
+            "Crust.SvmHybrid.no_pq_only": [],
+            "Crust.SvmHybrid.requires_ed25519": [],
+            "Crust.SvmHybrid.requires_pq": [],
+            "Crust.SvmHybrid.requires_scope": [],
+            "Crust.SvmHybrid.unsupported_rejected": []
+          },
+          "exit": 0,
+          "lean": "4.36.0"
+        },
+        "kind": "lean-file",
+        "label": "proved",
+        "path": "lean/SvmHybrid.lean",
+        "sha256": "3f3ec016f7143d55593f1abda602a45ce30d34a52147b220580ba07076ac489e",
+        "theorems": [
+          "Crust.SvmHybrid.requires_pq",
+          "Crust.SvmHybrid.requires_ed25519",
+          "Crust.SvmHybrid.requires_scope",
+          "Crust.SvmHybrid.live_rejected",
+          "Crust.SvmHybrid.unsupported_rejected",
+          "Crust.SvmHybrid.no_pq_only",
+          "Crust.SvmHybrid.no_classical_only",
+          "Crust.SvmHybrid.gate_one_iff"
+        ]
+      },
+      {
+        "audit": {
+          "forbidden": [],
+          "missing_theorems": [],
+          "status": "passed"
+        },
+        "class": "model_proofs",
+        "id": "pq-shield-lean",
+        "kernel": {
+          "axioms": {
+            "Crust.PqShield.hybrid_requires_both": [],
+            "Crust.PqShield.live_rejected": [],
+            "Crust.PqShield.requires_pq": [],
+            "Crust.PqShield.requires_scope": [],
+            "Crust.PqShield.unsupported_rejected": []
+          },
+          "exit": 0,
+          "lean": "4.36.0"
+        },
+        "kind": "lean-file",
+        "label": "proved",
+        "path": "crust:PqShield.lean",
+        "sha256": "c139002fc98f22f1915d38222d9c55ffc1a8fb7ba6cecc1bb8e623ec9b6ec964",
+        "theorems": [
+          "Crust.PqShield.requires_pq",
+          "Crust.PqShield.requires_scope",
+          "Crust.PqShield.hybrid_requires_both",
+          "Crust.PqShield.live_rejected",
+          "Crust.PqShield.unsupported_rejected"
+        ]
+      }
+    ],
+    "signature_conformance": [
+      {
+        "class": "signature_conformance",
+        "id": "pq-shield-policy",
+        "inputs": 96,
+        "kind": "pq-shield-policy",
+        "label": "checked",
+        "path": "crust:stdlib/pq.crust",
+        "properties": [
+          "acceptance needs fixture mode, matching scope and a valid ML-DSA-44 signature",
+          "the hybrid suite needs a present and valid Ed25519 signature",
+          "unsupported suites and live mode never pass",
+          "no live payment or encryption path"
+        ],
+        "required_suite": "ed25519+ml-dsa-44",
+        "sha256": "54ea5d4fd4dc7560b219af2c863da3def773b32a048699842fbdb3843ecd0e8e"
+      },
+      {
+        "class": "signature_conformance",
+        "id": "pq-shield-detached",
+        "kind": "pq-shield-detached",
+        "label": "not_run",
+        "path": "crust:pq_shield.py",
+        "reason": "cryptography with ML-DSA is not installed (requirements-pq.txt)",
+        "sha256": "7b5a40e9b051bc5b6a815205368eceb3905073c03a1bc9f159c7986febd1da4f"
+      },
+      {
+        "cases": 4,
+        "class": "signature_conformance",
+        "format": "clawd-pq-key-registry-v1",
+        "id": "registry-v1",
+        "kind": "registry-v1-commitments",
+        "label": "conformant",
+        "matched": 4,
+        "path": "crust:fixtures/pq-key-registry-v1.json",
+        "sha256": "83f0d68c42611c7e8f50c55c66ae7fbe906d4b9663a83bd09d6229882fdf80f8",
+        "verifier": "pq_registry.Record.from_account_data + verify_inclusion"
+      },
+      {
+        "class": "signature_conformance",
+        "counts": {
+          "cases": 11,
+          "matched": 1,
+          "refused_otherwise": 5,
+          "skipped_no_provider": 5,
+          "wrongly_accepted": 0
+        },
+        "id": "registry-intents",
+        "kind": "registry-intent-vectors",
+        "label": "fail-closed",
+        "mldsa_provider": false,
+        "path": "crust:fixtures/pq-registry-intent-v1.json",
+        "reason": "some vectors were not replayed or were refused for another reason",
+        "sha256": "ddfcc44df95d43b19b79dce36d6db63b0ae0f9c2dec20602fd69020580d42558",
+        "verifier": "pq_registry.verify_all_and_advance (stdlib/pq_registry.crust verdict)"
+      }
+    ]
+  },
+  "files": {
+    "crust:PqShield.lean": "c139002fc98f22f1915d38222d9c55ffc1a8fb7ba6cecc1bb8e623ec9b6ec964",
+    "crust:fixtures/pq-key-registry-v1.json": "83f0d68c42611c7e8f50c55c66ae7fbe906d4b9663a83bd09d6229882fdf80f8",
+    "crust:fixtures/pq-registry-intent-v1.json": "ddfcc44df95d43b19b79dce36d6db63b0ae0f9c2dec20602fd69020580d42558",
+    "crust:pq_shield.py": "7b5a40e9b051bc5b6a815205368eceb3905073c03a1bc9f159c7986febd1da4f",
+    "crust:stdlib/pq.crust": "54ea5d4fd4dc7560b219af2c863da3def773b32a048699842fbdb3843ecd0e8e",
+    "lean/SvmHybrid.lean": "3f3ec016f7143d55593f1abda602a45ce30d34a52147b220580ba07076ac489e",
+    "program.crust": "54b249d6d018a7a1976c2f6f3132d990fcfe5f60e713497d1d56178e98a8f421",
+    "spec.crust": "0afb1b166f32b4ee66af33acf992a22d29a48f7e155ade5c86607938ed9d6aed"
+  },
+  "kind": "receipt",
+  "manifest_sha256": "40a25d1f9ed15e4e55540a45cbd47bc4efd04b98fa4d986c34ebd8ce3f3861f1",
+  "mode": "quick",
+  "note": {
+    "chain": "solana",
+    "id": "svm-hybrid-pq-authorization",
+    "title": "Hybrid Ed25519 + ML-DSA-44 authorization on the SVM, with no escape hatch"
+  },
+  "schema": "crust-svm-research/v1",
+  "structure_errors": [],
+  "summary": {
+    "executable": {
+      "computed": 3,
+      "measured": 1,
+      "not_run": 1
+    },
+    "model_proofs": {
+      "proved": 3
+    },
+    "signature_conformance": {
+      "checked": 1,
+      "conformant": 1,
+      "fail-closed": 1,
+      "not_run": 1
+    }
+  },
+  "svm": {
+    "ed25519_public_key_bytes": 32,
+    "ed25519_signature_bytes": 64,
+    "packet_bytes": 1232,
+    "pq_registry_format": "clawd-pqkr-v1",
+    "sbpf_version": 3,
+    "signature_scheme": "ed25519",
+    "tx_compute_unit_cap": 1400000
+  },
+  "toolchain": {
+    "lean": "4.36.0",
+    "mldsa_provider": false,
+    "python": "3.12.16",
+    "z3": false
+  },
+  "trusted": [
+    {
+      "id": "T1",
+      "text": "Lean's kernel (the version in lean/lean-toolchain) and the statements of the models, which are read, not proved, to match the policy."
+    },
+    {
+      "id": "T2",
+      "text": "Crust's spec compiler (compiler/spec.py, compiler/codegen_lean.py), which turns spec.crust into the Lean model that crust prove checks."
+    },
+    {
+      "id": "T3",
+      "text": "The Crust interpreter running stdlib/pq.crust and stdlib/pq_registry.crust."
+    },
+    {
+      "id": "T4",
+      "text": "The pinned cryptography provider for ML-DSA-44 and Ed25519 (requirements-pq.txt)."
+    },
+    {
+      "id": "T5",
+      "text": "The vendored vector files, pinned by SHA-256 in note.json."
+    },
+    {
+      "id": "T6",
+      "text": "The sbpf-wide-expr compiler, verify/cu_report.py, and for the bytecode check verify/wide_expr.py's sBPF model with Z3."
+    }
+  ],
+  "verdict": "incomplete"
+}
