@@ -20,7 +20,7 @@ Solana-Zcash bridge model routed through Clawd Chain). They are spec
 targets for model proofs only: not chain targets, not compiler
 backends, and not counted among the five chains.
 """
-from . import bitcoin, cardano, ethereum, solana, solana_zcash_bridge, zcash
+from . import bitcoin, cardano, ethereum, solana, solana_zcash_bridge, solana_zcash_bridge_v2, zcash
 
 CHAINS = {
     "solana": solana,
@@ -32,6 +32,7 @@ CHAINS = {
 
 MODELS = {
     "solana_zcash_bridge": solana_zcash_bridge,
+    "solana_zcash_bridge_v2": solana_zcash_bridge_v2,
 }
 
 FIDELITY_MODEL = "model-level"

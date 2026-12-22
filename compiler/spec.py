@@ -33,7 +33,7 @@ from .parser import Parser
 
 CHAINS = ("solana", "bitcoin", "ethereum", "zcash", "cardano")
 # Cross-domain composite models (chains.MODELS): model-proof targets only.
-MODEL_TARGETS = ("solana_zcash_bridge",)
+MODEL_TARGETS = ("solana_zcash_bridge", "solana_zcash_bridge_v2")
 FIDELITY_MODEL = "model-level"
 _IDENT = re.compile(r"[a-zA-Z][a-zA-Z0-9_]*")
 

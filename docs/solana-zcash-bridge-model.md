@@ -6,6 +6,8 @@ the "Abstract accounting conservation" row of the
 theorems over synthetic units, checked by the pinned Lean 4.36.0 kernel. It
 does not move any other row of that table.
 
+[Version 2](solana-zcash-bridge-model-v2.md) adds reorgs, stalled relayers and refunds.
+
 What this is not:
 
 - No Sapling cryptography. Note commitments, the commitment tree, spend
