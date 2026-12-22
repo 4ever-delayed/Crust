@@ -778,8 +778,14 @@ async function loadGitHubAppStatus() {
       setBadge("gh-app-badge", `Connected · App #${app.app_id}`, "good");
       $("gh-app-summary").textContent = `${app.name} (slug: ${app.slug}) · ${app.installations_count} installation(s)`;
       if (app.install_url) $("gh-app-install-link").href = app.install_url;
-      const inst = await api("/api/github/installations");
       const sel = $("gh-installed-select");
+      let inst;
+      try {
+        inst = await api("/api/github/installations");
+      } catch (err) {
+        sel.replaceChildren(new Option(err.message, ""));
+        return;
+      }
       sel.replaceChildren();
       if (inst.repositories && inst.repositories.length > 0) {
         sel.add(new Option("Select installed repository…", ""));

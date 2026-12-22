@@ -126,7 +126,8 @@ def get_app_info() -> dict:
     }
 
 
-def list_installed_repositories() -> dict:
+def list_installed_repositories(account: str | None = None) -> dict:
+    """Repositories the app can reach, limited to one GitHub account when `account` is given."""
     if not is_configured():
         return {"configured": False, "repositories": []}
     jwt_tok = generate_app_jwt()
@@ -137,6 +138,8 @@ def list_installed_repositories() -> dict:
     for ins in installs:
         ins_id = ins.get("id")
         if not ins_id:
+            continue
+        if account is not None and str((ins.get("account") or {}).get("login") or "").lower() != account.lower():
             continue
         tok = create_installation_token(ins_id)
         r_code, r_data = _gh_api("GET", "/installation/repositories?per_page=50", tok)
@@ -169,6 +172,10 @@ def get_repo_installation_token(repo_full_name: str) -> str:
             "Install the GitHub App on that repository or provide a GitHub PAT."
         )
     return create_installation_token(int(data["id"]))
+
+
+def webhook_secret_set() -> bool:
+    return bool(os.environ.get("GITHUB_APP_WEBHOOK_SECRET", "").strip())
 
 
 def verify_webhook_signature(raw_body: bytes, signature_header: str | None) -> bool:
