@@ -27,7 +27,8 @@ command exits 2 and does not treat the CU columns as a comparison.
 
 The draft AMM demo also cites `native/receipts/draft-amm-802.json`.
 Those Rootbit figures were measured on LiteSVM 0.13.1 and are labeled
-as external receipts, not a same-VM rerun.
+as external receipts. 0sumTX's same-VM rerun reports the same Crust CU
+on all 802 swaps; see `native/receipts/draft-amm-rivals.json`.
 
 The receipt JSON includes ELF SHA-256, byte size, instruction count,
 and accepted/rejected CU. The default stdout is a markdown table.

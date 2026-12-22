@@ -32,3 +32,25 @@ Pillow. `render.py` discovers Inter / JetBrains Mono or falls back to other
 installed sans and mono fonts.
 
 The committed summary is [`native/receipts/draft-amm-802.json`](../../native/receipts/draft-amm-802.json).
+
+## Check against Rootbit and Rattle
+
+```sh
+python3 benchmarks/draft-amm-802/rivals.py /tmp/draft-amm-802
+```
+
+This joins the local run to two pinned 0sumTX CSVs. It stops if any trade
+differs, or if local Crust CU differs from 0sumTX's own Crust measurement on
+LiteSVM 0.13.1. All 802 readings match, so the VM version did not change
+Crust's CU on these swaps.
+
+| 800 pool-size swaps | Mean CU | Max CU | Crust lower / equal / higher |
+| --- | ---: | ---: | ---: |
+| Crust | 109.17 | 185 | |
+| Rootbit v3.5 candidate | 142.60 | 189 | 771 / 29 / 0 |
+| Rattle v0.4.0 | 235.32 | 308 | 800 / 0 / 0 |
+
+Rootbit and Rattle CU are 0sumTX's published readings. This script loads no
+rival ELF. The Rattle AMM carries 0sumTX's patch for the Anchor client, and
+the dataset has no Rattle reading for the two boundary swaps. Receipt:
+[`native/receipts/draft-amm-rivals.json`](../../native/receipts/draft-amm-rivals.json).
