@@ -1,5 +1,5 @@
 name: Crust Model Check
-description: Check Crust specs, compile model packages, run bundled Lean proofs, or verify Solana sBPF artifacts against an ABI.
+description: Check Crust specs and prove Solana sBPF programs against a declared ABI and spec, in CI.
 author: Solana Clawd
 branding:
   icon: check-circle
@@ -27,7 +27,7 @@ inputs:
     description: Optional opcode or discriminator word for verify-artifact mode.
     default: ''
   require-proved:
-    description: If true, verify-artifact fails unless the symbolic verdict is proved.
+    description: If true, verify-artifact fails unless the symbolic verdict is proved. Needs z3-solver installed in an earlier step.
     default: 'false'
 outputs:
   fidelity:
