@@ -18,7 +18,7 @@ class Test(unittest.TestCase):
             self.assertEqual(ce.check(r), [])
 
     def broken(self, change):
-        r = copy.deepcopy(RECORDS[0])
+        r = copy.deepcopy(next(r for r in RECORDS if r["evidence"][0]["kind"] == "signature_conformance"))
         r["evidence"][0]["status"] = "local_checked"  # the status with the strictest rules
         self.assertEqual(ce.check(r), [])
         change(r)

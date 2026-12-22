@@ -1,8 +1,8 @@
 {
   "schema": "solana-evidence/v1",
   "project": "crust",
-  "source_commit": "c9dcc9ee930d0a2aa41ddcbace55390f7ecfd87c",
-  "question": "How far do the PQ authorization gate, the CLAWD PQ key registry and the signature results connect today?",
+  "source_commit": "21b14e60ab18c9ca72311994a3f01ce9b1b71147",
+  "question": "How far do the svm-000001 authorization gate, the CLAWD PQ key registry and the signature results connect?",
   "evidence": [
     {
       "kind": "lean_theorem",
@@ -111,7 +111,7 @@
       "kind": "artifact_correspondence",
       "status": "unsupported",
       "network": "none",
-      "scope": "No link exists from the gate to a deployed registry. It needs an adapter for the 120-byte record, a source for the cutover slot and an opening proof from the commitment to one key.",
+      "scope": "No link exists from the svm-000001 gate to a deployed registry. svm-000003 is a separate gate that reads the registry's records: evidence/records/pq-registry-gate.json.",
       "artifacts": []
     },
     {
@@ -131,7 +131,7 @@
   ],
   "limitations": [
     "The three parts are separate. Together they do not show post-quantum authorization working end to end.",
-    "No program here verifies an ML-DSA signature for the gate. The verdict account is a fixture, and the gate is only as sound as the verifier that would write it.",
+    "No program verifies an ML-DSA signature for this gate. The verdict account is a fixture, and the gate is only as sound as the verifier that would write it.",
     "The devnet and mainnet registry programs are different builds. Evidence about one says nothing about the other.",
     "The registry stores commitments. It does not check that the authority holds the committed keys.",
     "Replay protection is outside the gate.",

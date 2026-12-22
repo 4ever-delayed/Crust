@@ -131,6 +131,8 @@ matching document before quoting a CU or size figure.
 | [pq-artifact.md](pq-artifact.md) | Offline publisher attestations |
 | [svm-crypto-research.md](svm-crypto-research.md) | Offline SVM cryptography research profile and evidence manifest |
 | [crypto-notes.md](crypto-notes.md) | `crust note`: crypto-notes-style SVM research notes in the `crust-svm-research/v1` evidence profile |
+| [svm-000003](../examples/pq-registry-gate/README.md) | Local PQ authorization from the CLAWD registry's own records, with an on-chain ML-DSA-44 verifier |
+| [pq-stack-review.md](pq-stack-review.md) | Questions for an independent reviewer of the PQ stack |
 | [crypto-notes-catalog.md](crypto-notes-catalog.md) | Pinned independent Solana crypto-notes branches and research integration map |
 | [aristotle-integration.md](aristotle-integration.md) | Optional Aristotle intake caveats |
 | [../chains/starter/README.md](../chains/starter/README.md) | Four chain-spec starters |
