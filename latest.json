@@ -1,0 +1,172 @@
+{
+ "schema": "crust/bench-feed/v1",
+ "kind": "latest",
+ "passed": true,
+ "regressions": [],
+ "improvements": [],
+ "shards": 16,
+ "transactions": 2000000,
+ "load": {
+  "draft-amm": {
+   "transactions": 1000000,
+   "accepted": 970003,
+   "rejected": 29997,
+   "mismatches": 0,
+   "cu_sum": 93645730,
+   "cu_max": 187,
+   "per_second": 103856,
+   "cu_mean": 96.5417
+  },
+  "finance-full": {
+   "transactions": 1000000,
+   "accepted": 553366,
+   "rejected": 446634,
+   "mismatches": 0,
+   "cu_sum": 51444880,
+   "cu_max": 568,
+   "per_second": 96616,
+   "cu_mean": 92.9672
+  }
+ },
+ "targets": {
+  "canary": {
+   "elf_bytes": 232,
+   "elf_sha256": "584fc5e5b9f58f9c58af1e13a44e0c3601194346b172a7ac8377ceb351fcd147",
+   "compile_ms": 97.1,
+   "candidate": null,
+   "search": "0 rewrites in 1 rounds"
+  },
+  "hello": {
+   "elf_bytes": 232,
+   "elf_sha256": "9cf7449e3e766305556fabbacfc8195fdb675dc4772fadf0d650692a7941b97d",
+   "compile_ms": 96.2,
+   "candidate": null,
+   "search": "0 rewrites in 1 rounds"
+  },
+  "counter": {
+   "elf_bytes": 272,
+   "elf_sha256": "959e16ff326b1839d9f472c0848b04f34a4b0fc4d88ba6a03fd5f5bc1d38678a",
+   "compile_ms": 97.6,
+   "candidate": null,
+   "search": "0 rewrites in 1 rounds"
+  },
+  "anton": {
+   "elf_bytes": 384,
+   "elf_sha256": "60d801d42861d411efcea01271786a8a6ec5a2961f443ebe66532edea31e62fb",
+   "compile_ms": 99.0,
+   "candidate": null,
+   "search": "0 rewrites in 1 rounds"
+  },
+  "token": {
+   "elf_bytes": 880,
+   "elf_sha256": "3dcd429c04de41885be6747ee3b79aa0c55a5a2dd14e0aae2d3753dea1f20793",
+   "compile_ms": 98.6,
+   "candidate": null,
+   "search": "0 rewrites in 1 rounds"
+  },
+  "token-supply": {
+   "elf_bytes": 1064,
+   "elf_sha256": "8e776bfc7955038e0515061fa25a92ab526112bfc3287ab6c6ceacc5cd987aa5",
+   "compile_ms": 97.0,
+   "candidate": null,
+   "search": "0 rewrites in 1 rounds"
+  },
+  "lifecycle": {
+   "elf_bytes": 3312,
+   "elf_sha256": "b47a59494be324c71f6ddfa15d54e76e1d00f21e576dd361f3122a61108673a3",
+   "compile_ms": 97.5,
+   "candidate": null,
+   "search": "0 rewrites in 1 rounds"
+  },
+  "pda-cpi": {
+   "elf_bytes": 1208,
+   "elf_sha256": "74ce425b561c17afed3e7664399d19af81c413e8e755208fe89450fd8da5cece",
+   "compile_ms": 99.2,
+   "candidate": null,
+   "search": "0 rewrites in 1 rounds"
+  },
+  "wide-expr": {
+   "elf_bytes": 664,
+   "elf_sha256": "859f2a7954a3a8af0e594047748ff7b80179b3a63d94c2c39a1f24223ed4cbcc",
+   "compile_ms": 96.5,
+   "candidate": null,
+   "search": "0 rewrites in 1 rounds"
+  },
+  "finance": {
+   "elf_bytes": 2184,
+   "elf_sha256": "40322492baf5255a1369d0dcacf28712d15bd525c0a336f1494921412cabed34",
+   "compile_ms": 99.6,
+   "candidate": null,
+   "search": "0 rewrites in 1 rounds"
+  },
+  "finance-full": {
+   "elf_bytes": 9952,
+   "elf_sha256": "ebf25f9bc57e8c9a041debb11b0ed428e2e4cecd97845fa6d37bd2cd8bde36b7",
+   "compile_ms": 107.7,
+   "candidate": null,
+   "fixed": {
+    "transactions": 28000,
+    "accepted": 15455,
+    "rejected": 12545,
+    "mismatches": 0,
+    "cu_sum": 1442559,
+    "cu_mean": 93.3393,
+    "cu_max": 524,
+    "results_sha256": "81da862927871e3e7abb63dd5faa5aafc84d901345bdd18c0fd41101bfad277e"
+   },
+   "search": "0 rewrites in 1 rounds"
+  },
+  "payment": {
+   "elf_bytes": 2424,
+   "elf_sha256": "49191b26e7c9de5a8219590a72ff913498737d9624552c8161aac72af8e82736",
+   "compile_ms": 98.4,
+   "candidate": null,
+   "search": "0 rewrites in 1 rounds"
+  },
+  "ctc1-vault": {
+   "elf_bytes": 1600,
+   "elf_sha256": "3e3352bd8fe2bd38b67aab90d47aa06e4544fb725cee808c8f4d9bce1f671472",
+   "compile_ms": 98.9,
+   "candidate": {
+    "elf_bytes": 1592,
+    "elf_sha256": "775c30cdaae5c40af2d8997618434e59437d9e696e0d59a0c7c89ab3887794a1",
+    "saved_bytes": 8,
+    "cu_before": 541.4286,
+    "cu_after": 541.4286,
+    "verdict": "candidate"
+   },
+   "search": "1 rewrites in 2 rounds"
+  },
+  "draft-amm": {
+   "elf_bytes": 4744,
+   "elf_sha256": "c30498e7d726846a1e931466e968a7621089cec0ffe44e4b5df8890a5612f56c",
+   "compile_ms": 1.2,
+   "candidate": null,
+   "fixed": {
+    "transactions": 10000,
+    "accepted": 9717,
+    "rejected": 283,
+    "mismatches": 0,
+    "cu_sum": 952679,
+    "cu_mean": 98.0425,
+    "cu_max": 187,
+    "results_sha256": "c6736fe0db70caa61ca711fbb48a519456e51e5519b89fe1890b216f6779f9ab"
+   },
+   "search": "0 rewrites in 1 rounds"
+  },
+  "schedule-b": {
+   "elf_bytes": 1648,
+   "elf_sha256": "96c4eb644fb3108c786cf516e5948ec1bf7e91d6c24b1d381386dab0d13d3d8b",
+   "compile_ms": 95.6,
+   "candidate": null,
+   "search": "0 rewrites in 1 rounds"
+  }
+ },
+ "run": {
+  "run_id": 51131871027,
+  "run_number": 24,
+  "commit": "c873870da1fb657a9240d0cb3aa721461816b6de",
+  "event": "push",
+  "date": "2026-12-22T18:09:15Z"
+ }
+}
