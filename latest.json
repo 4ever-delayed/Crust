@@ -9,100 +9,100 @@
  "load": {
   "draft-amm": {
    "transactions": 1000000,
-   "accepted": 970003,
-   "rejected": 29997,
+   "accepted": 970197,
+   "rejected": 29803,
    "mismatches": 0,
-   "cu_sum": 93645730,
+   "cu_sum": 92868434,
    "cu_max": 187,
-   "per_second": 103856,
-   "cu_mean": 96.5417
+   "per_second": 107824,
+   "cu_mean": 95.7212
   },
   "finance-full": {
    "transactions": 1000000,
-   "accepted": 553366,
-   "rejected": 446634,
+   "accepted": 553760,
+   "rejected": 446240,
    "mismatches": 0,
-   "cu_sum": 51444880,
-   "cu_max": 568,
-   "per_second": 96616,
-   "cu_mean": 92.9672
+   "cu_sum": 51438452,
+   "cu_max": 567,
+   "per_second": 100507,
+   "cu_mean": 92.8894
   }
  },
  "targets": {
   "canary": {
    "elf_bytes": 232,
    "elf_sha256": "584fc5e5b9f58f9c58af1e13a44e0c3601194346b172a7ac8377ceb351fcd147",
-   "compile_ms": 97.1,
+   "compile_ms": 114.6,
    "candidate": null,
    "search": "0 rewrites in 1 rounds"
   },
   "hello": {
    "elf_bytes": 232,
    "elf_sha256": "9cf7449e3e766305556fabbacfc8195fdb675dc4772fadf0d650692a7941b97d",
-   "compile_ms": 96.2,
+   "compile_ms": 112.3,
    "candidate": null,
    "search": "0 rewrites in 1 rounds"
   },
   "counter": {
    "elf_bytes": 272,
    "elf_sha256": "959e16ff326b1839d9f472c0848b04f34a4b0fc4d88ba6a03fd5f5bc1d38678a",
-   "compile_ms": 97.6,
+   "compile_ms": 112.2,
    "candidate": null,
    "search": "0 rewrites in 1 rounds"
   },
   "anton": {
    "elf_bytes": 384,
    "elf_sha256": "60d801d42861d411efcea01271786a8a6ec5a2961f443ebe66532edea31e62fb",
-   "compile_ms": 99.0,
+   "compile_ms": 112.6,
    "candidate": null,
    "search": "0 rewrites in 1 rounds"
   },
   "token": {
    "elf_bytes": 880,
    "elf_sha256": "3dcd429c04de41885be6747ee3b79aa0c55a5a2dd14e0aae2d3753dea1f20793",
-   "compile_ms": 98.6,
+   "compile_ms": 112.4,
    "candidate": null,
    "search": "0 rewrites in 1 rounds"
   },
   "token-supply": {
    "elf_bytes": 1064,
    "elf_sha256": "8e776bfc7955038e0515061fa25a92ab526112bfc3287ab6c6ceacc5cd987aa5",
-   "compile_ms": 97.0,
+   "compile_ms": 115.1,
    "candidate": null,
    "search": "0 rewrites in 1 rounds"
   },
   "lifecycle": {
    "elf_bytes": 3312,
    "elf_sha256": "b47a59494be324c71f6ddfa15d54e76e1d00f21e576dd361f3122a61108673a3",
-   "compile_ms": 97.5,
+   "compile_ms": 114.7,
    "candidate": null,
    "search": "0 rewrites in 1 rounds"
   },
   "pda-cpi": {
    "elf_bytes": 1208,
    "elf_sha256": "74ce425b561c17afed3e7664399d19af81c413e8e755208fe89450fd8da5cece",
-   "compile_ms": 99.2,
+   "compile_ms": 113.5,
    "candidate": null,
    "search": "0 rewrites in 1 rounds"
   },
   "wide-expr": {
    "elf_bytes": 664,
    "elf_sha256": "859f2a7954a3a8af0e594047748ff7b80179b3a63d94c2c39a1f24223ed4cbcc",
-   "compile_ms": 96.5,
+   "compile_ms": 113.4,
    "candidate": null,
    "search": "0 rewrites in 1 rounds"
   },
   "finance": {
    "elf_bytes": 2184,
    "elf_sha256": "40322492baf5255a1369d0dcacf28712d15bd525c0a336f1494921412cabed34",
-   "compile_ms": 99.6,
+   "compile_ms": 115.5,
    "candidate": null,
    "search": "0 rewrites in 1 rounds"
   },
   "finance-full": {
    "elf_bytes": 9952,
    "elf_sha256": "ebf25f9bc57e8c9a041debb11b0ed428e2e4cecd97845fa6d37bd2cd8bde36b7",
-   "compile_ms": 107.7,
+   "compile_ms": 121.8,
    "candidate": null,
    "fixed": {
     "transactions": 28000,
@@ -119,14 +119,14 @@
   "payment": {
    "elf_bytes": 2424,
    "elf_sha256": "49191b26e7c9de5a8219590a72ff913498737d9624552c8161aac72af8e82736",
-   "compile_ms": 98.4,
+   "compile_ms": 114.8,
    "candidate": null,
    "search": "0 rewrites in 1 rounds"
   },
   "ctc1-vault": {
    "elf_bytes": 1600,
    "elf_sha256": "3e3352bd8fe2bd38b67aab90d47aa06e4544fb725cee808c8f4d9bce1f671472",
-   "compile_ms": 98.9,
+   "compile_ms": 116.8,
    "candidate": {
     "elf_bytes": 1592,
     "elf_sha256": "775c30cdaae5c40af2d8997618434e59437d9e696e0d59a0c7c89ab3887794a1",
@@ -140,7 +140,7 @@
   "draft-amm": {
    "elf_bytes": 4744,
    "elf_sha256": "c30498e7d726846a1e931466e968a7621089cec0ffe44e4b5df8890a5612f56c",
-   "compile_ms": 1.2,
+   "compile_ms": 1.4,
    "candidate": null,
    "fixed": {
     "transactions": 10000,
@@ -157,16 +157,16 @@
   "schedule-b": {
    "elf_bytes": 1648,
    "elf_sha256": "96c4eb644fb3108c786cf516e5948ec1bf7e91d6c24b1d381386dab0d13d3d8b",
-   "compile_ms": 95.6,
+   "compile_ms": 114.2,
    "candidate": null,
    "search": "0 rewrites in 1 rounds"
   }
  },
  "run": {
-  "run_id": 51131871027,
-  "run_number": 24,
-  "commit": "c873870da1fb657a9240d0cb3aa721461816b6de",
+  "run_id": 51135491249,
+  "run_number": 27,
+  "commit": "efd6547f0dd11639d7c48980179717b3c2836dc3",
   "event": "push",
-  "date": "2026-12-22T18:09:15Z"
+  "date": "2026-12-22T18:26:24Z"
  }
 }
