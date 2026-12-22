@@ -1,7 +1,7 @@
 {
   "schema": "solana-evidence/v1",
   "project": "crust",
-  "source_commit": "8d54cbc2f4c997fa12c64f4763bc33dc2ef2a259",
+  "source_commit": "c9dcc9ee930d0a2aa41ddcbace55390f7ecfd87c",
   "question": "How far do the PQ authorization gate, the CLAWD PQ key registry and the signature results connect today?",
   "evidence": [
     {
@@ -68,7 +68,7 @@
         },
         {
           "path": "pq_registry.py",
-          "sha256": "54e96ea18380e7d563226c2bd4bebd1d88c7674888cc1021c3b5488b6c823ed0"
+          "sha256": "6bf1f1fece9c0210c506a98eba23f4de994af474ad1fce7a7aaaa3a5a4c9af3c"
         },
         {
           "path": "stdlib/pq_registry.crust",
