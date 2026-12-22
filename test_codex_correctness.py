@@ -85,6 +85,13 @@ class Lowerings(unittest.TestCase):
         text = self.rootbit("let a = x + y\nout.value = a * a")
         self.assertEqual(text.count("x + y"), 1, text)
 
+    def test_rootbit_names_that_look_generated(self):
+        from compiler.interp import call, load_module
+        for first, second in (("longname", "let0_"), ("let1_", "let0_"), ("let0_", "let1_")):
+            text = self.rootbit(f"let {first} = x + 1\nlet {second} = y + 1\n"
+                                f"out.value = {first} + {second}")
+            self.assertEqual(call(load_module(text), "t", 10, 20), 32, text)
+
     def test_idl_export_refuses_enums(self):
         import json
         from compiler.anchor_idl import parse_idl

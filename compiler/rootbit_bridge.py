@@ -183,12 +183,13 @@ def emit_wide_expr(program: RootbitProgram) -> str:
         raise RootbitBridgeError("wide-expr lowering accepts at most ten u64 inputs")
     env: dict[str, str] = {}
     bindings: list[tuple[str, str]] = []
+    source_names = {*params, *(stmt.name for stmt in program.stmts if stmt.kind in ("let", "var"))}
     result = None
     for stmt in program.stmts:
         if stmt.kind in ("let", "var"):
             value = _subst(expr_to_crust(stmt.expr), env, program)
             env[stmt.name] = f"let{len(bindings)}_"
-            while env[stmt.name] in params:
+            while env[stmt.name] in source_names:
                 env[stmt.name] += "_"
             bindings.append((env[stmt.name], value))
         elif stmt.kind == "store":
@@ -389,10 +390,9 @@ def _subst(expr: str, env: dict[str, str], program: RootbitProgram) -> str:
     for acct in program.accounts:
         for fld in acct.fields:
             out = out.replace(f"{acct.name}.{fld.name}", fld.name)
-    # Longest names first so `amount` does not eat `amount_in`.
-    for name in sorted(env, key=len, reverse=True):
-        out = _replace_ident(out, name, f"({env[name]})")
-    return out
+    # One pass over whole identifiers, so replacement text is never replaced again.
+    return re.sub(r"\b[A-Za-z_]\w*\b",
+                  lambda m: f"({env[m[0]]})" if m[0] in env else m[0], out)
 
 
 def _replace_ident(expr: str, name: str, replacement: str) -> str:
