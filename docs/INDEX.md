@@ -125,6 +125,7 @@ matching document before quoting a CU or size figure.
 | [omnichain-messaging.md](omnichain-messaging.md) | Offline Crustacean routing between chain models |
 | [pq-crust.md](pq-crust.md) | Detached ML-DSA-44 / hybrid verification |
 | [pq-artifact.md](pq-artifact.md) | Offline publisher attestations |
+| [svm-crypto-research.md](svm-crypto-research.md) | Offline SVM cryptography research profile and evidence manifest |
 | [aristotle-integration.md](aristotle-integration.md) | Optional Aristotle intake caveats |
 | [../chains/starter/README.md](../chains/starter/README.md) | Four chain-spec starters |
 | [x402-release.md](x402-release.md) | `crust x402-preview`: the escrow release as a program, with a proof of the exact binary, Rust and TypeScript clients, and local replay |
