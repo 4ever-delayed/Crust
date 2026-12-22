@@ -1133,6 +1133,8 @@ def main(argv=None) -> int:
         "verify-c",
         help="re-check a crust/c-verification-receipt/v1 receipt")
     p.add_argument("receipt", type=Path)
+    p.add_argument("--json", action="store_true",
+                   help="print a crust/c-receipt-check/v1 report")
     p.set_defaults(func=_cmd_verify_c)
 
     args = parser.parse_args(argv)

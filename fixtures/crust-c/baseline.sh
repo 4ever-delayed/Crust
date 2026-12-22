@@ -44,6 +44,13 @@ for bug in unguarded refuses_exact; do
     --out "$out/refuted/debit-$bug.json" --obligations-out "$out/refuted/debit-$bug-obligations.json"
 done
 
+# Saved version 1 receipts must keep their status.
+r=fixtures/crust-c/receipts/v1
+expect 0 python3 -m crustcli verify-c --json "$r/capped-debit-proved.json" > "$out/reference/saved-receipt-check.json"
+expect 2 python3 -m crustcli verify-c --json "$r/quote-refuted.json" > "$out/refuted/saved-receipt-check.json"
+expect 3 env CRUST_LEAN=/nonexistent/lean python3 -m crustcli verify-c --json "$r/capped-debit-proved.json" \
+  > "$out/unproved/saved-receipt-check.json"
+
 # No Lean means no verdict: a refusal with a reason and no receipt.
 rc=0
 CRUST_LEAN=/nonexistent/lean python3 -m crustcli prove-c "$f/swap_quote_fixed.c" --spec "$f/spec.json" \
@@ -69,6 +76,10 @@ for bug, c, want in (("unguarded", 2**64 - 1, 1000), ("refuses_exact", 1000, 0))
     r = load(f"refuted/debit-{bug}.json")
     w = r["obligations"][0]["witness"]
     assert r["verdict"] == "refuted" and (w["c_output"], w["spec_output"]) == (c, want), w
+for folder, status, label in (("reference", "proved", "C model checked"),
+                              ("refuted", "refuted", "Refuted in the C model"), ("unproved", "unknown", "Unknown/not run")):
+    c = load(f"{folder}/saved-receipt-check.json")
+    assert (c["status"], c["labels"]["c_model"], c["rejected"]) == (status, label, False), c
 assert load("reference/differential.json")["result"]["passed"]
 print("Crust-C baseline: 6 obligations proved, 3 wrong kernels refuted, no-Lean run unproved")
 PY

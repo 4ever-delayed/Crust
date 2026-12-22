@@ -9,6 +9,7 @@ from pathlib import Path
 from . import ALLOWED_AXIOMS, FIDELITY, SCHEMA_OBLIGATIONS, SCHEMA_RECEIPT, SCOPE
 from .canon import canonical_bytes, sha256_text
 from .errors import CError
+from .limits import run
 from .frontend import lower_text, read_source, static_obligations
 from . import profiles
 from .lean_emit import model_sha256, model_text
@@ -17,6 +18,10 @@ from .semantics import Undefined, evaluate
 from .spec import SpecError, load_spec, preconditions_hold, spec_result
 
 LEAN_TIMEOUT = 120
+
+
+class LeanUnavailable(CError):
+    """Lean is missing, the wrong version or did not finish: no result either way."""
 
 
 def find_lean(environ=None):
@@ -34,7 +39,7 @@ def find_lean(environ=None):
 
 def lean_version(lean: str) -> str | None:
     try:
-        out = subprocess.run([lean, "--version"], capture_output=True, text=True, timeout=30)
+        out = run([lean, "--version"], 30)
     except (OSError, subprocess.SubprocessError):
         return None
     match = re.search(r"version (\d+\.\d+\.\d+)", out.stdout or "")
@@ -46,13 +51,10 @@ def run_lean(lean: str, source: str, timeout: int = LEAN_TIMEOUT):
         artifact = Path(tmp) / "artifact.lean"
         artifact.write_text(source, encoding="utf-8")
         try:
-            done = subprocess.run(
-                [lean, "-DwarningAsError=true", str(artifact)],
-                capture_output=True, text=True, encoding="utf-8",
-                errors="replace", timeout=timeout)
+            done = run([lean, "-DwarningAsError=true", str(artifact)], timeout, cwd=tmp)
         except subprocess.TimeoutExpired:
             return 124, "", f"lean timed out after {timeout}s"
-        except OSError as exc:
+        except (OSError, subprocess.SubprocessError) as exc:
             return 127, "", f"cannot run lean: {exc}"
     return done.returncode, done.stdout, done.stderr
 
@@ -178,9 +180,16 @@ def build_manifest(source_sha, ir_sha, context, records, function):
 
 
 def prove_file(source_path: Path, spec_path: Path, environ=None) -> dict:
-    text = read_source(source_path)
+    return prove_text(read_source(source_path), load_spec(spec_path), str(source_path), environ)
+
+
+def prove_text(text: str, spec: dict, source_path: str, environ=None, on_replay=None) -> dict:
+    """Prove or refute ``text`` against a loaded spec and build the receipt.
+
+    ``source_path`` is recorded, never opened. ``on_replay`` receives the
+    witness rows once gcc has finished, before Lean starts.
+    """
     ir = lower_text(text)
-    spec = load_spec(spec_path)
     profile = profiles.match(ir, spec)
     if profile is None:
         raise CError(
@@ -188,7 +197,13 @@ def prove_file(source_path: Path, spec_path: Path, environ=None) -> dict:
             "and the uint64 capped debit only; this function or spec is "
             "outside both",
             1, 1)
-    witnesses = replay_all(source_path, ir, spec)
+    with tempfile.TemporaryDirectory(prefix="crust-c-source-") as tmp:
+        # gcc compiles the text that was lowered, not whatever the path holds now.
+        copy = Path(tmp) / "source.c"
+        copy.write_bytes(text.encode("utf-8"))
+        witnesses = replay_all(copy, ir, spec)
+    if on_replay is not None:
+        on_replay(witnesses)
     profiles.check_witnesses(profile, [w["inputs"] for w in witnesses])
     disagree = [w for w in witnesses if w["in_domain"] and not w["matches_spec"]]
     if profile["refutes"]:
@@ -213,11 +228,13 @@ def prove_file(source_path: Path, spec_path: Path, environ=None) -> dict:
         raise CError("generated Lean artifact contains sorry", 1, 1)
     lean = find_lean(environ)
     if lean is None:
-        raise CError("lean toolchain not found (set CRUST_LEAN or install elan)", 1, 1)
+        raise LeanUnavailable("lean toolchain not found (set CRUST_LEAN or install elan)", 1, 1)
     version = lean_version(lean)
     if version != "4.36.0":
-        raise CError(f"expected Lean 4.36.0, found {version!r}", 1, 1)
+        raise LeanUnavailable(f"expected Lean 4.36.0, found {version!r}", 1, 1)
     rc, out, err = run_lean(lean, artifact)
+    if rc in (124, 127):
+        raise LeanUnavailable(err, 1, 1)
     if rc != 0:
         raise CError(
             "lean rejected the obligation artifact: " + lean_error(rc, out, err), 1, 1)
@@ -244,7 +261,7 @@ def prove_file(source_path: Path, spec_path: Path, environ=None) -> dict:
         "fidelity": FIDELITY,
         "scope": SCOPE,
         "function": spec["function"],
-        "source_path": str(source_path),
+        "source_path": source_path,
         "source_text": text,
         "source_sha256": ir["source_sha256"],
         "ir": ir,
