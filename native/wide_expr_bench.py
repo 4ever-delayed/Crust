@@ -71,8 +71,10 @@ class VM:
         return (struct.unpack_from("<Q", after)[0] if ok else None), cu
 
 
-def quote(x, y, gross, rate, protocol, fund, minimum):
+def quote(x, y, gross, rate, protocol, fund, minimum, creator_on_output):
     """Independent integer oracle for cpmm_quote; None means refused."""
+    if not (rate or creator_on_output):                 # Raydium error 6006 in its default mode
+        return None
     if not (x and y and gross and rate < 10**6 and protocol + fund <= 10**6 and x + gross <= U):
         return None
     net = gross - (gross * rate + 999_999) // 10**6
@@ -85,12 +87,15 @@ def quote_cases(seed=402, count=2048):
     for i in range(2 * count):
         if i % 2:                                       # everyday sizes: products fit u64
             x, y = rng.randint(10**6, 10**9), rng.randint(10**6, 10**9)
-            case, small = [x, y, rng.randint(1000, x // 10), 2500, 120000, 40000, 0], True
+            case, small = [x, y, rng.randint(1000, x // 10), 2500, 120000, 40000, 0, 0], True
         else:
             x = rng.randint(1, U - 1)
             protocol = rng.randint(0, 10**6)
             case, small = [x, rng.randint(1, U), rng.randint(1, U - x), rng.randrange(10**6),
-                           protocol, rng.randint(0, 10**6 - protocol), 0], False
+                           protocol, rng.randint(0, 10**6 - protocol), 0, 0], False
+        if rng.random() < 0.1:
+            case[3] = 0
+        case[7] = rng.randrange(2)
         out = quote(*case)
         if out is not None:
             case[6] = out + (rng.random() < 0.25)       # the exact minimum, or one above it

@@ -45,6 +45,14 @@ class WideExpr(unittest.TestCase):
     def test_quote_matches_oracle(self):
         self.assertGreater(bench.check_quote(self.vm, count=200)["refused"]["cases"], 0)
 
+    def test_quote_zero_fee_rate_follows_raydium(self):
+        pid = self.vm.deploy(compile_wide_expr(bench.QUOTE.read_text(encoding="utf-8")))
+        base = [1000, 1000, 1000]
+        self.assertIsNone(self.vm.run(pid, [*base, 0, 0, 0, 500, 0])[0])       # default pool mode
+        self.assertEqual(self.vm.run(pid, [*base, 0, 0, 0, 500, 1])[0], 500)   # creator fee on output
+        self.assertEqual(self.vm.run(pid, [*base, 1, 0, 0, 0, 0])[0],
+                         self.vm.run(pid, [*base, 1, 0, 0, 0, 1])[0])          # the side is moot otherwise
+
     def test_fuzz(self):
         self.assertEqual(bench.fuzz(self.vm, 300, seed=99)["mismatches"], 0)
 
