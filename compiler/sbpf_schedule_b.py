@@ -61,15 +61,19 @@ def _expect_kernel(fn, name, body_check):
         raise CompileError(f"schedule B expects {name}(g: u64) -> u64")
     if fn.body.stmts:
         raise CompileError(f"schedule B kernel {name} must be a single tail expression")
-    body_check(fn.body.tail)
+    body_check(fn.body.tail, fn.params[0][0])
 
 
-def _is_muldiv(node, bps):
+def _is_param(node, param):
+    return isinstance(node, A.Ident) and node.name == param
+
+
+def _is_muldiv(node, param, bps):
     return (
         isinstance(node, A.Call)
         and node.name == "muldiv"
         and len(node.args) == 3
-        and isinstance(node.args[0], A.Ident)
+        and _is_param(node.args[0], param)
         and isinstance(node.args[1], A.IntLit) and node.args[1].value == bps
         and isinstance(node.args[2], A.IntLit) and node.args[2].value == FEE_DENOM
     )
@@ -82,18 +86,20 @@ def compile_schedule_b(source: str) -> bytes:
     if set(functions) != {"total", "creator", "protocol"}:
         raise CompileError("schedule B expects kernels total, creator, and protocol")
 
-    def total_body(node):
-        if not _is_muldiv(node, TOTAL_BPS):
+    def total_body(node, param):
+        if not _is_muldiv(node, param, TOTAL_BPS):
             raise CompileError("total must be muldiv(g, 100, 10000)")  # pragma: allowlist secret
 
-    def creator_body(node):
-        if not _is_muldiv(node, CREATOR_BPS):
+    def creator_body(node, param):
+        if not _is_muldiv(node, param, CREATOR_BPS):
             raise CompileError("creator must be muldiv(g, 50, 10000)")  # pragma: allowlist secret
 
-    def protocol_body(node):
+    def protocol_body(node, param):
         if not (isinstance(node, A.BinOp) and node.op == "-"
                 and isinstance(node.left, A.Call) and node.left.name == "total"
-                and isinstance(node.right, A.Call) and node.right.name == "creator"):
+                and isinstance(node.right, A.Call) and node.right.name == "creator"
+                and len(node.left.args) == len(node.right.args) == 1
+                and _is_param(node.left.args[0], param) and _is_param(node.right.args[0], param)):
             raise CompileError("protocol must be total(g) - creator(g)")
 
     _expect_kernel(functions.get("total"), "total", total_body)

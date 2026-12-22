@@ -174,7 +174,8 @@ class Interpreter:
                 raise Undefined("shift_width", line)
             if op == "shl":
                 raw = left * (1 << right)
-                if typ.signed and not typ.contains(raw):
+                # C11 6.5.7p4: shifting a negative value left is undefined too.
+                if typ.signed and (left < 0 or not typ.contains(raw)):
                     raise Undefined("signed_overflow", line)
                 return _wrap(raw, typ)
             if typ.signed and left < 0:
