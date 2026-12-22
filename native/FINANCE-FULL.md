@@ -44,7 +44,7 @@ unchanged.
 Rootbit v2.5.0 is not its best build. Against the 3.5 range build
 (8,392 B) on a seed drawn after both binaries were frozen, Crust averages
 110.41 CU and Rootbit 139.86 over 140,000 accepted inputs, with equal weight per
-operation. Rootbit is lower on five operations by 0.2 to 1.6 CU. The per-operation
+operation. Rootbit is lower on five operations by 0.2 to 1.5 CU. The per-operation
 table is in [BENCHMARK.md](../BENCHMARK.md#all-14-finance-operations).
 
 ```sh
