@@ -7,7 +7,6 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
-import re
 from urllib.parse import parse_qs, urlparse
 
 from compiler.errors import CompileError
@@ -131,8 +130,12 @@ def refuse_keys(value, depth=0) -> None:
             raise ValueError("That looks like a private key. Studio does not accept keys. Nothing was stored.")
         for item in value:
             refuse_keys(item, depth + 1)
-    elif isinstance(value, str) and re.fullmatch(r"\s*\[(\s*\d{1,3}\s*,){31,63}\s*\d{1,3}\s*\]\s*", value[:600]):
-        raise ValueError("That looks like a private key. Studio does not accept keys. Nothing was stored.")
+    elif isinstance(value, str) and len(value) < 2000 and value.strip()[:1] == "[":
+        try:
+            parsed = json.loads(value)
+        except (ValueError, RecursionError):
+            return
+        refuse_keys(parsed, depth + 1)
 
 
 class LocalHandler(BaseHTTPRequestHandler):
