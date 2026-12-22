@@ -23,7 +23,7 @@ Crust ist eine Sprache und Toolchain für Solana-Programme, deren Regeln sich pr
 Zu jedem Ergebnis gehört ein Receipt, der festhält, was geprüft wurde und was nicht.
 
 > [!IMPORTANT]
-> Crust ist eine Entwicklervorschau und proprietär. Sie dürfen dieses Repository lesen, aber zum Ausführen oder Weiterverwenden des Codes brauchen Sie eine schriftliche Erlaubnis. Siehe die [Lizenz](LICENSE).
+> Crust ist eine Entwicklervorschau und proprietär. Zur Evaluierung darf es jeder kostenlos ausführen, siehe [Evaluierungslizenz](EVALUATION-LICENSE.md) (Englisch). Produktiver Einsatz, echte Vermögenswerte und Weitergabe brauchen eine schriftliche Erlaubnis.
 
 ## Ein Beispiel
 

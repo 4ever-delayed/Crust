@@ -167,8 +167,8 @@ main() {
 
   say ""
   say "${BOLD}Crust${OFF} developer preview"
-  say "${DIM}Crust is proprietary. Running it needs written permission from Solana Clawd:"
-  say "$REPO/blob/main/LICENSE${OFF}"
+  say "${DIM}Free to evaluate. Production, real funds and redistribution need permission:"
+  say "$REPO/blob/main/EVALUATION-LICENSE.md${OFF}"
   say ""
 
   case "$(uname -s)" in

@@ -14,7 +14,7 @@ Crust is a language and toolchain for Solana programs whose rules you can check.
 - Source: https://github.com/Solizardking/Crust
 - Long agent runbook: https://crust.trade/CRUST.md
 
-**License.** Crust is proprietary. The source is public to read. Running or reusing it needs written permission: https://github.com/Solizardking/Crust/blob/main/LICENSE. Tell the user this before you install it for them.
+**License.** Crust is proprietary. Anyone may run it for free to evaluate it: https://github.com/Solizardking/Crust/blob/main/EVALUATION-LICENSE.md. Production use, real funds and redistribution need written permission. Tell the user this before you install it for them.
 
 ## Choose a way to work
 
