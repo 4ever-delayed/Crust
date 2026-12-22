@@ -15,8 +15,9 @@ from .verify import load_receipt, verify_receipt
 
 
 def _read_c(path: Path):
+    """(source text, None), or (None, exit code) after printing the error."""
     try:
-        return read_source(path)
+        return read_source(path), None
     except CError as exc:
         print(f"crust: {exc.format(str(path))}", file=sys.stderr)
         # Missing files are unverifiable; malformed UTF-8 is invalid.
@@ -26,10 +27,9 @@ def _read_c(path: Path):
 
 
 def cmd_check_c(args) -> int:
-    loaded = _read_c(args.source)
-    if loaded[0] is None:
-        return loaded[1]
-    text = loaded[0]
+    text, code = _read_c(args.source)
+    if text is None:
+        return code
     try:
         ir = lower_text(text)
     except CError as exc:
@@ -77,9 +77,9 @@ def cmd_check_c(args) -> int:
 
 
 def cmd_prove_c(args) -> int:
-    loaded = _read_c(args.source)
-    if loaded[0] is None:
-        return loaded[1]
+    text, code = _read_c(args.source)
+    if text is None:
+        return code
     try:
         result = prove_file(args.source, args.spec)
     except CError as exc:

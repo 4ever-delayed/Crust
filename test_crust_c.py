@@ -176,6 +176,26 @@ uint64_t tap_sum(void) {
             self.assertEqual(int(ran.stdout.strip()), 8)
             self._reject(self._literal_fn("010"), "octal literal")
 
+    def test_check_c_cli_accepts_the_fixtures(self):
+        for path in (BUGGY, FIXED):
+            code, out, err = run_cli(["check-c", str(path), "--spec", str(SPEC), "--json"])
+            self.assertEqual(code, 0, err)
+            report = json.loads(out)
+            self.assertEqual(report["functions"], ["swap_quote"])
+            self.assertEqual(report["ir_sha256"], lower_text(path.read_text())["ir_sha256"])
+        code, out, err = run_cli(["check-c", str(FIXED)])
+        self.assertEqual(code, 0, err)
+        self.assertIn("swap_quote(", out)
+
+    def test_empty_and_missing_sources_do_not_crash(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            empty = Path(tmp) / "empty.c"
+            empty.write_text("", encoding="utf-8")
+            for argv in (["check-c", str(empty)],
+                         ["prove-c", str(empty), "--spec", str(SPEC), "--out", str(Path(tmp) / "r")]):
+                self.assertEqual(run_cli(argv)[0], 2, argv)
+            self.assertEqual(run_cli(["check-c", str(Path(tmp) / "none.c")])[0], 3)
+
     def test_check_c_cli_rejects_unsupported(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "bad.c"
@@ -184,6 +204,31 @@ uint64_t tap_sum(void) {
             self.assertEqual(code, 2)
             self.assertIn("preprocessor", err)
             self.assertIn(":1:", err)
+
+
+@unittest.skipUnless(find_gcc(), "gcc required")
+class DifferentialTests(unittest.TestCase):
+    def test_runner_is_deterministic_and_passes(self):
+        from crust_c.differential import run
+        first = run(seed=7, functions=400, undefined_sample=20)
+        self.assertTrue(first["result"]["passed"], first["result"]["failures"])
+        self.assertEqual(first, run(seed=7, functions=400, undefined_sample=20))
+        self.assertGreater(first["result"]["defined"]["cases"], 1000)
+
+    def test_runner_fails_on_wrong_arithmetic(self):
+        from unittest import mock
+
+        from crust_c import differential, semantics
+        original = semantics.Interpreter._binop
+
+        def off_by_one(self, fn, expr, env, depth):
+            value = original(self, fn, expr, env, depth)
+            return value + 1 if expr["op"] == "mul" and value < 100 else value
+
+        with mock.patch.object(semantics.Interpreter, "_binop", off_by_one):
+            result = differential.run(seed=7, functions=200, undefined_sample=0)["result"]
+        self.assertFalse(result["passed"])
+        self.assertIn("source", result["failures"][0])
 
 
 @unittest.skipUnless(find_lean() and find_gcc(), "lean and gcc required")
