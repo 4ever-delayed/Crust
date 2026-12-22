@@ -160,7 +160,7 @@ jobs:
     needs: gate
     # A failed gate is published too, so the live page shows failures.
     if: >-
-      always() && github.repository == 'Solizardking/Crust' && github.ref == 'refs/heads/main'
+      always() && github.repository == 'Solizardking/Crust' && github.repository == 'Solizardking/Crust' && github.ref == 'refs/heads/main'
       && github.event_name != 'pull_request'
       && (needs.gate.result == 'success' || needs.gate.result == 'failure')
     runs-on: ubuntu-24.04
