@@ -6,7 +6,8 @@ import unittest
 from compiler import interp
 from compiler.sbpf_wide_expr import compile_wide_expr
 from native.raydium_quote import QUOTE
-from native.swap_route import REFERENCE, ROOT, bin_price, cases, function, generated_section, interpret
+from native.meteora_compare import VECTORS, compare
+from native.swap_route import REFERENCE, ROOT, RouteError, bin_price, cases, function, generated_section, interpret
 from native.swap_route_lean import PROGRAMS, generate, source
 
 RECEIPT = ROOT / "native/receipts/swap-route.json"
@@ -73,6 +74,30 @@ class SwapRoute(unittest.TestCase):
         for name, row in receipt.items():
             self.assertEqual(row["sha256"], hashlib.sha256(compile_wide_expr(source(name))).hexdigest(), name)
             self.assertEqual(row["source_sha256"], hashlib.sha256(source(name).encode()).hexdigest(), name)
+
+
+class MeteoraAnswers(unittest.TestCase):
+    """Answers recorded from Meteora's client by `python3 -m native.meteora_compare --write-vectors`."""
+
+    def setUp(self):
+        rows = [r.split() for r in json.loads(VECTORS.read_text(encoding="utf-8"))["cases"]]
+        self.asked = [(r[0], *map(int, r[1:5])) for r in rows]
+        self.answers = [tuple(map(int, r[5:])) for r in rows]
+
+    def run_with(self, edit=lambda text: text):
+        modules = {n: interp.load_module(edit(source(n))) for n in ("dlmm_sell_x", "dlmm_sell_y")}
+        return compare(self.asked, self.answers, lambda name, words: interpret(modules[name], name, words))
+
+    def test_quotes_match(self):
+        tally = self.run_with()
+        self.assertEqual(sum(tally.values()), len(self.asked))
+        self.assertGreater(tally["same output"], 500)
+        self.assertEqual(len(tally), 5)
+
+    def test_wrong_rounding_is_caught(self):
+        for old, new in (("ceildiv(gross", "muldiv(gross"), ("    out\n}", "    out + 1\n}")):
+            with self.assertRaises(RouteError):
+                self.run_with(lambda text: text.replace(old, new))
 
 
 class CutPoints(unittest.TestCase):

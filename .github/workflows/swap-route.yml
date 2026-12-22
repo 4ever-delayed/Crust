@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'native/swap_route*.py'
+      - 'native/meteora_compare.py'
+      - 'native/receipts/meteora-dlmm-vectors.json'
       - 'native/raydium_quote.py'
       - 'native/raydium_quote_lean.py'
       - 'native/SwapRoute.lean'

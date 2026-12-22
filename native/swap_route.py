@@ -8,8 +8,8 @@ usage: python3 -m native.swap_route --out-dir DIR [--cases N]
 3. The programs run in LiteSVM and the interpreter beside a big-integer reference.
 4. Single instructions are changed, and the byte checker must refuse every change that matters.
 
-The reference is written here from Meteora's published formulas. Meteora's, Raydium's and Jupiter's
-code is not run. No wallet, RPC, pool or token account is used.
+The reference is written here from Meteora's published formulas; native/meteora_compare.py checks it
+against Meteora's client. Meteora's, Raydium's and Jupiter's on-chain programs are not run. No wallet, RPC, pool or token account is used.
 """
 import argparse
 import hashlib
@@ -287,7 +287,7 @@ def main():
         "programs": programs, "muldiv_subroutine": helper,
         "runtime": f"LiteSVM (solders {solders})",
         "reference": "big integers in native/swap_route.py, written from Meteora's published DLMM formulas",
-        "not_covered": ["Meteora's, Raydium's and Jupiter's code: none of it was run",
+        "not_covered": ["Meteora's, Raydium's and Jupiter's on-chain programs: none was run",
                         "swaps that cross bins, limit orders, and pools that take the fee from the output",
                         "transfer fees", "reading pools, moving tokens, or calling another program"],
         "not_claimed": ["a proof of the 128-bit muldiv subroutine: it was tested", "a profitable trade",

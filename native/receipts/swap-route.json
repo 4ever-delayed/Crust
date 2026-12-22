@@ -132,7 +132,7 @@
   "runtime": "LiteSVM (solders 0.29.0)",
   "reference": "big integers in native/swap_route.py, written from Meteora's published DLMM formulas",
   "not_covered": [
-    "Meteora's, Raydium's and Jupiter's code: none of it was run",
+    "Meteora's, Raydium's and Jupiter's on-chain programs: none was run",
     "swaps that cross bins, limit orders, and pools that take the fee from the output",
     "transfer fees",
     "reading pools, moving tokens, or calling another program"

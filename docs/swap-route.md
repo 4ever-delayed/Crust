@@ -10,9 +10,8 @@ Four small programs for trading across pools. Each takes numbers, checks them, a
 | [`settle_swap`](../native/examples/settle_swap.crust) | After any swap, did at most `max_in` leave and at least `min_out` arrive? |
 
 > [!IMPORTANT]
-> **This was not compared with Meteora's, Raydium's or Jupiter's code.** The reference is a big-integer version of
-> Meteora's [published formulas](https://docs.meteora.ag/core-products/dlmm/formulas). That is weaker than the
-> [Raydium quote](raydium-quote.md), which runs beside Raydium's own code.
+> **The two Meteora quotes were compared with Meteora's published TypeScript client, not with its on-chain program.**
+> The round trip and settlement checks were compared only with a big-integer reference written for this page.
 
 ```sh
 python3 -m pip install solders==0.29.0 z3-solver==5.5.0
@@ -40,13 +39,38 @@ You also need Lean 4.36.0. It takes about three minutes and uses no wallet, RPC,
 
 [Receipt](../native/receipts/swap-route.json)
 
+## Beside Meteora's own client
+
+Both compiled quotes ran in LiteSVM beside `swapExactInQuoteAtBin` from
+[`@meteora-ag/dlmm` 1.9.17](https://www.npmjs.com/package/@meteora-ag/dlmm) (ISC licence), on 20,519 one-bin swaps.
+They never disagreed on an output:
+
+| Crust | Meteora's client | Swaps |
+| --- | --- | --- |
+| Gives a quote | The same output | 13,318 |
+| Gives a quote | The same output, but it empties the bin and leaves some input over | 894 |
+| Refuses | Zero output | 530 |
+| Refuses | Empties the bin and has input left over | 2,550 |
+| Refuses | Empties the bin exactly | 3,227 |
+
+The last row is the one place Crust is stricter. Many of the cases were chosen to land on that limit, so the counts
+do not show how often it happens in real trading. The tests replay a recorded sample of the client's answers. To ask
+the client again, use a separate folder:
+
+```sh
+npm install --ignore-scripts @meteora-ag/dlmm@1.9.17 bn.js@5
+python3 -m native.meteora_compare --package .   # from the Crust folder, with that folder's path
+```
+
+The package is not bundled with Crust.
+
 ## Meteora rules used
 
 - A bin has one price, stored as a whole number divided by 2^64. The programs take it as `price_hi` and `price_lo`.
 - The fee comes from the input and rounds up. The output rounds down. The total fee rate is at most 10%.
 - `bin_out` is the bin's market-making balance of the token you receive. A quote above it is refused, because the
-  real swap would continue into the next bin. When a swap empties a bin exactly, the refusal can be slightly stricter
-  than Meteora, which pays out what is left.
+  real swap would continue into the next bin. When a swap empties a bin exactly, Meteora pays out what is left and
+  this program can refuse.
 
 ## Using `settle_swap` with Jupiter
 
@@ -59,6 +83,7 @@ transaction as the swap, so that a refusal undoes the swap. That part is not bui
 
 ## Not covered
 
+- Meteora's, Raydium's and Jupiter's on-chain programs. None of them was run.
 - Swaps that cross bins, limit orders, pools that take the fee from the output, and tokens with transfer fees.
 - Calculating a bin's price or its changing fee rate.
 - Meteora DAMM v2. Its program is under a noncommercial licence, so none of its code was used.
