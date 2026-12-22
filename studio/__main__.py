@@ -304,7 +304,7 @@ class LocalHandler(BaseHTTPRequestHandler):
             return self.json(200, {"authenticated": False, "oauth": cfg})
         if path == "/oauth/login":
             try:
-                url, state = build_oauth_authorize_url()
+                url, state = build_oauth_authorize_url(parse_qs(parsed_req.query).get("for") == ["machines"])
             except ValueError as exc:
                 return self.json(503, {"error": str(exc)})
             sec = "; Secure" if self._public_mode() else ""
@@ -391,7 +391,7 @@ class LocalHandler(BaseHTTPRequestHandler):
                         return self.json(401 if ready else 503, {
                             "error": "Sign in with GitHub to use cloud machines." if ready else
                                      "Cloud machines need GitHub sign-in, which is not set up on this server.",
-                            "login_path": "/oauth/login" if ready else None}, uid_headers)
+                            "login_path": "/oauth/login?for=machines" if ready else None}, uid_headers)
                     owner = f"github:{login}"
                 if starts_machine(path, body):
                     MACHINE_LIMITER.check(owner if self._public_mode() else hub_client)

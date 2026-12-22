@@ -105,8 +105,14 @@ class Machines(Server):
         for path, body in self.STARTS + self.USES:
             for cookie in (None, "forged"):
                 code, answer = self.ask(path, body, cookie)
-                self.assertEqual((code, answer["login_path"]), (401, "/oauth/login"), path)
+                self.assertEqual((code, answer["login_path"]), (401, "/oauth/login?for=machines"), path)
         self.assertEqual(self.ran, [])
+
+    def test_machine_sign_in_asks_for_no_repository_access(self):
+        from crustcli.github_app import build_oauth_authorize_url
+        with patch.dict(os.environ, {"GITHUB_CLIENT_ID": "id"}):
+            self.assertTrue(build_oauth_authorize_url(True)[0].endswith("scope=read%3Auser"))
+            self.assertIn("scope=repo+workflow", build_oauth_authorize_url()[0])
 
     def test_no_e2b_route_is_missing_from_the_rule(self):
         for path in server.POSTS:

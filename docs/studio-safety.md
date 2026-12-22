@@ -6,7 +6,7 @@
 | Mainnet is read-only | Studio reads balances and accounts. It gives no mainnet deploy commands unless whoever runs the server sets `CRUST_STUDIO_MAINNET=1`, and even then it never signs or sends |
 | Builds are confined | Each build runs in its own process, with no server secrets, a 30-second deadline, 20 seconds of CPU, 3 GB of memory and four builds at a time. On Linux systems that allow it, the process has no network |
 | Quotas | 30 builds a minute for each network address |
-| Cloud machines need GitHub | On the hosted Studio you sign in with GitHub before you can start or use a cloud machine, job or task. Each account gets 10 starts in 10 minutes, and only its own machines. Editing, checking and compiling need no account |
+| Cloud machines need GitHub | On the hosted Studio you sign in with GitHub before you can start or use a cloud machine, job or task. That sign-in asks for no repository access; pushing to GitHub is a separate one that does. Each account gets 10 starts in 10 minutes, and only its own machines. Editing, checking and compiling need no account |
 | Networks prove themselves | EdgeNet, devnet and mainnet show as verified only after the endpoint returns the pinned genesis hash. A custom RPC gets the same check |
 
 ## Evidence for a build

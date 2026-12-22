@@ -41,7 +41,7 @@ async function api(path, body) {
   if (!response.ok) {
     const error = Error(data.error || "Operation unavailable.");
     error.status = response.status;
-    error.login = data.login_path === "/oauth/login";
+    error.login = data.login_path === "/oauth/login?for=machines";
     throw error;
   }
   return data;
@@ -134,7 +134,7 @@ async function runAction(fn) {
     message(error.handled || failure(error), true);
     if (error.login) {
       const a = document.createElement("a");
-      a.href = "/oauth/login"; a.textContent = "Sign in with GitHub";
+      a.href = "/oauth/login?for=machines"; a.textContent = "Sign in with GitHub";
       status.append(" ", a);
     }
   }

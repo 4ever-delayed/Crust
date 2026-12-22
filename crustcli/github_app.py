@@ -306,7 +306,8 @@ def oauth_config() -> dict:
     }
 
 
-def build_oauth_authorize_url() -> tuple[str, str]:
+def build_oauth_authorize_url(identity_only: bool = False) -> tuple[str, str]:
+    """Ask for repository access only when the visitor wants to push. Starting a machine needs just a name."""
     cfg = oauth_config()
     if not cfg["client_id"]:
         raise ValueError("GITHUB_CLIENT_ID is not configured.")
@@ -315,7 +316,7 @@ def build_oauth_authorize_url() -> tuple[str, str]:
         "client_id": cfg["client_id"],
         "redirect_uri": cfg["redirect_uri"],
         "state": state,
-        "scope": "repo workflow read:user",
+        "scope": "read:user" if identity_only else "repo workflow read:user",
     })
     return f"https://github.com/login/oauth/authorize?{query}", state
 
