@@ -20,6 +20,7 @@ Agents onboarding to this preview should fetch [CRUST.md](../CRUST.md)
 
 | Document | What it covers |
 | --- | --- |
+| [../tests/README.md](../tests/README.md) | Test layout and local test commands |
 | [../SKILL.md](../SKILL.md) | Agent skill: MCP tools, CLI commands and how to report results |
 | [../install.sh](../install.sh) | One-line installer, served at `https://install.crust.trade` |
 | [sites.md](sites.md) | How crust.trade, Studio, live benchmarks, the installer and MCP are served and deployed |

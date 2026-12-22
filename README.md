@@ -245,6 +245,9 @@ The [benchmark loop](BENCHMARK.md) replays fresh transactions every six hours an
 | [`sdk/`](sdk/) | Generated clients for x402 settlement and the CTC1 token |
 | [`fixtures/rootbit-abi-1/`](fixtures/rootbit-abi-1/) | Rootbit test fixtures: [v1](fixtures/rootbit-abi-1/v1/ABI-SUBSET.md) for the adapter, [v2](fixtures/rootbit-abi-1/v2/README.md) exported by Rootbit's compiler |
 | [`studio/`](studio/), [`editors/vscode/`](editors/vscode/README.md) | A local browser editor and VS Code support |
+| [`tests/`](tests/) | Python unit, compiler and replay tests; see the [test guide](tests/README.md) |
+| [`benchmarks/`](benchmarks/), [`conformance/`](conformance/) | Benchmark harnesses, fixtures and reproducibility checks |
+| [`docs/`](docs/INDEX.md), [`examples/`](examples/) | Developer guides and example programs |
 
 Coming from another chain? Start with [this guide](docs/COMING-FROM.md). Everything else is in the [documentation index](docs/INDEX.md).
 
@@ -262,6 +265,8 @@ The prove, compile, check and bench commands run locally and never sign or send 
 python3 -m unittest -q
 python3 -m unittest discover -s conformance/tests -p 'check_*.py' -q
 ```
+
+Run an individual suite with `python3 -m unittest tests.test_compiler -v`. See [tests/README.md](tests/README.md) for the layout and optional dependencies.
 
 CI also runs [finance regression](https://github.com/Solizardking/Crust/actions/workflows/finance-regression.yml), [native performance](https://github.com/Solizardking/Crust/actions/workflows/native-performance.yml) and [Solana readiness](https://github.com/Solizardking/Crust/actions/workflows/solana-readiness.yml) checks. Some run only when related files change.
 

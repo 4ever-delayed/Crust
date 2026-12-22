@@ -9,7 +9,7 @@ partial built-ins rather than silently interpreting their traps.
 ```sh
 python -m compiler check native/examples/wide_expr.crust
 python -m crustcli compile native/examples/wide_expr.crust --target sbpf-wide-expr --out pro-rata.so
-python -m unittest test_native_finance_builtins test_native_dot
+python -m unittest tests.test_native_finance_builtins tests.test_native_dot
 ```
 
 The experimental native target lowers literals, parameter references,

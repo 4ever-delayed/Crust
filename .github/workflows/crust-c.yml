@@ -7,7 +7,7 @@ on:
       - 'fixtures/crust-c/**'
       - 'native/CIntModel.lean'
       - 'lean-toolchain'
-      - 'test_crust_c.py'
+      - 'tests/test_crust_c.py'
       - '.github/workflows/crust-c.yml'
   workflow_dispatch:
 
