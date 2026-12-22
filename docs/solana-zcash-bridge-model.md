@@ -48,9 +48,21 @@ A rejected step leaves state unchanged. Values are synthetic naturals.
 
 No reorg transition is modeled: finality is assumed through (1) and (2).
 `sapling_hypothesis_is_load_bearing` shows that dropping (3) lets a
-reachable state violate conservation.
+reachable state violate conservation. `quorum_hypothesis_is_load_bearing` shows
+that dropping (2) lets attesters release the whole escrow with no burn at all.
+**So the funds are only as safe as the attesters.**
 
-## Results (15 obligations, all proved)
+## What the model leaves out
+
+- **Transfers inside the pool.** A minted note can only be burned whole, under the
+  same id. Splitting, joining and sending notes, which is what shielding is for,
+  are not modeled.
+- **Getting stuck.** Nothing shows that a lock is ever minted or a burn ever
+  released. If the attesters stop, funds stay in escrow, and there is no refund.
+- **Who signed.** A quorum is a number supplied with the step. Duplicate or forged
+  signers are ruled out only by assumption.
+
+## Results (16 obligations, all proved)
 
 Spec: `chains/bridge/solana_zcash_bridge.crust`. Receipt:
 `chains/bridge/receipts/solana_zcash_bridge.receipt.json`. Reported axioms are

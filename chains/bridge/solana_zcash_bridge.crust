@@ -85,4 +85,9 @@ spec solana_zcash_bridge {
     statement: "∀ (p : Params), ∃ s, Reachable p s ∧ s.lockedTotal ≠ pendingMint s + shieldedSupply s + pendingRelease s + s.released";
     proof: "fun p => unsound_burn_breaks_conservation p";
   }
+
+  obligation quorum_hypothesis_is_load_bearing {
+    statement: "∀ (p : Params), ∃ s, Reachable p s ∧ s.burnLog = [] ∧ s.escrow = 0 ∧ s.released = 5";
+    proof: "fun p => dishonest_quorum_drains_escrow p";
+  }
 }

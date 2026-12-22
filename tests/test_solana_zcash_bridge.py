@@ -89,7 +89,8 @@ class RegistryTests(unittest.TestCase):
                          "invariant_preserved_by_every_trusted_step",
                          "release_backed_by_prior_valid_burn",
                          "mint_requires_attestation",
-                         "mint_backed_by_solana_lock"):
+                         "mint_backed_by_solana_lock",
+                         "quorum_hypothesis_is_load_bearing"):
             self.assertIn(required, names)
         for ob in spec.obligations:
             self.assertEqual(ob.fidelity, "model-level")

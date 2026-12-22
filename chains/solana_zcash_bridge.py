@@ -571,6 +571,15 @@ theorem unsound_burn_breaks_conservation (p : Params) :
         (by simp [apply, State.init]; rfl),
    by simp [pendingMint, shieldedSupply, pendingRelease, removeId]⟩
 
+/-- The quorum hypothesis is load-bearing too: attesters who lie can release
+    the whole escrow without a single burn. -/
+theorem dishonest_quorum_drains_escrow (p : Params) :
+    ∃ s, Reachable p s ∧ s.burnLog = [] ∧ s.escrow = 0 ∧ s.released = 5 := by
+  have h1 := Reachable.step (p := p) (.lockOnSolana ⟨1, 5⟩) Reachable.init (by simp [apply, State.init]; rfl)
+  have h2 := Reachable.step (.attestBurnOnClawd ⟨9, 5⟩ p.quorum p.zcashFinality) h1 (by simp [apply]; rfl)
+  have h3 := Reachable.step (.releaseOnSolana ⟨9, 5⟩) h2 (by simp [apply]; rfl)
+  exact ⟨_, h3, rfl, rfl, rfl⟩
+
 end Crust.SolanaZcashBridge
 """
 
