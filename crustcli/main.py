@@ -137,6 +137,7 @@ def _sbpf_emitters():
     from compiler.sbpf_draft_amm import compile_draft_amm
     from compiler.sbpf_schedule_b import compile_schedule_b
     from compiler.sbpf_x402_release import compile_x402_release
+    from compiler.sbpf_pq_gate import compile_pq_gate
 
     def _emit_lifecycle(src_text):
         supply_path = Path(__file__).resolve().parent.parent / "stdlib" / "token_supply.crust"
@@ -159,6 +160,7 @@ def _sbpf_emitters():
         "sbpf-draft-amm": compile_draft_amm,
         "sbpf-schedule-b": compile_schedule_b,
         "sbpf-x402-release": compile_x402_release,
+        "sbpf-pq-gate": compile_pq_gate,
     }
 
 
@@ -176,7 +178,7 @@ def _emit_sbpf(target, source, out) -> int:
         print(f"crust: {exc}", file=sys.stderr)
         return 3
     if target in ("sbpf-payment", "sbpf-ctc1-vault", "sbpf-draft-amm", "sbpf-schedule-b",
-                  "sbpf-x402-release"):
+                  "sbpf-x402-release", "sbpf-pq-gate"):
         print("Local fixture only. Do not deploy or fund.", file=sys.stderr)
     print(f"{out}: {len(artifact)} bytes (experimental sBPF v3: {target})")
     return 0
@@ -184,7 +186,8 @@ def _emit_sbpf(target, source, out) -> int:
 
 def _cmd_compile(args) -> int:
     from .sbpf_targets import SBPF_TARGET_NAMES
-    if args.target in SBPF_TARGET_NAMES or args.target in ("sbpf-schedule-b", "sbpf-x402-release"):
+    if args.target in SBPF_TARGET_NAMES or args.target in ("sbpf-schedule-b", "sbpf-x402-release",
+                                                             "sbpf-pq-gate"):
         return _emit_sbpf(args.target, args.source, args.out)
     import compiler.__main__ as compiler_cli
     argv = ["compile", str(args.source)]
@@ -846,6 +849,7 @@ def main(argv=None) -> int:
     p.add_argument("source", type=Path)
     p.add_argument("--target", choices=[
         "python", "ir-json", *SBPF_TARGET_NAMES, "sbpf-schedule-b", "sbpf-x402-release",
+        "sbpf-pq-gate",
     ])
     p.add_argument("--out", type=Path)
     p.add_argument("--chain",

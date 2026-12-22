@@ -7,6 +7,10 @@
     {
       "id": "A2",
       "text": "ML-DSA-44 (FIPS 204) and Ed25519 (RFC 8032) are unforgeable; the PQ key registry's SHA-256 commitments bind."
+    },
+    {
+      "id": "A3",
+      "text": "The PQ verifier program (pinned as the verdict account's owner) writes valid = 1 only after verifying a signature over the digest it records, with the key whose commitment it records; the registry program writes only records whose authority signed the registration. The intent digest commits to everything the instruction authorizes (cluster, program, authority, action, nonce); replay protection is outside this gate."
     }
   ],
   "chain": "solana",
@@ -46,7 +50,7 @@
       ],
       "id": "C3",
       "rests_on": [],
-      "text": "Over Nat, the gate arithmetic of program.crust equals 1 on 0/1 flags exactly when all five flags are 1.",
+      "text": "Over Nat, the gate arithmetic of hybrid_gate.crust equals 1 on 0/1 flags exactly when all five flags are 1.",
       "trusts": [
         "T1"
       ]
@@ -103,7 +107,7 @@
       ],
       "id": "C7",
       "rests_on": [],
-      "text": "The gate builds to a 552-byte sBPF v3 ELF with a static path of at most 52 instructions, far under the 1.4M CU transaction cap, and its bytes compute the Crust source on every modelled input.",
+      "text": "The arithmetic gate (hybrid_gate.crust) builds to a 552-byte sBPF v3 ELF with a static path of at most 52 instructions, far under the 1.4M CU transaction cap, and its bytes compute the Crust source on every modelled input.",
       "trusts": [
         "T6"
       ]
@@ -119,6 +123,60 @@
       "rests_on": [],
       "text": "An Ed25519 + ML-DSA-44 signature pair (2,484 bytes) cannot travel inline in one 1232-byte packet, so the PQ signature must reach the verifier outside the transaction; an ML-DSA-44 key (1,312 bytes) does not fit either, while an Ed25519-signed intent binding of 176 bytes does.",
       "trusts": []
+    },
+    {
+      "class": "model_proofs",
+      "evidence": [
+        "pq-gate-spec",
+        "pq-gate-lean"
+      ],
+      "id": "C9",
+      "rests_on": [
+        "A3"
+      ],
+      "text": "svm-000001's rule authorize = registered && pqValid && (slot >= cutover || edValid) satisfies its four obligations (classical alone denied, unregistered denied, hybrid required before the cutover, PQ alone suffices from the cutover); the gate gateError returns 0 exactly when the digest, owner and key bindings hold and authorize is true, so it inherits all four; over BitVec 64 the rule equals the Nat rule on the words' values.",
+      "trusts": [
+        "T1",
+        "T2"
+      ]
+    },
+    {
+      "class": "model_proofs",
+      "evidence": [
+        "pq-gate-lean"
+      ],
+      "id": "C10",
+      "rests_on": [],
+      "text": "Lean's kernel checks that the Lean gateError gives exactly the exit codes in the generated 512-row table of lean/SvmPqGate.lean (all 64 fact combinations x 8 slot/cutover pairs, including 0 and 2^64-1).",
+      "trusts": [
+        "T1"
+      ]
+    },
+    {
+      "class": "executable",
+      "evidence": [
+        "pq-gate-elf",
+        "pq-gate-matches-source",
+        "pq-gate-litesvm"
+      ],
+      "id": "C11",
+      "rests_on": [],
+      "text": "The PQ gate builds with the native sBPF v3 compiler to a small read-only ELF with a static bound far under the 1.4M CU cap; on every modelled input (all account fields, the 32-byte intent, 64-bit slot and cutover) its exit code equals gateError from program.crust and a hand-written copy of the rule, it changes no account and calls only the Clock; in LiteSVM each exit path returns the expected code, with the CU recorded per path.",
+      "trusts": [
+        "T7"
+      ]
+    },
+    {
+      "class": "executable",
+      "evidence": [
+        "pq-gate-correspondence"
+      ],
+      "id": "C12",
+      "rests_on": [],
+      "text": "Correspondence: the emitted bytes, executed in LiteSVM on all 512 rows, return exactly the codes in the Lean table that C10 checks against the Lean gateError; and Z3 finds no input with a 64-bit slot and cutover on which the bytes disagree with the rule.",
+      "trusts": [
+        "T7"
+      ]
     }
   ],
   "evidence": {
@@ -126,13 +184,36 @@
       {
         "id": "gate-elf",
         "kind": "sbpf-build",
-        "source": "program.crust",
+        "source": "hybrid_gate.crust",
         "target": "sbpf-wide-expr"
       },
       {
         "build": "gate-elf",
         "id": "gate-matches-source",
         "kind": "sbpf-wide-expr-proof"
+      },
+      {
+        "id": "pq-gate-elf",
+        "kind": "sbpf-build",
+        "source": "program.crust",
+        "target": "sbpf-pq-gate"
+      },
+      {
+        "build": "pq-gate-elf",
+        "id": "pq-gate-matches-source",
+        "kind": "sbpf-pq-gate-proof"
+      },
+      {
+        "build": "pq-gate-elf",
+        "id": "pq-gate-litesvm",
+        "kind": "sbpf-litesvm-cases"
+      },
+      {
+        "build": "pq-gate-elf",
+        "id": "pq-gate-correspondence",
+        "kind": "sbpf-lean-correspondence",
+        "lean": "lean/SvmPqGate.lean",
+        "theorem": "Crust.SvmPqGate.observed_matches_gateError"
       },
       {
         "components": [
@@ -199,6 +280,32 @@
           "Crust.PqShield.live_rejected",
           "Crust.PqShield.unsupported_rejected"
         ]
+      },
+      {
+        "id": "pq-gate-spec",
+        "kind": "crust-spec",
+        "path": "program.crust"
+      },
+      {
+        "id": "pq-gate-lean",
+        "kind": "lean-file",
+        "path": "lean/SvmPqGate.lean",
+        "theorems": [
+          "Crust.SvmPqGate.classical_alone_denied",
+          "Crust.SvmPqGate.unregistered_denied",
+          "Crust.SvmPqGate.hybrid_before_cutover",
+          "Crust.SvmPqGate.pq_only_after_cutover",
+          "Crust.SvmPqGate.digest_binding",
+          "Crust.SvmPqGate.owner_binding",
+          "Crust.SvmPqGate.key_binding",
+          "Crust.SvmPqGate.accepted_iff",
+          "Crust.SvmPqGate.gate_classical_alone_denied",
+          "Crust.SvmPqGate.gate_unregistered_denied",
+          "Crust.SvmPqGate.gate_hybrid_before_cutover",
+          "Crust.SvmPqGate.authorize64_eq",
+          "Crust.SvmPqGate.observed_matches_gateError",
+          "Crust.SvmPqGate.observed_length"
+        ]
       }
     ],
     "signature_conformance": [
@@ -253,6 +360,10 @@
     {
       "id": "T6",
       "text": "The sbpf-wide-expr compiler, verify/cu_report.py, and for the bytecode check verify/wide_expr.py's sBPF model with Z3."
+    },
+    {
+      "id": "T7",
+      "text": "For the PQ gate: compiler/sbpf_pq_gate.py's adapter (which account field feeds which fact), the sBPF and Clock model in verify/x402_release.py and verify/pq_gate.py, Z3, LiteSVM (solders 0.29.0) for executed runs, and the textual equality of the Lean gateError with codegen_lean's output (tests/test_pq_gate.py)."
     }
   ]
 }
