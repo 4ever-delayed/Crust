@@ -37,6 +37,7 @@ import z3
 from compiler import ast_nodes as A
 from compiler import sbpf_x402_release as X
 from compiler.anchor_idl import account_discriminator, instruction_discriminator
+from compiler.sbpf_finance_wide import elf
 
 SCHEMA = "crust/x402-release-proof/v1"
 MASK = (1 << 64) - 1
@@ -304,11 +305,14 @@ def compare(name, a, b):
 
 class Machine:
     def __init__(self, image, inputs, timeout_ms, max_steps=20_000):
-        # One read-only executable segment, exactly as emitted by sbpf_finance_wide.elf.
-        size = struct.unpack_from("<Q", image, 64 + 32)[0]
-        if image[:4] != b"\x7fELF" or len(image) != HEADER + size or size % 8:
-            raise Unproved("unexpected ELF layout")
-        self.code = [struct.unpack_from("<BBhi", image, HEADER + 8 * k) for k in range(size // 8)]
+        # Accept only the exact container that sbpf_finance_wide.elf writes: one
+        # executable segment, entered at its first instruction. Any other entry
+        # point, mapping or section data could make the runtime execute
+        # something other than what is checked here.
+        text = image[HEADER:]
+        if not text or len(text) % 8 or image != elf(text):
+            raise Unproved("unexpected ELF header or layout")
+        self.code = [struct.unpack_from("<BBhi", text, 8 * k) for k in range(len(text) // 8)]
         self.inputs, self.max_steps, self.timeout_ms = inputs, max_steps, timeout_ms
         self.solver, self.easy = z3.Solver(), z3.Solver()   # exact and abstracted facts
         self.easy.set("timeout", timeout_ms)
@@ -734,8 +738,8 @@ def prove(image: bytes, source: str, timeout_ms: int = 120_000) -> dict:
                 fields={f"{i}.{n}": hex(value(v)) for (i, n), v in inputs.field.items()})
             raise StopIteration
 
-    machine = Machine(image, inputs, timeout_ms)
     try:
+        machine = Machine(image, inputs, timeout_ms)
         machine.run(State(inputs), on_exit)
     except StopIteration:
         pass

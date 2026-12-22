@@ -86,6 +86,18 @@ class ByteProofTests(unittest.TestCase):
             with self.subTest(patch=name):
                 self.assertNotEqual(self.prove(bytes(image))["status"], "proved")
 
+    def test_changed_elf_header_is_refused(self):
+        """Same instructions, but the runtime would load or enter them differently."""
+        for name, offset, value in (("entry point", 24, (1 << 32) + 8),
+                                    ("segment address", 64 + 16, (1 << 32) + 4096),
+                                    ("segment file offset", 64 + 8, 112)):
+            image = bytearray(self.image)
+            struct.pack_into("<Q", image, offset, value)
+            with self.subTest(header=name):
+                result = self.prove(bytes(image))
+                self.assertEqual(result["status"], "unknown")
+                self.assertIn("ELF", result["reason"])
+
 
 if __name__ == "__main__":
     unittest.main()
