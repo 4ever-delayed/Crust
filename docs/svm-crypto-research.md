@@ -27,13 +27,13 @@ Use it as a reference for abstract conservation, note-binding, consent and evide
 
 ## A common evidence record
 
-Use [svm-crypto-research-v1.schema.json](svm-crypto-research-v1.schema.json) for a small portable manifest of **offline research**. It records the research question, pinned source commit, public standards, artifact digests, evidence kind and limitation. It is descriptive only; validating its shape does not validate a signature, theorem, program or authority. No record is executable and no record can authorize an action. An absent test or proof is not a pass.
+New records use [`solana-evidence/v1`](../evidence/README.md), one format shared with PQai. It records the question, source commit, evidence kind, exact signature format, file hashes and limits. `authorization` is always `false`. A valid record isn't a verdict, and a missing test isn't a pass.
 
-This is a Crust-defined format, not a claim of protocol compatibility with an upstream tool.
+The older [svm-crypto-research-v1.schema.json](svm-crypto-research-v1.schema.json) stays only so its existing [example](svm-crypto-conformance.example.json) can still be read.
 
 ## Parameter-set conformance matrix
 
-The [example manifest](svm-crypto-conformance.example.json) records coverage without turning test metadata into an authorization decision. Compare only like-for-like algorithm variants and encodings.
+The [conformance record](../evidence/records/pq-signature-conformance.json) records coverage without turning test metadata into an authorization decision. Compare only like-for-like algorithm variants and encodings.
 
 | Parameter set | Crust's current scope | Separate reference evidence |
 | --- | --- | --- |

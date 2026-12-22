@@ -16,8 +16,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 PAGE = ROOT / "marketing" / "benchmarks.html"
-CARDS = ("headline", "per-operation", "progress", "social", "amm", "everyday-math", "proofs", "what-ran")
-SITE = ("headline", "per-operation", "progress", "amm", "everyday-math", "proofs", "what-ran", "social")
+CARDS = ("headline", "per-operation", "progress", "social", "amm", "everyday-math", "proofs", "what-ran", "trading",
+         "same-answers", "trading-art")
+SITE = CARDS
 OPS = {"Swap (input fee)": "Swap, input fee", "Swap (output fee)": "Swap, output fee"}
 
 
@@ -194,6 +195,92 @@ def what_ran(m, s, sw, n, q, loop):
                 "Receipts are in native/receipts and benchmarks/loop.")
 
 
+TRADING = {
+    "dlmm_sell_x": ("Meteora, sell X", "One price bin"), "dlmm_sell_y": ("Meteora, sell Y", "One price bin"),
+    "round_trip": ("Round trip", "Raydium, then Meteora"), "settle_swap": ("Settlement", "After any swap"),
+    "rise_margin": ("Phoenix margin", "To open a position"), "rise_open": ("Phoenix open", "Enough collateral?"),
+    "rise_health": ("Phoenix health", "Above liquidation?"), "rise_bid": ("Phoenix bid", "One resting order"),
+    "rise_leverage": ("Phoenix leverage", "Between size tiers")}
+
+
+def trading(s, r):
+    programs = {**s["programs"], **r["programs"]}
+    assert set(programs) == set(TRADING) and all(p["binary_proof"]["status"] == "proved" for p in programs.values())
+    top = 1.18 * max(p["everyday_compute_units"]["mean"] for p in programs.values())
+    rows = "".join(
+        f'<div class="r"><b>{TRADING[k][0]}<small>{TRADING[k][1]}</small></b><div class="bars"><p>'
+        f'{bar(p["everyday_compute_units"]["mean"], top, "crust")}<em>{p["everyday_compute_units"]["mean"]:.0f} CU</em></p></div>'
+        f'<strong class="flat">{p["bytes"]:,} B</strong></div>'
+        for k, p in sorted(programs.items(), key=lambda kv: list(TRADING).index(kv[0])))
+    return card("trading", "Nine trading checks", 'Swaps and perps, <span>checked in Crust.</span>',
+                '<div class="key"><i class="crust"></i>Mean compute units, everyday sizes<u>Program size</u></div>'
+                f'<div class="chart wide">{rows}</div>',
+                "The arithmetic only: these programs take numbers and return one or refuse. They read no pool, move no token and "
+                "call no other program. Z3 found no input where the bytes and the source differ, assuming a 128-bit division "
+                "routine that was tested, not proved. Local LiteSVM. Receipts: swap-route.json, rise-margin.json",
+                chip="✓ Bytes match source", cls="tall")
+
+
+def same_answers(m, r, q):
+    m = m["full_run"]
+    same = m["same output"] + m["same output, Meteora leaves some input"]
+    exact = m["refused: empties the bin exactly"]
+    tally = [t for p in r["programs"].values() for t in p["beside_rise"].items()]
+    cases, lower = sum(n for _, n in tally), sum(n for k, n in tally if k == "Rise one lower")
+    o = q["runtimes"][0]["outcomes"]
+    items = [
+        ("Phoenix", "Rise, their Rust math crate", f"{cases:,}", "cases", f"{cases - lower:,} the same, refusals included",
+         f"{lower} leverage answers differ by one. Rise's floating point is the stricter one."),
+        ("Raydium", "cp-swap, their Rust source", f"{sum(n for k, n in o.items() if 'domain' not in k):,}", "swaps", f"{o['accepted']:,} quotes the same",
+         "The rest were refused by both."),
+        ("Meteora", "DLMM, their TypeScript client", f"{m['cases']:,}", "one-bin swaps", f"{same:,} quotes the same",
+         f"Crust also refuses {exact:,} swaps that empty a bin exactly. Meteora fills those."),
+    ]
+    body = '<div class="trio">' + "".join(
+        f'<div class="tile"><small>{a}</small><span>{b}</span><b>{c}</b><span>{d}</span><p>✓ {e}</p><span class="note">{f}</span></div>'
+        for a, b, c, d, e, f in items) + "</div>"
+    return card("same-answers", "Beside the original code", 'Same questions, <span>same answers.</span>', body,
+                "Compared with each team's published source or client, on this machine. No on-chain program was run, testing is not "
+                "proof, and none of these teams has reviewed or endorsed it. Many cases were chosen to land on a limit. Receipts: "
+                "rise-margin.json, raydium-exact-in.json, meteora-dlmm-vectors.json", chip="✓ Receipt-backed")
+
+
+def trading_art():
+    """An original picture, drawn from formulas: price bins, a trade that loops back, and a line to stay above."""
+    from math import cos, exp, pi, sin
+    out, base, step, wide, slab = [], 742, 34, 24, 13
+    for i in range(-23, 24):
+        x = 800 + i * step
+        height = 60 + 360 * exp(-((i + 1.5) / 8.5) ** 2) + 46 * sin(i * 1.7) * exp(-(i / 15) ** 2) + 18 * cos(i * 0.9)
+        count = max(2, round(height / (slab + 5)))
+        fade = max(0.16, 1 - abs(i) / 27)
+        for k in range(count):
+            y, lean = base - k * (slab + 5), 7
+            glow = (0.30 + 0.70 * k / count) * fade
+            fill = "url(#hot)" if i == 0 else "url(#cool)"
+            points = f"{x - wide / 2:.1f},{y} {x - wide / 2 + lean:.1f},{y - slab} {x + wide / 2 + lean:.1f},{y - slab} {x + wide / 2:.1f},{y}"
+            out.append(f'<polygon points="{points}" fill="{fill}" opacity="{1 if i == 0 else glow:.2f}"/>')
+            if k < 5:
+                flip = f"{x - wide / 2:.1f},{base + 8 + k * 18} {x - wide / 2 - lean:.1f},{base + 8 + k * 18 + slab} " \
+                       f"{x + wide / 2 - lean:.1f},{base + 8 + k * 18 + slab} {x + wide / 2:.1f},{base + 8 + k * 18}"
+                out.append(f'<polygon points="{flip}" fill="{fill}" opacity="{fade * 0.20 * (1 - k / 5):.3f}"/>')
+    loop = [(800 + 610 * cos(t * pi / 90), 548 - 128 * sin(t * pi / 90) + 34 * sin(t * pi / 45)) for t in range(181)]
+    path = "M" + "L".join(f"{x:.1f} {y:.1f}" for x, y in loop) + "Z"
+    ribbons = "".join(f'<path d="{path}" fill="none" stroke="url(#loop)" stroke-width="{w}" opacity="{o}"/>'
+                      for w, o in ((34, .05), (18, .09), (8, .22), (2.6, 1)))
+    dots = "".join(f'<circle cx="{loop[t][0]:.1f}" cy="{loop[t][1]:.1f}" r="{r}" fill="#fff" opacity="{o}"/>'
+                   for t, r, o in ((0, 9, 1), (90, 9, 1), (6, 5, .6), (11, 4, .4), (16, 3, .25), (96, 5, .6), (101, 4, .4), (106, 3, .25)))
+    art = ('<svg class="scene" viewBox="0 0 1600 900" aria-hidden="true"><defs>'
+           '<linearGradient id="cool" gradientUnits="userSpaceOnUse" x1="0" y1="742" x2="0" y2="330"><stop offset="0" stop-color="#4c1d95"/><stop offset=".45" stop-color="#9945FF"/><stop offset="1" stop-color="#14F195"/></linearGradient>'
+           '<linearGradient id="hot" gradientUnits="userSpaceOnUse" x1="0" y1="742" x2="0" y2="330"><stop offset="0" stop-color="#14F195"/><stop offset="1" stop-color="#eafff6"/></linearGradient>'
+           '<linearGradient id="loop" x1="0" x2="1"><stop offset="0" stop-color="#9945FF"/><stop offset=".5" stop-color="#f5f3ff"/><stop offset="1" stop-color="#14F195"/></linearGradient>'
+           '<radialGradient id="sun" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#9945FF" stop-opacity=".42"/><stop offset=".55" stop-color="#14F195" stop-opacity=".10"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient></defs>'
+           f'<ellipse cx="800" cy="560" rx="860" ry="400" fill="url(#sun)"/>{"".join(out)}'
+           f'<line x1="0" x2="1600" y1="{base + 4}" y2="{base + 4}" stroke="#14F195" stroke-width="2" stroke-dasharray="3 11" opacity=".7"/>{ribbons}{dots}</svg>')
+    return card("trading-art", "Swaps, routes and perps", 'Check the trade.<br><span>Then settle.</span>', art,
+                "Artwork, not market data. crust.trade", chip="Written in Crust", cls="art")
+
+
 STYLE = """:root{--line:#27272a;--text:#fafafa;--muted:#a1a1aa;--faint:#8b8b94;--p:#9945FF;--g:#14F195;
 --mono:"JetBrains Mono","DejaVu Sans Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
 *{box-sizing:border-box;margin:0}body{background:#18181b;color:var(--text);font:22px/1.45 Inter,system-ui,"Segoe UI",Helvetica,Arial,sans-serif}
@@ -222,7 +309,11 @@ table{border-collapse:collapse;width:100%;margin-top:34px}th{text-align:left;pad
 td{padding:17px 18px 17px 0;border-bottom:1px solid #1f1f23;color:var(--muted);font-size:22px}td b{color:var(--text);font-weight:600}td.n{font-family:var(--mono);color:var(--text)}td.g{color:var(--g);font-weight:600}
 #what-ran h1{font-size:62px;margin-top:26px}#what-ran table{margin-top:20px}#what-ran td{padding:12px 18px 12px 0;font-size:21px}
 .square h1{font-size:430px;line-height:.95;margin-top:120px}.big{font-size:58px;line-height:1.15;font-weight:600;letter-spacing:-.025em;color:var(--text);margin-top:16px}
-.duel{margin-top:auto;margin-bottom:60px}.duel p{display:flex;align-items:center;gap:20px;margin-top:20px}.duel .bar{height:56px;border-radius:8px}.duel em,.duel span{font:700 30px var(--mono);font-style:normal;white-space:nowrap}.duel em{color:var(--g)}.duel span{color:var(--muted)}.square footer{font-size:22px}"""
+.duel{margin-top:auto;margin-bottom:60px}.duel p{display:flex;align-items:center;gap:20px;margin-top:20px}.duel .bar{height:56px;border-radius:8px}.duel em,.duel span{font:700 30px var(--mono);font-style:normal;white-space:nowrap}.duel em{color:var(--g)}.duel span{color:var(--muted)}.square footer{font-size:22px}
+.wide .r{grid-template-columns:360px 1fr 120px}.wide .r>b small{display:block;font:400 18px Inter,system-ui,sans-serif;letter-spacing:0;text-transform:none;color:var(--muted)}.wide .bars p{height:34px}.wide .bar{height:22px}
+.trio{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin-top:44px}.trio .tile{padding:30px}.trio .tile small{font-size:20px;min-height:0;color:#c4a1ff}.trio .tile b{font-size:62px;line-height:1;margin:34px 0 10px}
+.trio .tile p{color:var(--g);font-weight:600;font-size:21px;margin:28px 0 8px}.trio .tile .note{font-size:18px}
+.art{position:relative}.art>*{position:relative;z-index:1}.art .scene{position:absolute;z-index:0;inset:0;width:100%;height:100%}.art h1{font-size:92px}.art footer{border-top-color:#ffffff22}"""
 
 
 def share():
@@ -242,6 +333,8 @@ def build():
         proofs(receipt("x402-release"), q, receipt("token-2022-payout"), receipt("finance-proofs", "verify/receipts")),
         what_ran(m, receipt("finance-full-14-op"), receipt("finance-full-14-op-sweep"), receipt("finance-full-14-op-nightly"),
                  q, receipt("latest-million", "benchmarks/loop")),
+        trading(receipt("swap-route"), receipt("rise-margin")),
+        same_answers(receipt("meteora-dlmm-vectors"), receipt("rise-margin"), q), trading_art(),
         share()]
     logo = (ROOT / "site/brand/crust-logo.svg").read_text(encoding="utf-8")
     return (f'<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><title>Crust native Solana benchmarks</title>\n'
@@ -266,7 +359,7 @@ def images():
         page.goto(PAGE.as_uri())
         page.evaluate("document.fonts.ready")
         clipped = page.evaluate("""[...document.querySelectorAll('.card')].filter(c =>
-            c.scrollHeight > c.clientHeight + 1 || [...c.querySelectorAll('*')].some(e =>
+            c.scrollHeight > c.clientHeight + 1 || [...c.querySelectorAll('*')].some(e => !e.closest('.scene') &&
             e.getBoundingClientRect().right > c.getBoundingClientRect().right - 60)).map(c => c.id)""")
         if clipped:
             raise SystemExit(f"cards overflow: {clipped}")

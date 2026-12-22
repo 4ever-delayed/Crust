@@ -136,6 +136,33 @@ stated assumptions, not deployment or the compiler.
 Crust-C separately proves a constant-product quote and a capped debit in its C
 model, and refutes three wrong versions. See [Crust-C](docs/crust-c.md).
 
+### Swaps, routes and perps
+
+<img src="marketing/crust-trading.png" alt="Compute and size of nine trading programs, from 44 to 343 compute units" width="100%">
+
+Nine programs that check a trade. They do the arithmetic only: they read no pool,
+move no token and place no order. Lean proves what each source means, and Z3 found
+no input where the compiled bytes differ from it. The 128-bit division they share
+was tested, not proved.
+
+| Program | Mean CU | Bytes | Compared with |
+| --- | ---: | ---: | --- |
+| Meteora DLMM, sell X | 290 | 2,464 | Meteora's client, 20,519 swaps for both quotes |
+| Meteora DLMM, sell Y | 188 | 2,160 | same |
+| Round trip, Raydium then Meteora | 343 | 3,056 | Big integers, 17,381 cases |
+| Settlement after any swap | 44 | 488 | Big integers, 57,096 cases |
+| Phoenix margin | 63 | 1,824 | Phoenix's Rise code, 4,324 cases |
+| Phoenix open | 75 | 1,928 | Rise, 13,740 cases |
+| Phoenix health | 85 | 2,040 | Rise, 16,425 cases |
+| Phoenix bid | 105 | 2,232 | Rise, 6,916 cases |
+| Phoenix leverage between tiers | 58 | 1,768 | Rise, 4,126 cases, 4 one step lower in Rise |
+
+No quote or margin differed from the original code. Two differences are known:
+Crust refuses some swaps that empty a Meteora bin exactly, and Rise's floating
+point is sometimes one step stricter on leverage. No on-chain program was run.
+The benchmark loop now replays 2,000 fixed cases for each of the nine.
+[Swap routes](docs/swap-route.md), [Phoenix margin](docs/rise-margin.md).
+
 ### What the loop has caught
 
 | Target | Before | Now | What happened |
@@ -154,7 +181,7 @@ hours, on relevant pushes to `main` and pull requests, and on demand.
 1. **Plan** sizes the load and the number of parallel jobs.
 2. **Load** replays fresh seeded transactions and checks each result against a
    Python reference.
-3. **Search** compiles all 15 targets, then feeds each ELF back through the
+3. **Search** compiles all 24 targets, then feeds each ELF back through the
    optimizer until its bytes stop changing. A changed ELF is replayed before it
    is reported.
 4. **Gate** compares the run with [`baseline.json`](benchmarks/loop/baseline.json).
@@ -211,7 +238,7 @@ python -m native.bench_loop gate --results /tmp/loop --transactions 100000
   optimizer had such bugs until
   [#140](https://github.com/Solizardking/Crust/pull/140), so review every
   candidate.
-- Ten targets have no replay in the loop. Their candidates are marked `untested`.
+- Ten of the 24 targets have no replay in the loop. Their candidates are marked `untested`.
 - GitHub pauses scheduled workflows after 60 days without repository activity.
 
 More recipes: [`benchmarks/`](benchmarks/README.md) and

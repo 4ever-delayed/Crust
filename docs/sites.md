@@ -47,7 +47,8 @@ Served as plain files, the live build panel on the home page says that the compi
 
 1. Add `crust.trade`, `studio.crust.trade`, `benchmarks.crust.trade` and `install.crust.trade` to the service under **Settings, Custom Domains**. Render adds `www.crust.trade` for you.
 2. In Cloudflare DNS, add a `CNAME` for `@`, `studio`, `benchmarks` and `install`, each pointing to the service's `onrender.com` name. Set each one to **DNS only** until Render shows its certificate.
-3. Set `GITHUB_OAUTH_REDIRECT_URI` to `https://studio.crust.trade/oauth/redirect`, and add the same address to the GitHub App's callback URLs. GitHub sign-in in Studio needs both.
+3. Set `GITHUB_OAUTH_REDIRECT_URI` to `https://studio.crust.trade/oauth/redirect`, and set the same address as the callback URL of the OAuth app that `GITHUB_CLIENT_ID` names (GitHub, Settings, Developer settings, OAuth Apps). It is separate from the GitHub App. Sign-in needs both.
+4. Only if you want GitHub webhooks: put the same random value in `GITHUB_APP_WEBHOOK_SECRET` on Render and in the GitHub App's webhook secret. The hosted Studio refuses webhooks without it.
 
 Then check it:
 

@@ -45,6 +45,7 @@ Agents onboarding to this preview should fetch [CRUST.md](../CRUST.md)
 | [crust-workbench.md](crust-workbench.md) | Compact source and model coverage while editing |
 | [verification-workflow.md](verification-workflow.md) | Older compile → fixture → prove client path |
 | [receipt-conformance.md](receipt-conformance.md) | Receipt reconstruction and proof-request boundaries |
+| [pq-conformance.md](pq-conformance.md) | ML-DSA / SLH-DSA / Falcon signature conformance against pinned NIST vectors |
 | [release-preview.md](release-preview.md) | Preview CLI packages and the VS Code extension |
 | [github-action.md](github-action.md) | Local GitHub Action for check / compile / gate / verify-artifact |
 | [../CONTRIBUTING.md](../CONTRIBUTING.md) | Public feedback and authorized contribution rules |
@@ -128,6 +129,8 @@ matching document before quoting a CU or size figure.
 | [pq-crust.md](pq-crust.md) | Detached ML-DSA-44 / hybrid verification |
 | [pq-artifact.md](pq-artifact.md) | Offline publisher attestations |
 | [svm-crypto-research.md](svm-crypto-research.md) | Offline SVM cryptography research profile and evidence manifest |
+| [crypto-notes.md](crypto-notes.md) | `crust note`: crypto-notes-style SVM research notes in the `crust-svm-research/v1` evidence profile |
+| [crypto-notes-catalog.md](crypto-notes-catalog.md) | Pinned independent Solana crypto-notes branches and research integration map |
 | [aristotle-integration.md](aristotle-integration.md) | Optional Aristotle intake caveats |
 | [../chains/starter/README.md](../chains/starter/README.md) | Four chain-spec starters |
 | [x402-release.md](x402-release.md) | `crust x402-preview`: the escrow release as a program, with a proof of the exact binary, Rust and TypeScript clients, and local replay |
@@ -135,6 +138,8 @@ matching document before quoting a CU or size figure.
 | [agent-permit.md](agent-permit.md) | May this delegate act for this Metaplex agent now? A read-only program with an expiry, beside Metaplex's own code |
 | [token-2022-payout.md](token-2022-payout.md) | A three-way payout: Crust math and an on-chain check, Rust Token-2022 transfers, all or nothing |
 | [raydium-quote.md](raydium-quote.md) | Raydium's exact-in quote as a Crust program: compared with Raydium's own code, with proofs of the source and the bytes |
+| [rise-margin.md](rise-margin.md) | Phoenix perp margin, order and leverage checks, compared with the Rust math in its Rise SDK |
+| [swap-route.md](swap-route.md) | Meteora DLMM quotes, a Raydium-to-Meteora round trip that refuses to lose, and a settlement check for any route, Jupiter included. Quotes compared with Meteora's published client, not its on-chain program |
 | [x402-settlement.md](x402-settlement.md) | Model-level x402 A2A escrow spec, Lean proofs, IDL, and generated clients |
 | [../verify/receipts/finance-proofs.json](../verify/receipts/finance-proofs.json) | Shipped-byte proofs for Block Capacity, Vault Coverage, and unknown opcodes only |
 | [verify-artifact.md](verify-artifact.md) | Configurable ABI checks for Crust-built or other sBPF ELFs; missing solvers stay `unknown` |

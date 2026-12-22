@@ -5,8 +5,9 @@ the account fields and the program id are free. At every exit Z3 looks for an in
 bytes and the source disagree; ``unsat`` on every path means there is none in this model.
 
 The source is evaluated from its syntax tree by ``Spec`` below, which shares only the parser with
-the compiler. Products and quotients of two unknowns are uninterpreted. Five facts about them are
-given to Z3, and ``native/RaydiumQuote.lean`` proves each one (``fact_*``).
+the compiler. Products and quotients of two unknowns are uninterpreted. Six facts about them are
+given to Z3, and Lean proves each one: ``fact_mul_comm`` in ``native/SwapRoute.lean`` and the other
+``fact_*`` in ``native/RaydiumQuote.lean``.
 
 Assumed, not proved: the sBPF semantics in this file, the loader, the serialized input layout, and
 the contract of the 128-bit ``muldiv`` subroutine: r0 = floor(r6 * r7 / r8), or r5 != 0 when r8 is
@@ -68,7 +69,8 @@ class Terms:
         a, b = sorted((a, b), key=lambda t: t.sexpr())
         n = self.M(a, b)
         # fact_product_fits: for b > 0, a <= MAX / b exactly when a * b <= MAX.
-        self.given(("mul", n.sexpr()), n >= 0, z3.Implies(z3.Or(a == 0, b == 0), n == 0),
+        # fact_mul_comm: sorting orders equal spellings, but two spellings of one number still need it.
+        self.given(("mul", n.sexpr()), n >= 0, n == self.M(b, a), z3.Implies(z3.Or(a == 0, b == 0), n == 0),
                    z3.Implies(b > 0, (a <= self.div(MAX, b)) == (n <= MAX)),
                    z3.Implies(a > 0, (b <= self.div(MAX, a)) == (n <= MAX)))
         return n
@@ -112,8 +114,10 @@ class Spec:
     def __init__(self, terms, words, source):
         fn = parse_source(source).items[0]
         self.t, self.env, self.ok = terms, {n: words[i] for i, (n, _) in enumerate(fn.params)}, []
+        self.lets = []                           # each let's value, and the conditions up to it
         for stmt in fn.body.stmts:
             self.env[stmt.name] = self.eval(stmt.expr)
+            self.lets.append((self.env[stmt.name], list(self.ok)))
         self.value = self.eval(fn.body.tail)
         self.name = fn.name
 
@@ -141,11 +145,12 @@ class Spec:
 
 
 class State:
-    def __init__(self, reg, stack, out, pc, conds):
+    def __init__(self, reg, stack, out, pc, conds, cut=0):
         self.reg, self.stack, self.out, self.pc, self.conds = reg, stack, out, pc, conds
+        self.cut = cut                           # how many cut points are behind this path
 
     def fork(self, pc, cond):
-        return State(list(self.reg), dict(self.stack), self.out, pc, self.conds + [cond])
+        return State(list(self.reg), dict(self.stack), self.out, pc, self.conds + [cond], self.cut)
 
 
 def helper_is_contained(code, start):
@@ -160,7 +165,13 @@ def helper_is_contained(code, start):
             raise Unproved("the muldiv subroutine jumps out")
 
 
-def prove(source, image, timeout_ms=20_000):
+def prove(source, image, timeout_ms=20_000, cuts=()):
+    """Prove that ``image`` is ``source``, or raise Unproved.
+
+    Paths multiply when a source divides often. ``cuts`` lists (instruction, stack slot), one per
+    let, from ``compile_wide_expr(source, cuts=...)``. They are hints and are not trusted: every
+    path that reaches a cut must hold exactly the source's values there. One path then continues,
+    knowing only those values. Cuts are passed in order, so they cannot hide a loop."""
     started, text = time.monotonic(), image[HEADER:]
     if not text or len(text) % 8 or image != elf(text):
         raise Unproved("unexpected ELF header or layout")
@@ -204,6 +215,27 @@ def prove(source, image, timeout_ms=20_000):
         todo.extend(live[1:])
         return live[0] if live else None
 
+    if cuts and len(cuts) != len(spec.lets):
+        raise Unproved("expected one cut for each let")
+    at_cut, reached = {pc: k for k, (pc, _) in enumerate(cuts, 1)}, set()
+
+    def arrive(state, k):
+        """Check a path against the source at cut k, then queue the one path that stands for all."""
+        if k <= state.cut or state.out is not None or (state.reg[1], state.reg[10]) != (INPUT, FRAME):
+            raise Unproved("a cut is reached out of order or in an unexpected state")
+        ok, held = spec.lets[k - 1][1], {}
+        for (_, slot), (term, _) in zip(cuts[:k], spec.lets):
+            if slot not in state.stack:
+                raise Unproved("a let was not stored before its cut")
+            held[slot] = term
+        settle(state, z3.Not(z3.And(account, *ok, *[state.stack[a] == v for a, v in held.items()])),
+               f"the values at cut {k} differ from the source")
+        if k not in reached:
+            reached.add(k)
+            reg = [None] * 11
+            reg[1], reg[10] = INPUT, FRAME
+            todo.append(State(reg, held, None, cuts[k - 1][0], [account, *ok], k))
+
     counts = {"accepting": 0, "rejecting": 0}
     helper, fresh = None, 0
     todo = [State([None] * 11, {}, None, 0, [])]
@@ -212,6 +244,10 @@ def prove(source, image, timeout_ms=20_000):
         s = todo.pop()
         for _ in range(4000):
             if s is None:
+                break
+            if at_cut.get(s.pc, s.cut) != s.cut:
+                arrive(s, at_cut[s.pc])
+                counts["at_cuts"] = counts.get("at_cuts", 0) + 1
                 break
             if not 0 <= s.pc < len(code):
                 raise Unproved("execution left the program")
