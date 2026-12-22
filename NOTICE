@@ -17,4 +17,8 @@ Third-party material in this repository
   Copyright (c) 2026 Rootbit contributors, covering the Rootbit references
   described in benchmarks/rootbit-vault-coverage/LICENSE-NOTICE.md.
   Rootbit's source and ELF are not redistributed here.
-
+- native/RaydiumQuote.lean, native/examples/raydium_exact_in.crust and
+  native/examples/raydium_exact_in_fees.crust restate the pricing math of
+  raydium-io/raydium-cp-swap (Apache License 2.0), commit 3d69122. They are
+  new code written from that source. sdk/raydium-cpmm-reference downloads and
+  builds that crate; Raydium's source is not redistributed here.
