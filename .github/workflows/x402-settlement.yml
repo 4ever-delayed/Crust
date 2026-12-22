@@ -4,7 +4,16 @@ on:
     paths:
       - 'chains/demos/x402_settlement.crust'
       - 'chains/demos/receipts/x402_settlement.receipt.json'
+      - 'chains/demos/x402_release.crust'
       - 'native/X402Settlement.lean'
+      - 'native/X402Release.lean'
+      - 'native/x402_preview.py'
+      - 'native/receipts/x402-release.json'
+      - 'compiler/sbpf_x402_release.py'
+      - 'verify/x402_release.py'
+      - 'sdk/x402-release/**'
+      - 'test_x402_release.py'
+      - 'docs/x402-release.md'
       - 'fixtures/anchor/x402_settlement.idl.json'
       - 'sdk/x402-settlement/**'
       - 'compiler/client_gen.py'
@@ -43,3 +52,19 @@ jobs:
           python -m crustcli verify /tmp/x402_settlement.receipt.json
           python -m crustcli verify chains/demos/receipts/x402_settlement.receipt.json
           lean -DwarningAsError=true native/X402Settlement.lean
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+      - name: Release program, binary proof, clients, and local replay
+        run: |
+          set -euo pipefail
+          python -m pip install z3-solver==5.5.0
+          python -m unittest test_x402_release -v
+          python -m crustcli x402-preview --out-dir "$RUNNER_TEMP/x402-preview"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: x402-release-preview
+          path: ${{ runner.temp }}/x402-preview/*.json
+          if-no-files-found: ignore
+          retention-days: 7

@@ -136,6 +136,7 @@ def _sbpf_emitters():
     from compiler.sbpf_wide_expr import compile_wide_expr
     from compiler.sbpf_draft_amm import compile_draft_amm
     from compiler.sbpf_schedule_b import compile_schedule_b
+    from compiler.sbpf_x402_release import compile_x402_release
 
     def _emit_lifecycle(src_text):
         supply_path = Path(__file__).resolve().parent.parent / "stdlib" / "token_supply.crust"
@@ -157,6 +158,7 @@ def _sbpf_emitters():
         "sbpf-ctc1-vault": compile_vault,
         "sbpf-draft-amm": compile_draft_amm,
         "sbpf-schedule-b": compile_schedule_b,
+        "sbpf-x402-release": compile_x402_release,
     }
 
 
@@ -173,7 +175,8 @@ def _emit_sbpf(target, source, out) -> int:
     except (OSError, UnicodeError) as exc:
         print(f"crust: {exc}", file=sys.stderr)
         return 3
-    if target in ("sbpf-payment", "sbpf-ctc1-vault", "sbpf-draft-amm", "sbpf-schedule-b"):
+    if target in ("sbpf-payment", "sbpf-ctc1-vault", "sbpf-draft-amm", "sbpf-schedule-b",
+                  "sbpf-x402-release"):
         print("Local fixture only. Do not deploy or fund.", file=sys.stderr)
     print(f"{out}: {len(artifact)} bytes (experimental sBPF v3: {target})")
     return 0
@@ -181,7 +184,7 @@ def _emit_sbpf(target, source, out) -> int:
 
 def _cmd_compile(args) -> int:
     from .sbpf_targets import SBPF_TARGET_NAMES
-    if args.target in SBPF_TARGET_NAMES or args.target == "sbpf-schedule-b":
+    if args.target in SBPF_TARGET_NAMES or args.target in ("sbpf-schedule-b", "sbpf-x402-release"):
         return _emit_sbpf(args.target, args.source, args.out)
     import compiler.__main__ as compiler_cli
     argv = ["compile", str(args.source)]
@@ -686,6 +689,16 @@ def _cmd_ctc1_preview(args) -> int:
     return 0
 
 
+def _cmd_x402_preview(args) -> int:
+    from native.x402_preview import PreviewError, preview
+    try:
+        preview(args.out_dir, agave=args.agave or bool(args.validator), validator=args.validator)
+    except (PreviewError, OSError) as exc:
+        print(f"crust x402-preview: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
 def _cmd_cu_report(args) -> int:
     from verify.cu_report import (
         CuReportError,
@@ -770,7 +783,7 @@ def main(argv=None) -> int:
     p = sub.add_parser("compile", help="compile a .crust file")
     p.add_argument("source", type=Path)
     p.add_argument("--target", choices=[
-        "python", "ir-json", *SBPF_TARGET_NAMES, "sbpf-schedule-b",
+        "python", "ir-json", *SBPF_TARGET_NAMES, "sbpf-schedule-b", "sbpf-x402-release",
     ])
     p.add_argument("--out", type=Path)
     p.add_argument("--chain",
@@ -839,6 +852,17 @@ def main(argv=None) -> int:
     p.add_argument("--lean", action="store_true",
                    help="run the CTC1 Lean exact-ELF certificate (about 10 minutes)")
     p.set_defaults(func=_cmd_ctc1_preview)
+    p = sub.add_parser(
+        "x402-preview",
+        help="build the x402 escrow release, prove the binary, and replay it from Rust and TypeScript",
+    )
+    p.add_argument("--out-dir", required=True, type=Path,
+                   help="new directory for the program, logs, and receipt")
+    p.add_argument("--agave", action="store_true",
+                   help="also replay on a local solana-test-validator")
+    p.add_argument("--validator", default=None,
+                   help="path to solana-test-validator; implies --agave")
+    p.set_defaults(func=_cmd_x402_preview)
     from .rootbit_ops import (
         cmd_rootbit_audit,
         cmd_rootbit_compare,
