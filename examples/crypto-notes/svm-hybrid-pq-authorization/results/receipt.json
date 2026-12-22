@@ -122,7 +122,7 @@
       "rests_on": [
         "A2"
       ],
-      "status": "supported",
+      "status": "partial",
       "text": "Crust decodes PQ key registry v1 records and inclusion proofs as the registry's vectors do, and never accepts a registry intent that the reference verifier rejects.",
       "trusts": [
         "T3",
@@ -153,17 +153,23 @@
       "evidence": [
         "hybrid-inline-exceeds-packet",
         "mldsa-key-exceeds-packet",
-        "intent-binding-fits"
+        "intent-binding-fits",
+        "hybrid-pair-fits-v1",
+        "fn-dsa-pair-exceeds-packet",
+        "fn-dsa-signature-fits"
       ],
       "id": "C8",
       "labels": [
+        "computed",
+        "computed",
+        "computed",
         "computed",
         "computed",
         "computed"
       ],
       "rests_on": [],
       "status": "supported",
-      "text": "An Ed25519 + ML-DSA-44 signature pair (2,484 bytes) cannot travel inline in one 1232-byte packet, so the PQ signature must reach the verifier outside the transaction; an ML-DSA-44 key (1,312 bytes) does not fit either, while an Ed25519-signed intent binding of 176 bytes does.",
+      "text": "An Ed25519 + ML-DSA-44 signature pair (2,484 bytes) cannot travel in one 1,232-byte legacy or v0 packet, and an ML-DSA-44 key (1,312 bytes) does not fit either. A 4,096-byte v1 transaction has room for both pairs of keys and signatures (3,828 bytes) with 268 bytes left for everything else. An FN-DSA-512 signature (fn-dsa 0.4.0 format) fits the legacy packet if its key is already in an account.",
       "trusts": []
     },
     {
@@ -237,6 +243,22 @@
       "text": "Correspondence: the emitted bytes, executed in LiteSVM on all 512 rows, return exactly the codes in the Lean table that C10 checks against the Lean gateError; and Z3 finds no input with a 64-bit slot and cutover on which the bytes disagree with the rule.",
       "trusts": [
         "T7"
+      ]
+    },
+    {
+      "class": "executable",
+      "evidence": [
+        "registry-mainnet"
+      ],
+      "id": "C13",
+      "labels": [
+        "matched"
+      ],
+      "rests_on": [],
+      "status": "supported",
+      "text": "The PQ key registry program on Solana mainnet has exactly the pinned bytes. It stores commitments and verifies no PQ signature.",
+      "trusts": [
+        "T8"
       ]
     }
   ],
@@ -504,7 +526,7 @@
         "limit": "packet",
         "limit_bytes": 1232,
         "outcome": "exceeds",
-        "sources": "Ed25519 sizes from RFC 8032; ML-DSA-44 and registry sizes from pq_registry.SCHEMES / RECORD_LEN; packet limit 1232 bytes",
+        "sources": "Ed25519 sizes from RFC 8032; PQ and registry sizes from pq_registry.SCHEMES / RECORD_LEN; 1232-byte legacy and v0 packet, 4096-byte v1 transaction (SIMD-0296, SIMD-0385)",
         "total_bytes": 2484
       },
       {
@@ -522,7 +544,7 @@
         "limit": "packet",
         "limit_bytes": 1232,
         "outcome": "exceeds",
-        "sources": "Ed25519 sizes from RFC 8032; ML-DSA-44 and registry sizes from pq_registry.SCHEMES / RECORD_LEN; packet limit 1232 bytes",
+        "sources": "Ed25519 sizes from RFC 8032; PQ and registry sizes from pq_registry.SCHEMES / RECORD_LEN; 1232-byte legacy and v0 packet, 4096-byte v1 transaction (SIMD-0296, SIMD-0385)",
         "total_bytes": 1312
       },
       {
@@ -556,8 +578,99 @@
         "limit": "packet",
         "limit_bytes": 1232,
         "outcome": "fits",
-        "sources": "Ed25519 sizes from RFC 8032; ML-DSA-44 and registry sizes from pq_registry.SCHEMES / RECORD_LEN; packet limit 1232 bytes",
+        "sources": "Ed25519 sizes from RFC 8032; PQ and registry sizes from pq_registry.SCHEMES / RECORD_LEN; 1232-byte legacy and v0 packet, 4096-byte v1 transaction (SIMD-0296, SIMD-0385)",
         "total_bytes": 176
+      },
+      {
+        "class": "executable",
+        "components": [
+          [
+            "ed25519-signature",
+            64
+          ],
+          [
+            "ed25519-public-key",
+            32
+          ],
+          [
+            "ml-dsa-44-signature",
+            2420
+          ],
+          [
+            "ml-dsa-44-public-key",
+            1312
+          ]
+        ],
+        "expect": "fits",
+        "id": "hybrid-pair-fits-v1",
+        "kind": "size-budget",
+        "label": "computed",
+        "limit": "tx-v1",
+        "limit_bytes": 4096,
+        "outcome": "fits",
+        "sources": "Ed25519 sizes from RFC 8032; PQ and registry sizes from pq_registry.SCHEMES / RECORD_LEN; 1232-byte legacy and v0 packet, 4096-byte v1 transaction (SIMD-0296, SIMD-0385)",
+        "total_bytes": 3828
+      },
+      {
+        "class": "executable",
+        "components": [
+          [
+            "ed25519-signature",
+            64
+          ],
+          [
+            "fn-dsa-512-signature",
+            666
+          ],
+          [
+            "fn-dsa-512-public-key",
+            897
+          ]
+        ],
+        "expect": "exceeds",
+        "id": "fn-dsa-pair-exceeds-packet",
+        "kind": "size-budget",
+        "label": "computed",
+        "limit": "packet",
+        "limit_bytes": 1232,
+        "outcome": "exceeds",
+        "sources": "Ed25519 sizes from RFC 8032; PQ and registry sizes from pq_registry.SCHEMES / RECORD_LEN; 1232-byte legacy and v0 packet, 4096-byte v1 transaction (SIMD-0296, SIMD-0385)",
+        "total_bytes": 1627
+      },
+      {
+        "class": "executable",
+        "components": [
+          [
+            "ed25519-signature",
+            64
+          ],
+          [
+            "fn-dsa-512-signature",
+            666
+          ]
+        ],
+        "expect": "fits",
+        "id": "fn-dsa-signature-fits",
+        "kind": "size-budget",
+        "label": "computed",
+        "limit": "packet",
+        "limit_bytes": 1232,
+        "outcome": "fits",
+        "sources": "Ed25519 sizes from RFC 8032; PQ and registry sizes from pq_registry.SCHEMES / RECORD_LEN; 1232-byte legacy and v0 packet, 4096-byte v1 transaction (SIMD-0296, SIMD-0385)",
+        "total_bytes": 730
+      },
+      {
+        "class": "executable",
+        "cluster": "mainnet-beta",
+        "elf_bytes": 78280,
+        "elf_sha256": "b0808be9a05a93c75ba270f90b47245cacabec06a1d10edfdf101de00fe7855d",
+        "id": "registry-mainnet",
+        "kind": "onchain-program",
+        "label": "matched",
+        "onchain_sha256": "b0808be9a05a93c75ba270f90b47245cacabec06a1d10edfdf101de00fe7855d",
+        "program": "4Qsunqiug2kSojoMWPPtnfShe7U3M3KiWmnBWPBrDkig",
+        "slot": 484764070,
+        "upgrade_authority": "7Kzv9sd4nPDQuRYV9LohTCbrV2ecyJvsn51Cf13nbexg"
       }
     ],
     "model_proofs": [
@@ -622,12 +735,23 @@
             "Crust.SvmHybrid.unsupported_rejected": []
           },
           "exit": 0,
-          "lean": "4.36.0"
+          "lean": "4.36.0",
+          "replayed": true
         },
         "kind": "lean-file",
         "label": "proved",
         "path": "lean/SvmHybrid.lean",
         "sha256": "3f3ec016f7143d55593f1abda602a45ce30d34a52147b220580ba07076ac489e",
+        "statements": {
+          "Crust.SvmHybrid.gate_one_iff": "∀ (f s p e v : Bool),\n  Iff (Eq (Crust.SvmHybrid.gate f.toNat s.toNat p.toNat e.toNat v.toNat) 1)\n    (And (Eq f Bool.true)\n      (And (Eq s Bool.true) (And (Eq p Bool.true) (And (Eq e Bool.true) (Eq v Bool.true)))))",
+          "Crust.SvmHybrid.live_rejected": "∀ {s : Crust.SvmHybrid.Suite} {a b : Crust.SvmHybrid.Scope} {e : Crust.SvmHybrid.Evidence},\n  Not (Crust.SvmHybrid.accepts Crust.SvmHybrid.Mode.live s a b e)",
+          "Crust.SvmHybrid.no_classical_only": "∀ {m : Crust.SvmHybrid.Mode} {s : Crust.SvmHybrid.Suite} {a b : Crust.SvmHybrid.Scope}\n  (present valid : Bool),\n  Not\n    (Crust.SvmHybrid.accepts m s a b\n      { pqValid := Bool.false, edPresent := present, edValid := valid })",
+          "Crust.SvmHybrid.no_pq_only": "∀ {m : Crust.SvmHybrid.Mode} {s : Crust.SvmHybrid.Suite} {a b : Crust.SvmHybrid.Scope}\n  (pq ed : Bool),\n  Not (Crust.SvmHybrid.accepts m s a b { pqValid := pq, edPresent := Bool.false, edValid := ed })",
+          "Crust.SvmHybrid.requires_ed25519": "∀ {m : Crust.SvmHybrid.Mode} {s : Crust.SvmHybrid.Suite} {a b : Crust.SvmHybrid.Scope}\n  {e : Crust.SvmHybrid.Evidence},\n  Crust.SvmHybrid.accepts m s a b e → And (Eq e.edPresent Bool.true) (Eq e.edValid Bool.true)",
+          "Crust.SvmHybrid.requires_pq": "∀ {m : Crust.SvmHybrid.Mode} {s : Crust.SvmHybrid.Suite} {a b : Crust.SvmHybrid.Scope}\n  {e : Crust.SvmHybrid.Evidence}, Crust.SvmHybrid.accepts m s a b e → Eq e.pqValid Bool.true",
+          "Crust.SvmHybrid.requires_scope": "∀ {m : Crust.SvmHybrid.Mode} {s : Crust.SvmHybrid.Suite} {a b : Crust.SvmHybrid.Scope}\n  {e : Crust.SvmHybrid.Evidence}, Crust.SvmHybrid.accepts m s a b e → Eq a b",
+          "Crust.SvmHybrid.unsupported_rejected": "∀ {m : Crust.SvmHybrid.Mode} {a b : Crust.SvmHybrid.Scope} {e : Crust.SvmHybrid.Evidence},\n  Not (Crust.SvmHybrid.accepts m Crust.SvmHybrid.Suite.unsupported a b e)"
+        },
         "theorems": [
           "Crust.SvmHybrid.requires_pq",
           "Crust.SvmHybrid.requires_ed25519",
@@ -656,12 +780,20 @@
             "Crust.PqShield.unsupported_rejected": []
           },
           "exit": 0,
-          "lean": "4.36.0"
+          "lean": "4.36.0",
+          "replayed": true
         },
         "kind": "lean-file",
         "label": "proved",
         "path": "crust:PqShield.lean",
         "sha256": "c139002fc98f22f1915d38222d9c55ffc1a8fb7ba6cecc1bb8e623ec9b6ec964",
+        "statements": {
+          "Crust.PqShield.hybrid_requires_both": "∀ {m : Crust.PqShield.Mode} {e i : Crust.PqShield.Scope} {p c v : Prop},\n  Crust.PqShield.accepts m Crust.PqShield.Suite.hybrid e i p c v → And p (And c v)",
+          "Crust.PqShield.live_rejected": "∀ {s : Crust.PqShield.Suite} {e i : Crust.PqShield.Scope} {p c v : Prop},\n  Not (Crust.PqShield.accepts Crust.PqShield.Mode.live s e i p c v)",
+          "Crust.PqShield.requires_pq": "∀ {m : Crust.PqShield.Mode} {s : Crust.PqShield.Suite} {e i : Crust.PqShield.Scope} {p c v : Prop},\n  Crust.PqShield.accepts m s e i p c v → p",
+          "Crust.PqShield.requires_scope": "∀ {m : Crust.PqShield.Mode} {s : Crust.PqShield.Suite} {e i : Crust.PqShield.Scope} {p c v : Prop},\n  Crust.PqShield.accepts m s e i p c v → Eq e i",
+          "Crust.PqShield.unsupported_rejected": "∀ {m : Crust.PqShield.Mode} {e i : Crust.PqShield.Scope} {p c v : Prop},\n  Not (Crust.PqShield.accepts m Crust.PqShield.Suite.unsupported e i p c v)"
+        },
         "theorems": [
           "Crust.PqShield.requires_pq",
           "Crust.PqShield.requires_scope",
@@ -783,12 +915,29 @@
             ]
           },
           "exit": 0,
-          "lean": "4.36.0"
+          "lean": "4.36.0",
+          "replayed": true
         },
         "kind": "lean-file",
         "label": "proved",
         "path": "lean/SvmPqGate.lean",
         "sha256": "ba1fe008429feec2bd4d9eeed6fb48e20cb1a32c8e6e8b5f6a7e829257e7ef4e",
+        "statements": {
+          "Crust.SvmPqGate.accepted_iff": "∀ (p e r d o k : Bool) (s c : Nat),\n  Iff (Eq (Crust.SvmPqGate.gateError p e r d o k s c) 0)\n    (And (Eq d Bool.true)\n      (And (Eq o Bool.true)\n        (And (Eq k Bool.true) (Eq (Crust.SvmPqGate.authorize p e r s c) Bool.true))))",
+          "Crust.SvmPqGate.authorize64_eq": "∀ (p e r : Bool) (s c : BitVec 64),\n  Eq (Crust.SvmPqGate.authorize64 p e r s c) (Crust.SvmPqGate.authorize p e r s.toNat c.toNat)",
+          "Crust.SvmPqGate.classical_alone_denied": "∀ (e r : Bool) (s c : Nat), Eq (Crust.SvmPqGate.authorize Bool.false e r s c) Bool.false",
+          "Crust.SvmPqGate.digest_binding": "∀ (p e r o k : Bool) (s c : Nat), Ne (Crust.SvmPqGate.gateError p e r Bool.false o k s c) 0",
+          "Crust.SvmPqGate.gate_classical_alone_denied": "∀ (e r d o k : Bool) (s c : Nat), Ne (Crust.SvmPqGate.gateError Bool.false e r d o k s c) 0",
+          "Crust.SvmPqGate.gate_hybrid_before_cutover": "∀ (d o k : Bool) (s c : Nat),\n  instLTNat.lt s c → Ne (Crust.SvmPqGate.gateError Bool.true Bool.false Bool.true d o k s c) 0",
+          "Crust.SvmPqGate.gate_unregistered_denied": "∀ (p e d o k : Bool) (s c : Nat), Ne (Crust.SvmPqGate.gateError p e Bool.false d o k s c) 0",
+          "Crust.SvmPqGate.hybrid_before_cutover": "∀ (s c : Nat),\n  instLTNat.lt s c → Eq (Crust.SvmPqGate.authorize Bool.true Bool.false Bool.true s c) Bool.false",
+          "Crust.SvmPqGate.key_binding": "∀ (p e r d o : Bool) (s c : Nat), Ne (Crust.SvmPqGate.gateError p e r d o Bool.false s c) 0",
+          "Crust.SvmPqGate.observed_length": "Eq Crust.SvmPqGate.observed.length 512",
+          "Crust.SvmPqGate.observed_matches_gateError": "Eq\n  (Crust.SvmPqGate.observed.all fun x =>\n    Crust.SvmPqGate.observed_matches_gateError.match_1 (fun x => Bool) x fun p e r d o k s c code =>\n      instBEqOfDecidableEq.beq (Crust.SvmPqGate.gateError p e r d o k s c) code)\n  Bool.true",
+          "Crust.SvmPqGate.owner_binding": "∀ (p e r d k : Bool) (s c : Nat), Ne (Crust.SvmPqGate.gateError p e r d Bool.false k s c) 0",
+          "Crust.SvmPqGate.pq_only_after_cutover": "∀ (s c : Nat),\n  instLENat.le c s → Eq (Crust.SvmPqGate.authorize Bool.true Bool.false Bool.true s c) Bool.true",
+          "Crust.SvmPqGate.unregistered_denied": "∀ (p e : Bool) (s c : Nat), Eq (Crust.SvmPqGate.authorize p e Bool.false s c) Bool.false"
+        },
         "theorems": [
           "Crust.SvmPqGate.classical_alone_denied",
           "Crust.SvmPqGate.unregistered_denied",
@@ -883,7 +1032,7 @@
     "spec.crust": "0afb1b166f32b4ee66af33acf992a22d29a48f7e155ade5c86607938ed9d6aed"
   },
   "kind": "receipt",
-  "manifest_sha256": "f85ef5f06beeea93514968dd61286605289056be597c899e264bb4ef5673e740",
+  "manifest_sha256": "c60a86e1689fa668650e96c1c3a603b542abea0e5795b9aaa9b11a04eb317c40",
   "mode": "full",
   "note": {
     "chain": "solana",
@@ -894,7 +1043,8 @@
   "structure_errors": [],
   "summary": {
     "executable": {
-      "computed": 3,
+      "computed": 6,
+      "matched": 1,
       "measured": 2,
       "replayed": 1,
       "symbolic-checked": 3
@@ -916,12 +1066,13 @@
     "pq_registry_format": "clawd-pqkr-v1",
     "sbpf_version": 3,
     "signature_scheme": "ed25519",
-    "tx_compute_unit_cap": 1400000
+    "tx_compute_unit_cap": 1400000,
+    "tx_v1_bytes": 4096
   },
   "toolchain": {
     "lean": "4.36.0",
     "mldsa_provider": true,
-    "python": "3.12.16",
+    "python": "3.13.18",
     "z3": true
   },
   "trusted": [
@@ -952,6 +1103,10 @@
     {
       "id": "T7",
       "text": "For the PQ gate: compiler/sbpf_pq_gate.py's adapter (which account field feeds which fact), the sBPF and Clock model in verify/x402_release.py and verify/pq_gate.py, Z3, LiteSVM (solders 0.29.0) for executed runs, and the textual equality of the Lean gateError with codegen_lean's output (tests/test_pq_gate.py)."
+    },
+    {
+      "id": "T8",
+      "text": "The public RPC that served the account data. A dishonest RPC could return other bytes."
     }
   ],
   "verdict": "pass"
