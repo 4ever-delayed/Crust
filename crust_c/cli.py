@@ -12,7 +12,7 @@ from .lean_emit import match_quote
 from .prove import prove_file
 from .replay import ReplayError
 from .spec import SpecError, load_spec
-from .verify import load_receipt, verify_receipt
+from .verify import check_receipt, exit_code, load_receipt, messages
 
 
 def _read_c(path: Path):
@@ -120,7 +120,9 @@ def cmd_verify_c(args) -> int:
     except CError as exc:
         print(f"crust: {exc}", file=sys.stderr)
         return 2
-    code, messages = verify_receipt(receipt)
-    for line in messages:
-        print(line)
-    return code
+    report = check_receipt(receipt)
+    if getattr(args, "json", False):
+        print(json.dumps(report, indent=2, sort_keys=True))
+    else:
+        print("\n".join(messages(report)))
+    return exit_code(report)
