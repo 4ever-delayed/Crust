@@ -52,6 +52,9 @@
 .meter:first-child{color:var(--fg);font-weight:600}
 .rows .diff{text-align:right;font:600 12px var(--mono);color:var(--dim)}
 .rows .diff.win{color:var(--ok)}
+.art{display:block;width:100%;height:auto;margin:0 0 20px;border:1px solid var(--line);border-radius:14px}
+#trading-table table{white-space:normal}
+#trading .subfine{margin:16px 0 0}
 .subhead{margin:44px 0 6px;font-size:22px}
 .subfine{margin-bottom:16px}
 .problem{padding:18px;color:var(--muted);font-size:14.5px}
