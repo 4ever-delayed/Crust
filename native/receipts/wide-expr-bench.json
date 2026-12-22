@@ -123,22 +123,22 @@
     }
   },
   "cpmm_quote": {
-    "elf_bytes": 2176,
-    "elf_sha256": "5d2a0c5d577de8b11101e6efd93375344721110ea2124ad840bf1a5d5074f296",
+    "elf_bytes": 2240,
+    "elf_sha256": "99c2c47f7cad5811c4d4b82e1603a7541422896ea0a042be45857b160d21cf90",
     "everyday": {
-      "cases": 1586,
-      "mean_cu": 105.0,
-      "max_cu": 105
+      "cases": 1447,
+      "mean_cu": 114.6,
+      "max_cu": 147
     },
     "wide": {
-      "cases": 1559,
-      "mean_cu": 239.87,
-      "max_cu": 287
+      "cases": 1478,
+      "mean_cu": 247.42,
+      "max_cu": 289
     },
     "refused": {
-      "cases": 951,
-      "mean_cu": 170.29,
-      "max_cu": 275
+      "cases": 1171,
+      "mean_cu": 153.06,
+      "max_cu": 286
     }
   },
   "fuzz": {
