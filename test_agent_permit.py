@@ -2,6 +2,7 @@ import hashlib
 import json
 import struct
 import unittest
+from importlib.util import find_spec
 
 from compiler import sbpf_agent_permit as P
 from compiler.errors import CompileError
@@ -51,6 +52,7 @@ def cases():
 
 
 class AgentPermit(unittest.TestCase):
+    @unittest.skipUnless(find_spec("solders"), "solders is not installed")
     def test_cases_match_the_written_rule(self):
         for want, c in cases():
             self.assertEqual(expected(c, NOW), want)
