@@ -42,9 +42,9 @@
    "elf_bytes": 2184
   },
   "finance-full": {
-   "elf_bytes": 10184,
-   "cu_mean": 132.0346,
-   "cu_max": 771
+   "elf_bytes": 9952,
+   "cu_mean": 93.3393,
+   "cu_max": 524
   },
   "payment": {
    "elf_bytes": 2424

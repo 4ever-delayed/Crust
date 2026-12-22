@@ -29,14 +29,11 @@ class FinanceRegression(unittest.TestCase):
         op["ties"] += 1
         self.assertIn("Wallet: tie or loss", check_report(run)[1])
 
-    def test_known_nightly_loss_is_bounded(self):
-        run = copy.deepcopy(self.receipt["runs"][0])
-        h = run["rootbit_head_to_head"]
-        op = h["by_operation"]["Add Liquidity"]
+    def test_nightly_receipt_has_no_loss(self):
+        nightly = json.loads(Path("native/receipts/finance-full-14-op-nightly.json").read_text())
+        for run in nightly["runs"]:
+            self.assertEqual(check_report(run)[1], [])
+        op = nightly["runs"][0]["rootbit_head_to_head"]["by_operation"]["Add Liquidity"]
         op["reject_wins"] -= 1
         op["reject_losses"] += 1
-        h["min_margin_cu"]["Add Liquidity"]["rejected"] = -1
-        self.assertTrue(check_report(run)[1])
-        self.assertEqual(check_report(run, known_nightly_loss=True)[1], [])
-        h["min_margin_cu"]["Add Liquidity"]["rejected"] = -2
-        self.assertTrue(check_report(run, known_nightly_loss=True)[1])
+        self.assertTrue(check_report(nightly["runs"][0])[1])

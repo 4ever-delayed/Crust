@@ -59,7 +59,7 @@ def build(out):
                       **exec_step(out, "litesvm", [sys.executable, "-m", "unittest", "-v",
                                                 "test_native_finance_builtins", "test_native_dot",
                                                 "test_ctc1_lifecycle_walk"])},
-        "lean_wallet_cap": {"scope": "fixed finance ELF, Wallet cap PCs 803–810 only",
+        "lean_wallet_cap": {"scope": "fixed finance ELF, Wallet cap PCs 748–754 only",
                             "elf_sha256": finance["sha256"],
                             **exec_step(out, "lean-wallet-cap", ["bash",
                                        "native/check_wallet_artifact.sh", str(finance_elf)])},

@@ -54,7 +54,7 @@ Requirements: Python 3.12 or later. The core suite needs no network and no crede
 python3 -m unittest discover -p 'test_*.py'                          # 221 tests, 1 skipped
 python3 -m unittest discover -s conformance/tests -p 'check_*.py' -v
 python3 -m crustcli compile native/examples/finance_amm.crust --target sbpf-finance-full --out /tmp/full.so
-sha256sum /tmp/full.so   # b7cb6b15…d3d1 at 23cb4c6; the bytes are reproducible offline
+sha256sum /tmp/full.so   # b7cb6b15…e3d1 at 23cb4c6; the bytes are reproducible offline
 python3 -m studio        # local Studio on 127.0.0.1:8040
 ```
 

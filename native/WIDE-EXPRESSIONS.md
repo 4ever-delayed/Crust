@@ -23,5 +23,5 @@ tuple results, or the shared two-share path. The ABI reads
 arguments from an 80-byte instruction, requires one writable 48-byte
 output account owned by the program and writes the returned u64 to the
 first 8 bytes. Failure leaves the output account unchanged. The original
-10,184 B benchmark is still the fixed-profile lowering; its results
+finance benchmark is still the fixed-profile lowering; its results
 do not describe this target.

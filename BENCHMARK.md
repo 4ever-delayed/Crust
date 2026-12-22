@@ -26,47 +26,54 @@ compare them with those rows.
 | --- | ---: | ---: | ---: | --- |
 | Draft AMM, mean CU | **109.09** | Rootbit 142.54, Rattle 235.24 | 802 swaps | [same-VM replay](native/receipts/draft-amm-same-vm.json) |
 | Draft AMM, ELF bytes | 4,744 | **Rootbit 2,392**, Rattle 6,904 | | same |
-| Finance, mean CU, current | 154.55 | **Rootbit 3.5 139.96** | 140,000 | [Rootbit's receipt](https://github.com/SrMessiSOL/rootbit/blob/ec5fd4d5fce63b28d5b73841d6b2885266edd277/compare/rehearsal35.json) |
-| Finance, ELF bytes, current | 10,184 | **Rootbit 3.5 8,392** | | [scope](https://github.com/SrMessiSOL/rootbit/blob/ec5fd4d5fce63b28d5b73841d6b2885266edd277/compare/RANGE35.md) |
-| Finance, mean CU, older rival | **154.41** | Rootbit v2.5.0 237.24 | 140,000 | [full corpus](native/receipts/finance-full-14-op.json) |
-| Finance, ELF bytes, older rival | **10,184** | Rootbit v2.5.0 10,248 | | same |
+| Finance, mean CU | **110.41** | Rootbit 3.5 139.86 | 140,000 | [rematch](native/receipts/finance-full-14-op-rematch.json) |
+| Finance, ELF bytes | 9,952 | **Rootbit 3.5 8,392** | | [scope](https://github.com/SrMessiSOL/rootbit/blob/ec5fd4d5fce63b28d5b73841d6b2885266edd277/compare/RANGE35.md) |
+| Finance, mean CU, older rival | **110.40** | Rootbit v2.5.0 237.24 | 140,000 | [full corpus](native/receipts/finance-full-14-op.json) |
+| Finance, ELF bytes, older rival | **9,952** | Rootbit v2.5.0 10,248 | | same |
 | CTC1 transfer, CU | **95** | Pinocchio 0.10.2 127 | 147 | [method](benchmarks/ctc1-pinocchio/README.md) |
 | 64 × 64 × 64 matrix product, bit-exact | 12.10 µs | **NumPy 7.93 µs** | 18 rounds | [ML receipt](ml/receipts/boros-comparison.json) |
 
-Bold marks the better result. Crust is behind on four rows: mean CU and program
-size on the finance suite against Rootbit 3.5, AMM program size against Rootbit,
-and the exact 64³ product against NumPy.
+Bold marks the better result. Crust is behind on three rows: program size
+against Rootbit on both the finance suite and the AMM, and the exact 64³ product
+against NumPy.
 
 ### All 14 finance operations
 
-**Rootbit 3.5 leads this suite.** Its opt-in `--range-opt --compact-errors` build
-has a lower mean CU on 13 operations and ties Vault Coverage. Crust still beats
-the v2.5.0 build on every case, but that build is no longer Rootbit's best.
+**Crust has the lower mean on this suite: 110.41 CU against 139.86 for
+Rootbit 3.5**, its best published build (`--range-opt --compact-errors`). Rootbit
+is still lower on five operations, by 0.2 to 1.6 CU, and its binary is smaller.
 
 | # | Operation | Crust | Rootbit 3.5 | Rootbit v2.5.0 | Crust vs 3.5: lower / equal / higher |
 | ---: | --- | ---: | ---: | ---: | ---: |
-| 1 | Wallet | 57.14 | **56.43** | 112.27 | 0 / 2,945 / 7,055 |
-| 2 | Claim | 142.21 | **119.21** | 233.63 | 0 / 0 / 10,000 |
-| 3 | Swap (input fee) | 218.72 | **200.64** | 416.42 | 0 / 0 / 10,000 |
-| 4 | Swap (output fee) | 214.29 | **202.38** | 418.77 | 500 / 2,801 / 6,699 |
-| 5 | Add Liquidity | 371.39 | **360.15** | 471.80 | 2,801 / 134 / 7,065 |
-| 6 | Remove Liquidity | 206.16 | **190.35** | 251.88 | 318 / 6 / 9,676 |
-| 7 | Pump Curve | 396.90 | **309.04** | 465.69 | 0 / 0 / 10,000 |
-| 8 | Fee Schedule | 184.91 | **154.23** | 468.68 | 2,404 / 7 / 7,589 |
-| 9 | Vesting | 52.50 | **51.31** | 68.01 | 0 / 2,812 / 7,188 |
+| 1 | Wallet | **56.13** | 56.43 | 112.27 | 2,927 / 7,073 / 0 |
+| 2 | Claim | **118.04** | 119.19 | 233.63 | 5,000 / 0 / 5,000 |
+| 3 | Swap (input fee) | **176.66** | 200.52 | 416.42 | 10,000 / 0 / 0 |
+| 4 | Swap (output fee) | **172.69** | 202.42 | 418.77 | 10,000 / 0 / 0 |
+| 5 | Add Liquidity | **273.95** | 361.06 | 471.80 | 9,799 / 14 / 187 |
+| 6 | Remove Liquidity | **156.79** | 190.25 | 251.88 | 10,000 / 0 / 0 |
+| 7 | Pump Curve | **94.35** | 308.99 | 465.69 | 10,000 / 0 / 0 |
+| 8 | Fee Schedule | **125.14** | 152.15 | 468.68 | 10,000 / 0 / 0 |
+| 9 | Vesting | 52.44 | **51.25** | 68.01 | 0 / 2,851 / 7,149 |
 | 10 | Vault Coverage | 50.00 | 50.00 | 53.00 | 0 / 10,000 / 0 |
-| 11 | Rent Transition | 60.63 | **59.74** | 73.72 | 0 / 7,985 / 2,015 |
-| 12 | Compute Budget | 66.41 | **66.16** | 95.21 | 2,511 / 2,481 / 5,008 |
+| 11 | Rent Transition | 60.65 | **59.75** | 73.72 | 0 / 7,928 / 2,072 |
+| 12 | Compute Budget | 66.46 | **66.22** | 95.21 | 2,541 / 2,535 / 4,924 |
 | 13 | Priority Cost | 88.00 | **87.00** | 120.50 | 0 / 0 / 10,000 |
-| 14 | Block Fit | 54.40 | **52.85** | 71.85 | 0 / 0 / 10,000 |
-| | **All 14** | 154.55 | **139.96** | 237.24 | 8,534 / 29,171 / 102,295 |
+| 14 | Block Fit | 54.41 | **52.86** | 71.85 | 0 / 0 / 10,000 |
+| | **All 14** | **110.41** | 139.86 | 237.24 | 70,267 / 30,401 / 39,332 |
 
-- The Crust and Rootbit 3.5 columns are Rootbit's own measurement: seed
-  350035, 10,000 accepted inputs per operation. We have not rerun it.
-- It used the Crust ELF that `main` still builds, SHA-256 `b7cb6b15…e3d1`.
-- The v2.5.0 column comes from our earlier corpus with different inputs. Crust's
-  mean there was 154.41.
+- **Same inputs, same VM.** Both binaries and Rootbit's own runner were
+  hash-frozen first. Seed 10443294274603112228 was drawn afterwards and gives 10,000
+  accepted inputs per operation. All output words matched.
+- **Known seeds agree:** 110.48 against 139.96 on seed 350035, and 110.45 against
+  139.89 on seed 350037.
+- **Rejections are separate:** 28,000 rejected inputs average 45.79 CU against
+  54.89. Both programs refused every one and changed no account.
+- We ran both sides. Rootbit has not reviewed or endorsed this result.
+- The v2.5.0 column uses an earlier corpus with different inputs. Crust's mean
+  there is 110.40.
 - These are arithmetic workloads. They exclude signatures, token transfers and CPIs.
+
+Crust ELF SHA-256: `ebf25f9b…36b7`. [Receipt](native/receipts/finance-full-14-op-rematch.json).
 
 ### What the loop has caught
 
