@@ -10,9 +10,8 @@ from . import ALLOWED_AXIOMS, FIDELITY, SCHEMA_OBLIGATIONS, SCHEMA_RECEIPT, SCOP
 from .canon import canonical_bytes, sha256_text
 from .errors import CError
 from .frontend import lower_text, read_source, static_obligations
-from .lean_emit import (
-    build_artifact, match_quote, model_sha256, model_text, spec_matches_pattern,
-)
+from . import profiles
+from .lean_emit import model_sha256, model_text
 from .replay import ReplayError, replay_witness
 from .semantics import Undefined, evaluate
 from .spec import SpecError, load_spec, preconditions_hold, spec_result
@@ -56,6 +55,13 @@ def run_lean(lean: str, source: str, timeout: int = LEAN_TIMEOUT):
         except OSError as exc:
             return 127, "", f"cannot run lean: {exc}"
     return done.returncode, done.stdout, done.stderr
+
+
+def lean_error(rc: int, out: str, err: str) -> str:
+    """The first error line; axiom reports printed before it are not the reason."""
+    lines = (err + "\n" + out).strip().splitlines()
+    first = next((line for line in lines if "error:" in line), lines[0] if lines else "")
+    return first or f"exit {rc}"
 
 
 def parse_axioms(output: str, theorem: str):
@@ -175,30 +181,32 @@ def prove_file(source_path: Path, spec_path: Path, environ=None) -> dict:
     text = read_source(source_path)
     ir = lower_text(text)
     spec = load_spec(spec_path)
-    pattern = match_quote(ir, spec["function"])
-    if pattern is None or not spec_matches_pattern(spec, pattern):
+    profile = profiles.match(ir, spec)
+    if profile is None:
         raise CError(
             "prove-c discharges the uint64 constant-product quote pattern "
-            "only; this function or spec is outside that pattern",
+            "and the uint64 capped debit only; this function or spec is "
+            "outside both",
             1, 1)
     witnesses = replay_all(source_path, ir, spec)
+    profiles.check_witnesses(profile, [w["inputs"] for w in witnesses])
     disagree = [w for w in witnesses if w["in_domain"] and not w["matches_spec"]]
-    if pattern["form"] == "narrow":
+    if profile["refutes"]:
         if not disagree:
             raise CError(
-                "narrow uint64 quote matched every in-domain witness; "
+                "this known-wrong form matched every in-domain witness; "
                 "the universal spec claim is not proved by this checker",
                 1, 1)
         chosen = disagree[0]
         counter = (chosen["inputs"], chosen["c_output"], chosen["spec_output"])
-        artifact, records = build_artifact(pattern, "narrow", counter)
+        artifact, records = profiles.build(profile, counter)
         verdict_for = {"matches_spec": "refuted"}
     else:
         if disagree:
             raise ReplayError(
-                "widened quote disagreed with the spec on an in-domain witness: "
+                "the function disagreed with the spec on an in-domain witness: "
                 + json.dumps(disagree[0]["inputs"]))
-        artifact, records = build_artifact(pattern, "wide")
+        artifact, records = profiles.build(profile)
         verdict_for = {item["name"]: "proved" for item in records}
 
     if re.search(r"\bsorry\b", artifact):
@@ -211,11 +219,8 @@ def prove_file(source_path: Path, spec_path: Path, environ=None) -> dict:
         raise CError(f"expected Lean 4.36.0, found {version!r}", 1, 1)
     rc, out, err = run_lean(lean, artifact)
     if rc != 0:
-        detail = (err or out).strip().splitlines()
         raise CError(
-            "lean rejected the obligation artifact: "
-            + (detail[0] if detail else f"exit {rc}"),
-            1, 1)
+            "lean rejected the obligation artifact: " + lean_error(rc, out, err), 1, 1)
 
     obligations = []
     for item in records:
@@ -245,7 +250,8 @@ def prove_file(source_path: Path, spec_path: Path, environ=None) -> dict:
         "ir": ir,
         "ir_sha256": ir["ir_sha256"],
         "spec": {k: v for k, v in spec.items()
-                 if k not in ("result_ast", "precondition_asts", "safe_region_asts")},
+                 if k not in ("result_ast", "precondition_asts", "safe_region_asts",
+                              "refusal_asts")},
         "model_text": model_text(),
         "model_sha256": model_sha256(),
         "lean_artifact": artifact,
@@ -266,6 +272,7 @@ def prove_file(source_path: Path, spec_path: Path, environ=None) -> dict:
             "verified": verified,
         },
         "verdict": "verified" if verified else "refuted",
+        **profiles.receipt_fields(profile),
     }
     manifest = build_manifest(
         ir["source_sha256"], ir["ir_sha256"], context, records, spec["function"])

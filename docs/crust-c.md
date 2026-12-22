@@ -27,8 +27,17 @@ Two entries are stricter than C. Converting an out-of-range value to a signed
 type, and shifting a negative value right, are implementation-defined in C11.
 Crust-C reports both as undefined instead of choosing GCC's answer.
 
-`prove-c` accepts much less than this table. It proves one shape: the
-constant-product quote in the example.
+## What `prove-c` can prove
+
+`prove-c` accepts much less than this table. Everything outside these two shapes
+is refused, and no receipt is written.
+
+| Profile | Shape | Proved | Recognized and refuted |
+| --- | --- | --- | --- |
+| Constant-product quote | [`swap_quote`](../fixtures/crust-c/swap_quote/README.md) | Division defined, matches the spec, agrees with the narrow form where that is safe | The all-`uint64_t` version, which wraps |
+| Capped debit | [`capped_debit`](../fixtures/crust-c/capped_debit/README.md) | A successful debit leaves the exact balance, a refusal leaves it unchanged, matches the spec | No overdraft check, and `>=` in place of `>` |
+
+`check-c --spec` prints which profile applies.
 
 ## Differential runner
 
@@ -57,10 +66,10 @@ fixtures/crust-c/baseline.sh /tmp/crust-c-baseline
 
 This needs GCC and Lean 4.36.0. It checks the Lean model, runs the tests and
 fails if any are skipped, runs the differential twice and requires identical
-output, then replays the example. Results go to three folders:
+output, then replays both examples. Results go to three folders:
 
 | Folder | Contents |
 | --- | --- |
-| `reference/` | The proved receipt, test log, axiom list and differential receipt |
-| `refuted/` | The wrapping kernel, refuted with a counterexample |
+| `reference/` | The two proved receipts, test log, axiom list and differential receipt |
+| `refuted/` | The wrapping quote and the two wrong debits, each refuted with a counterexample |
 | `unproved/` | The error from `prove-c` without Lean. No receipt is written |

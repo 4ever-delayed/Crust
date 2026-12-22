@@ -1,7 +1,7 @@
 """Tests for the Crust C11 subset analyzer (crust_c/).
 
 Covers deterministic IR, fail-closed rejection, the swap_quote
-counterexample and verified fix, receipt tamper detection, and the
+counterexample and verified fix, the capped debit profile, receipt tamper detection, and the
 crust/c-obligations/v1 manifest.
 """
 
@@ -26,6 +26,7 @@ FIXTURE = ROOT / "fixtures" / "crust-c" / "swap_quote"
 BUGGY = FIXTURE / "swap_quote_buggy.c"
 FIXED = FIXTURE / "swap_quote_fixed.c"
 SPEC = FIXTURE / "spec.json"
+DEBIT = ROOT / "fixtures" / "crust-c" / "capped_debit"
 
 WITNESS = {
     "amount_in": 10000000000,  # pragma: allowlist secret
@@ -322,3 +323,153 @@ class ProveTests(unittest.TestCase):
         self.assertIn("680608899", out)
         self.assertIn("9088422971", out)
         self.assertNotIn("VERIFIED: ", out.replace("NOT VERIFIED", ""))
+
+
+DEBIT_BODY = "uint64_t capped_debit(uint64_t balance, uint64_t amount) { %s }"
+GUARD = "if (amount > balance) { return balance; } return balance - amount;"
+
+
+def _profile(body, change=None, source=None):
+    """The profile chosen for a debit body, with an optional edit to the spec."""
+    from crust_c import profiles
+    from crust_c.verify import _spec_from_obj
+    spec = json.loads((DEBIT / "spec.json").read_text())
+    if change:
+        change(spec)
+    text = "#include <stdint.h>\n" + (source or DEBIT_BODY % body)
+    return profiles.match(lower_text(text), _spec_from_obj(spec))
+
+
+class DebitProfileTests(unittest.TestCase):
+    def test_accepts_only_the_exact_shape(self):
+        self.assertFalse(_profile(GUARD)["refutes"])
+        self.assertFalse(_profile("if (balance < amount) { return balance; } return balance - amount;")["refutes"])
+        self.assertTrue(_profile("return balance - amount;")["refutes"])
+        self.assertTrue(_profile("if (amount >= balance) { return balance; } return balance - amount;")["refutes"])
+        for body in (
+            "if (amount > balance) { return 0u; } return balance - amount;",
+            "if (amount > balance) { return amount; } return balance - amount;",
+            "if (amount > balance) { return balance; } return amount - balance;",
+            "if (amount > balance) { return balance; } return balance + amount;",
+            "if (amount < balance) { return balance; } return balance - amount;",
+            "if (amount == balance) { return balance; } return balance - amount;",
+            "if (amount > balance) { return balance; } else { return balance - amount; }",
+            "if (amount > balance) { return balance; } return balance - amount - 1u;",
+            "if (amount > 100u) { return balance; } return balance - amount;",
+            "if (amount > balance) { return balance; } if (amount > 9u) { return balance; } return balance - amount;",
+            "uint64_t left = balance - amount; if (amount > balance) { return balance; } return left;",
+        ):
+            with self.subTest(body=body):
+                self.assertIsNone(_profile(body))
+        for source in (
+            (DEBIT_BODY % GUARD).replace("uint64_t", "uint32_t"),
+            (DEBIT_BODY % GUARD).replace("uint64_t", "int64_t"),
+            "uint64_t capped_debit(uint64_t amount, uint64_t balance) { %s }" % GUARD,
+            "uint64_t capped_debit(uint64_t balance, uint64_t amount, uint64_t cap) { %s }" % GUARD,
+        ):
+            with self.subTest(source=source):
+                self.assertIsNone(_profile(None, source=source))
+
+    def test_accepts_only_the_exact_spec(self):
+        def put(key, value):
+            return lambda spec: spec.__setitem__(key, value)
+        for change in (
+            lambda spec: spec.pop("refusal"),
+            put("refusal", {"when": "amount >= balance", "result": "balance"}),
+            put("refusal", {"when": "amount > balance", "result": "0"}),
+            put("result", "balance - amount - 1"),
+            put("preconditions", ["amount <= balance"]),
+            put("safe_region", ["amount <= balance"]),
+        ):
+            self.assertIsNone(_profile(GUARD, change))
+        for bad in ("amount > balance", {"when": "amount > balance"}, {"when": "amount", "result": "balance"},
+                    {"when": "amount > balance", "result": "balance", "lean": "by trivial"}):
+            with self.assertRaises(CError):
+                _profile(GUARD, put("refusal", bad))
+
+    def test_quote_profile_ignores_no_refusal_rule(self):
+        """A refusal the quote theorem does not mention must not be accepted."""
+        from crust_c import profiles
+        from crust_c.spec import load_spec
+        ir, spec = lower_text(FIXED.read_text()), load_spec(SPEC)
+        self.assertEqual(profiles.match(ir, spec)["name"], "constant-product-quote")
+        spec["refusal_asts"] = (("cmp", ">", ("id", "amount_in"), ("num", 1)), ("num", 0))
+        self.assertIsNone(profiles.match(ir, spec))
+
+    def test_check_c_reports_when_no_profile_applies(self):
+        code, out, _ = run_cli(["check-c", str(DEBIT / "capped_debit.c"), "--spec", str(DEBIT / "spec.json")])
+        self.assertEqual(code, 0)
+        self.assertIn("success_debits, refusal_unchanged, matches_spec", out)
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "other.c"
+            source.write_text("#include <stdint.h>\n" + DEBIT_BODY % "return balance;")
+            code, out, _ = run_cli(["check-c", str(source), "--spec", str(DEBIT / "spec.json")])
+        self.assertEqual(code, 0)
+        self.assertIn("outside every proof profile", out)
+
+
+@unittest.skipUnless(find_lean() and find_gcc(), "lean and gcc required")
+class DebitProofTests(unittest.TestCase):
+    def test_proves_the_debit_and_replays_the_boundaries(self):
+        receipt = prove_file(DEBIT / "capped_debit.c", DEBIT / "spec.json")["receipt"]
+        self.assertEqual(receipt["verdict"], "verified")
+        self.assertEqual([(o["name"], o["verdict"]) for o in receipt["obligations"]],
+                         [("success_debits", "proved"), ("refusal_unchanged", "proved"), ("matches_spec", "proved")])
+        got = [(*w["inputs"].values(), w["c_output"], w["spec_output"]) for w in receipt["witnesses"][:3]]
+        self.assertEqual(got, [(1000, 0, 1000, 1000), (1000, 1000, 0, 0), (1000, 1001, 1000, 1000)])
+        self.assertEqual(verify_receipt(receipt)[0], 0)
+
+        for change in (
+            lambda r: r["roles"].update(balance="amount", amount="balance"),
+            lambda r: r.pop("profile"),
+            lambda r: r["spec"]["refusal"].update(result="0"),
+            lambda r: r["spec"].pop("refusal"),
+            lambda r: r["obligations"][1].update(statement=": True"),
+            lambda r: r["obligations"].pop(),
+            lambda r: r["witnesses"].pop(),
+        ):
+            edited = json.loads(json.dumps(receipt))
+            change(edited)
+            self.assertNotEqual(verify_receipt(edited)[0], 0)
+
+    def test_refutes_the_two_wrong_versions(self):
+        for name, inputs, c_out, want in (
+            ("unguarded", {"balance": 1000, "amount": 1001}, 2**64 - 1, 1000),
+            ("refuses_exact", {"balance": 1000, "amount": 1000}, 1000, 0),
+        ):
+            receipt = prove_file(DEBIT / f"capped_debit_{name}.c", DEBIT / "spec.json")["receipt"]
+            self.assertEqual((receipt["verdict"], receipt["summary"]["proved"]), ("refuted", 0))
+            witness = receipt["obligations"][0]["witness"]
+            self.assertEqual((witness["inputs"], witness["c_output"], witness["spec_output"]), (inputs, c_out, want))
+            self.assertTrue(witness["ubsan_silent"])
+
+    def test_parameter_names_never_reach_lean(self):
+        rename = lambda s: s.replace("balance", "theorem").replace("amount", "wrapSub")
+        with tempfile.TemporaryDirectory() as tmp:
+            source, spec = Path(tmp) / "a.c", Path(tmp) / "a.json"
+            source.write_text(rename((DEBIT / "capped_debit.c").read_text()))
+            spec.write_text(rename((DEBIT / "spec.json").read_text()))
+            receipt = prove_file(source, spec)["receipt"]
+        self.assertEqual(receipt["verdict"], "verified")
+        self.assertEqual(receipt["roles"], {"balance": "theorem", "amount": "wrapSub"})
+
+    def test_missing_boundary_or_broken_proof_makes_no_claim(self):
+        from unittest import mock
+        from crust_c import debit
+        with tempfile.TemporaryDirectory() as tmp:
+            out, short = Path(tmp) / "receipt.json", Path(tmp) / "short.json"
+            spec = json.loads((DEBIT / "spec.json").read_text())
+            spec["witnesses"].pop(2)
+            short.write_text(json.dumps(spec))
+            argv = ["prove-c", str(DEBIT / "capped_debit.c"), "--out", str(out), "--spec"]
+            code, text, err = run_cli([*argv, str(short)])
+            self.assertEqual((code, text, out.exists()), (2, "", False))
+            self.assertIn("one above the balance", err)
+            good = debit._proofs()
+            for broken in (good.replace("theorem debit_refusal", "theorem renamed"),
+                           good.replace("exact Nat.sub_add_cancel h", "rfl"),
+                           good.replace("exact Nat.sub_add_cancel h", "sorry")):
+                self.assertNotEqual(broken, good)
+                with mock.patch.object(debit, "_proofs", lambda: broken):
+                    code, text, err = run_cli([*argv, str(DEBIT / "spec.json")])
+                self.assertEqual((code, text, out.exists()), (2, "", False), err)
