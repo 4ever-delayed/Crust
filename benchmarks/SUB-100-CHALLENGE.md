@@ -13,6 +13,24 @@ The December 22, 2026 [benchmark receipt](https://github.com/Solizardking/Crust/
 
 These are local synthetic workload measurements, not complete live Solana transactions or safety proofs. This challenge preserves the exact weighting of the benchmark loop; the equal-weight Rootbit RANGE35 rematch is a separate comparison.
 
+The exact finance target is 25,771,917 CU over 277,246 accepted transactions; Draft AMM is 46,514,602 CU over 485,062.
+
+## Score your program
+
+From a checkout of this repository, with Python 3.10 or later:
+
+```sh
+pip install -r native/requirements-replay.txt
+python -m native.sub100 finance your-program.so              # the frozen workload, about two minutes
+python -m native.sub100 finance your-program.so --shards 1   # a quick look
+python -m native.sub100 finance your-program.so --seed N     # a fresh workload
+```
+
+Use `draft-amm` for the other track. The command builds Crust, runs both programs on the same inputs in a
+local LiteSVM and checks every result. It prints the hashes, counts and means that a submission needs.
+Your program is one sBPF file with the finance [ABI](../native/FINANCE-FULL.md) or the
+[Draft AMM](draft-amm-802/README.md) one. It can come from any compiler, or be written by hand.
+
 ## Rules
 
 - Choose either track. Compare the corresponding arithmetic program with exactly the same ABI, arithmetic, rounding, account-state contract, inputs and LiteSVM runtime.
