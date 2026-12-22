@@ -112,6 +112,9 @@
                       "sbpf-build",
                       "sbpf-wide-expr-proof",
                       "sbpf-verify-artifact",
+                      "sbpf-pq-gate-proof",
+                      "sbpf-litesvm-cases",
+                      "sbpf-lean-correspondence",
                       "size-budget",
                       "devnet-tx"
                     ]
@@ -367,6 +370,9 @@
                       "sbpf-build",
                       "sbpf-wide-expr-proof",
                       "sbpf-verify-artifact",
+                      "sbpf-pq-gate-proof",
+                      "sbpf-litesvm-cases",
+                      "sbpf-lean-correspondence",
                       "size-budget",
                       "devnet-tx"
                     ]

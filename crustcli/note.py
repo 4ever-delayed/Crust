@@ -52,6 +52,7 @@ KINDS = {
     "signature_conformance": ("registry-intent-vectors", "registry-v1-commitments",
                               "pq-shield-policy", "pq-shield-detached"),
     "executable": ("sbpf-build", "sbpf-wide-expr-proof", "sbpf-verify-artifact",
+                   "sbpf-pq-gate-proof", "sbpf-litesvm-cases", "sbpf-lean-correspondence",
                    "size-budget", "devnet-tx"),
 }
 # Labels are disjoint by design except for not_run and failed: "proved" exists
@@ -664,6 +665,111 @@ def _ev_wide_expr_proof(ctx, spec):
     return _item(spec, cls, "symbolic-checked" if status == "proved" else "failed", **base)
 
 
+def _ev_pq_gate_proof(ctx, spec):
+    """Crust's Z3 check of a sbpf-pq-gate ELF against its source (verify/pq_gate.py)."""
+    cls = "executable"
+    source, image = _build_for(ctx, spec)
+    base = {"build": spec["build"], "elf_sha256": _sha(image)}
+    try:
+        from verify import pq_gate
+    except ImportError as exc:
+        return _item(spec, cls, "not_run", **base, reason=f"z3-solver is not installed ({exc})")
+    try:
+        result = pq_gate.prove(source, image, timeout_ms=int(spec.get("timeout_ms", 30_000)))
+    except pq_gate.Unproved as exc:
+        return _item(spec, cls, "failed", **base, reason=f"unproved: {exc}")
+    base.update(claim=result["claim"], covers=result["covers"], assumes=result["assumes"],
+                solver=result["solver"], paths=result["result"]["paths"],
+                paths_by_exit_code=result["result"]["paths_by_exit_code"])
+    return _item(spec, cls, "symbolic-checked", **base)
+
+
+def _have_litesvm():
+    try:
+        from solders.litesvm import LiteSVM  # noqa: F401
+        return True
+    except ImportError:
+        return False
+
+
+def _ev_litesvm_cases(ctx, spec):
+    """Run a sbpf-pq-gate ELF in LiteSVM on one case per exit path; record CU per path."""
+    cls = "executable"
+    source, image = _build_for(ctx, spec)
+    base = {"build": spec["build"], "elf_sha256": _sha(image)}
+    if not _have_litesvm():
+        return _item(spec, cls, "not_run", **base,
+                     reason="solders (LiteSVM) is not installed; pip install solders==0.29.0")
+    from native import pq_gate as harness
+    try:
+        out, _ = harness.run(source)
+    except harness.GateError as exc:
+        return _item(spec, cls, "failed", **base, reason=str(exc))
+    base.update(runtime=out["runtime"], paths=out["paths"], keys=out["keys"],
+                claim="each case ran in a local LiteSVM with the exit code the written rule gives; "
+                      "compute units are LiteSVM's, including the Clock sysvar call")
+    return _item(spec, cls, "replayed", **base)
+
+
+def _ev_lean_correspondence(ctx, spec):
+    """Correspondence between the emitted bytes and the Lean gateError/authorize.
+
+    Two parts, each recorded: (1) Z3 over the bytecode model, every input with a 64-bit slot and
+    cutover, against the Crust source and a hand-written copy of the rule; (2) LiteSVM over every
+    one of the 2^6 boolean fact combinations crossed with boundary (slot, cutover) pairs, whose
+    exit codes must equal, row for row, the table in the named Lean file, where a model-proof
+    item has Lean's kernel check that the Lean gateError gives exactly those codes."""
+    cls = "executable"
+    source, image = _build_for(ctx, spec)
+    _, lean_data = ctx.read(spec.get("lean", ""))
+    base = {"build": spec["build"], "elf_sha256": _sha(image), "lean": spec["lean"],
+            "lean_sha256": ctx.files[spec["lean"]],
+            "lean_theorem": spec.get("theorem", "Crust.SvmPqGate.observed_matches_gateError")}
+    sub = {}
+    try:
+        from verify import pq_gate
+        try:
+            proof = pq_gate.prove(source, image, timeout_ms=int(spec.get("timeout_ms", 30_000)))
+            sub["symbolic"] = {"status": "proved", "paths": proof["result"]["paths"],
+                               "solver": proof["solver"]}
+        except pq_gate.Unproved as exc:
+            sub["symbolic"] = {"status": "failed", "reason": str(exc)}
+    except ImportError as exc:
+        sub["symbolic"] = {"status": "not_run", "reason": f"z3-solver is not installed ({exc})"}
+    from native import pq_gate as harness
+    table = harness.table_rows(lean_data.decode("utf-8"))
+    if not _have_litesvm():
+        sub["grid"] = {"status": "not_run", "reason": "solders (LiteSVM) is not installed"}
+    else:
+        try:
+            _, rows = harness.run(source)
+            got = [tuple(r["facts"][n] for n in harness.FACTS) + (r["slot"], r["cutover"], r["code"])
+                   for r in rows]
+            sub["grid"] = {"status": "matched" if got == table else "failed", "rows": len(got),
+                           "lean_rows": len(table), "facts": list(harness.FACTS),
+                           "boundary_pairs": [list(p) for p in harness.BOUNDARY]}
+        except harness.GateError as exc:
+            sub["grid"] = {"status": "failed", "reason": str(exc)}
+    base["correspondence"] = sub
+    base["covers"] = ("symbolic: exit code of the bytes = Crust gateError = hand-written svm-000001 rule, "
+                      "every modelled input; grid: bytes in LiteSVM = the Lean table on "
+                      f"{len(table)} rows (all 64 fact combinations x {len(harness.BOUNDARY)} slot/cutover pairs)")
+    base["trusts"] = ["the sBPF and Clock model in verify/x402_release.py and verify/pq_gate.py, and Z3",
+                      "LiteSVM (solders 0.29.0) as the SVM runtime for the grid",
+                      "the fact encodings: the symbolic part reads facts from accounts as "
+                      "compiler/sbpf_pq_gate.py documents; the grid uses one encoding per fact",
+                      "codegen_lean: the Lean gateError is checked textually equal to its output "
+                      "(tests/test_pq_gate.py), not proved equal to the Crust evaluator"]
+    statuses = {k: v["status"] for k, v in sub.items()}
+    if "failed" in statuses.values():
+        return _item(spec, cls, "failed", **base, reason=f"correspondence failed: {statuses}")
+    if statuses["symbolic"] == "proved" and statuses["grid"] == "matched":
+        return _item(spec, cls, "symbolic-checked", **base)
+    if statuses["grid"] == "matched":
+        return _item(spec, cls, "replayed", **base, reason="z3 not installed: symbolic part not_run")
+    return _item(spec, cls, "not_run", **base, reason=f"correspondence incomplete: {statuses}")
+
+
 def _ev_verify_artifact(ctx, spec):
     cls = "executable"
     from verify.artifact import verify_artifact
@@ -746,6 +852,8 @@ _RUNNERS = {
     "pq-shield-policy": _ev_pq_shield_policy, "pq-shield-detached": _ev_pq_shield_detached,
     "sbpf-build": _ev_sbpf_build, "sbpf-wide-expr-proof": _ev_wide_expr_proof,
     "sbpf-verify-artifact": _ev_verify_artifact, "size-budget": _ev_size_budget,
+    "sbpf-pq-gate-proof": _ev_pq_gate_proof, "sbpf-litesvm-cases": _ev_litesvm_cases,
+    "sbpf-lean-correspondence": _ev_lean_correspondence,
     "devnet-tx": _ev_devnet_tx,
 }
 
@@ -990,6 +1098,19 @@ def _detail(i):
              f"{i.get('limit')}")
     elif k == "devnet-tx":
         d = f"{i.get('cluster')} `{i.get('signature')}`: {i.get('what')} (not fetched)"
+    elif k == "sbpf-pq-gate-proof":
+        d = (f"{i.get('claim', '')}; {i.get('paths')} paths, exit codes "
+             f"{i.get('paths_by_exit_code')}") if i.get("paths") else i.get("claim", "")
+    elif k == "sbpf-litesvm-cases":
+        d = "; ".join(f"{p['case']}: exit {p['exit']}, {p['compute_units']} CU"
+                      for p in i.get("paths", [])) or ""
+        if i.get("runtime"):
+            d = f"{i['runtime']}: " + d
+    elif k == "sbpf-lean-correspondence":
+        c = i.get("correspondence", {})
+        d = (f"symbolic {c.get('symbolic', {}).get('status')}, grid {c.get('grid', {}).get('status')} "
+             f"({c.get('grid', {}).get('rows', 0)} rows vs `{i.get('lean')}` "
+             f"{i.get('lean_theorem')}). {i.get('covers', '')}")
     else:
         d = i.get("claim", "")
     if i.get("reason"):

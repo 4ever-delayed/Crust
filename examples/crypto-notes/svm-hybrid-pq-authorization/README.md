@@ -27,6 +27,10 @@ it three ways that are kept apart:
    statically, and checked against its source; and the sizes are set against the SVM's
    1232-byte packet (C7, C8).
 
+The note then closes the gap that [svm-000001](https://github.com/Solizardking/crypto-notes/blob/svm-notes/notes/svm-000001-solana-pq-authorization/README.md)
+lists as open: a proof that ties its Crust policy to an executable program (C9 to C12, in
+[The PQ authorization gate](#the-pq-authorization-gate-svm-000001) below).
+
 The sizes give the note's one SVM-specific finding. An ML-DSA-44 signature is 2,420 bytes and
 its key 1,312, so neither fits in one 1232-byte transaction packet, while the Ed25519 pair
 does. A hybrid rule on the SVM therefore cannot carry its PQ signature inline: the transaction
@@ -41,12 +45,14 @@ base. It is generated from [`results/receipt.json`](results/receipt.json) by
 
 - `lean/SvmHybrid.lean` proves `requires_pq`, `requires_ed25519`, `requires_scope`,
   `live_rejected`, `unsupported_rejected`, `no_pq_only`, `no_classical_only` and
-  `gate_one_iff`. The last says that the arithmetic of `program.crust` equals 1 on 0/1 flags
+  `gate_one_iff`. The last says that the arithmetic of `hybrid_gate.crust` equals 1 on 0/1 flags
   exactly when all five flags are 1, over `Nat`.
 - `spec.crust` states the same rule as a Crust chain spec; `crust prove` discharges its six
   obligations in Lean against the model that Crust generates.
 - The note also re-checks the five theorems of `PqShield.lean` at the root of this
   repository, which this rule extends.
+- `program.crust` and `lean/SvmPqGate.lean` prove svm-000001's four obligations and the
+  gate's digest, owner and key binding (C9, C10); see the next section.
 
 The audit refuses `sorry`, `admit`, `axiom`, `native_decide`, `bv_decide`, `opaque`,
 `partial`, `unsafe`, `extern` and `implemented_by`, and a theorem counts as proved only when
@@ -65,7 +71,7 @@ bytes, the verifiers' code, or a deployed program.
   (*conformant*). `fixtures/pq-registry-intent-v1.json` replays without a wrong acceptance;
   without the ML-DSA provider, its ML-DSA cases are not replayed and the item is
   *fail-closed*, not conformant.
-- `program.crust` builds with target `sbpf-wide-expr` to an sBPF v3 ELF; `verify/cu_report.py`
+- `hybrid_gate.crust` builds with target `sbpf-wide-expr` to an sBPF v3 ELF; `verify/cu_report.py`
   reads its size and a static bound on its compute units (*measured*). `verify/wide_expr.py`
   checks with Z3 that the bytes compute the source on every modelled input
   (*symbolic-checked*); without `z3-solver` the item is `not_run`.
@@ -75,9 +81,59 @@ bytes, the verifiers' code, or a deployed program.
 The note names no devnet transaction: nothing here was deployed. The profile accepts devnet
 references, and labels them `referenced`, never as a proof.
 
+## The PQ authorization gate (svm-000001)
+
+svm-000001 states one rule, `authorize = registered && pqValid && (slot >= cutover || edValid)`,
+and proves four obligations about it, as a model. `program.crust` keeps that rule verbatim and
+adds the program around it:
+
+    gateError = 6101 unless digestBound   -- the verifier attested this instruction's intent digest
+              | 6102 unless ownerBound    -- the registry record's authority is the authority account
+              | 6103 unless keyBound      -- the verdict's PQ key commitment is the record's root
+              | 0 if authorize(pqValid, edValid, registered, slot, cutover) else 6100
+
+`compiler/sbpf_pq_gate.py` (target `sbpf-pq-gate`) lowers `gateError` and the `authorize` it
+calls from the Crust source and supplies the adapter that reads the facts: `pqValid` from the
+PQ verifier's verdict account (owned by the pinned verifier program, tag `crustpqv`, valid = 1;
+the verifier itself is a separate CPI program and out of scope), `registered` and `cutover` from
+the registry record (owned by the pinned registry program, tag `crustpqr`, status = 1),
+`edValid` from the authority account's signer flag, `slot` from the Clock sysvar, and the
+three bindings by comparing 32-byte fields. It is read-only and calls nothing but the Clock.
+Program ids and keys are test-only.
+
+| Evidence | Class | Result |
+|-|-|-|
+| `crust prove program.crust`: the 4 svm-000001 obligations, `digest_binding`, `owner_binding`, `key_binding`, `accepted_iff_bound_and_authorized` | model proof | 8/8 proved, axioms `propext` only |
+| `lean/SvmPqGate.lean`: the same, plus the gate inheriting the obligations, `authorize64_eq` (the rule on `BitVec 64` is the `Nat` rule on the words' values), and `observed_matches_gateError` over the 512-row table | model proof | proved; its `authorize`/`gateError` are codegen_lean's output, character for character |
+| `sbpf-pq-gate` build | executable, measured | 1,904-byte ELF, 213 instructions, static max 203 CU (min 5) |
+| `verify/pq_gate.py` (Z3 over the sBPF model) | executable, symbolic-checked | 16 paths; no input with a 64-bit slot and cutover disagrees with `gateError` from the source or with a hand-written copy of the rule; no account changes; no call but the Clock |
+| `native/pq_gate.py` in LiteSVM | executable, replayed | 0: 343 CU hybrid before cutover, 341 PQ-only from cutover; 6100: 334 to 341; 6101: 324; 6102: 327; 6103: 330; shape errors 11 to 25. Each figure includes the 140 CU of `sol_get_clock_sysvar`, so 203 + 140 = 343 matches the static bound |
+| correspondence | executable, symbolic-checked | the bytes, executed on all 64 fact combinations x 8 (slot, cutover) pairs with 0 and 2^64-1, return exactly the 512 codes of the Lean table |
+
+**What the correspondence covers.** Two links. (1) Z3: on the sBPF semantics of
+`verify/x402_release.py`, with every header field, every data byte the program reads, the
+32-byte instruction, a 64-bit slot and a 64-bit cutover free, the exit code of the emitted
+bytes equals `gateError` evaluated from the Crust source, and equals a hand-written copy of
+svm-000001's rule and the bindings, on every path. (2) Execution and Lean: LiteSVM runs the same
+bytes on every combination of the six facts at eight boundary (slot, cutover) pairs, and the
+512 exit codes must equal, row for row, the table in `lean/SvmPqGate.lean`, where Lean's
+kernel checks `gateError` against every row by `decide`. Together with `authorize64_eq`, the
+Lean function the obligations are about is the function the bytes compute: everywhere on the
+modelled inputs (by Z3, against the source text that codegen_lean turns into the Lean
+definitions), and exactly on the 512 executed rows (by LiteSVM and Lean's kernel).
+
+**What it trusts.** The sBPF semantics model and the Clock model (`sol_get_clock_sysvar`
+writes 40 bytes, slot first); Z3; LiteSVM as the runtime for the grid; codegen_lean's
+translation of `program.crust` (a test checks the Lean definitions are its output; there is no
+proof that codegen_lean preserves meaning); the adapter's choice of which account fields are the
+facts (fixed in `compiler/sbpf_pq_gate.py` and stated again in `verify/pq_gate.py`); and the
+loader and input serialization. It does **not** cover the PQ verifier (whose verdict is an
+input, A3), the registry program, replay protection, how the intent digest is computed, or any
+deployed program. The compiler is not proved correct: its output is checked, per build.
+
 ## What is trusted
 
-The assumptions (A1, A2) and the trusted base (T1 to T6) are listed in `note.json` and in
+The assumptions (A1 to A3) and the trusted base (T1 to T7) are listed in `note.json` and in
 [SOUNDNESS.md](SOUNDNESS.md#assumptions). The main gap is A1: the model takes the verifiers'
 results as inputs, so the theorems say nothing about whether `pq_shield.py` or an on-chain
 verifier computes them correctly. That is what the signature conformance class tests, and it
@@ -86,13 +142,15 @@ tests rather than proves.
 ## How to check
 
     ./check.sh quick   # everything that can run here; missing tools are reported as not_run
-    ./check.sh full    # exits 3 unless Lean, the ML-DSA provider and z3 all ran
+    ./check.sh full    # exits 3 unless Lean, the ML-DSA provider, z3 and LiteSVM all ran
 
 Both write `results/receipt.json` and regenerate `SOUNDNESS.md`.
 `crust note validate results/receipt.json --note .` re-checks the receipt's structure, its
 class separation, its verdict and the hashes of the files it names, without running anything.
 Requirements: Python 3.11 or later; Lean as pinned in `lean/lean-toolchain` (through elan, or
-`CRUST_LEAN`); for `full`, the packages of `requirements-pq.txt` and `z3-solver`.
+`CRUST_LEAN`); for `full`, the packages of `requirements-pq.txt`, `z3-solver` and
+`solders==0.29.0` (LiteSVM). To regenerate the Lean table after changing the gate:
+`python3 -m native.pq_gate --lean-table lean/SvmPqGate.lean`.
 
 ## How this maps onto crypto-notes
 
@@ -102,7 +160,7 @@ replacements; this note uses the SVM the same way, at the level of format only.
 | crypto-notes (000012) | This note |
 |-|-|
 | `README.md`: the claim, then "What is proved, and how to check it" | `README.md`: Claim, What is proved, What is trusted, How to check |
-| `SOUNDNESS.md`: claims with a word (proved, checked, tested, argued, assumed, trusted), A1–A8, T1–T7 | `SOUNDNESS.md`, generated from the receipt: claims per evidence class, A1–A2, T1–T6 |
+| `SOUNDNESS.md`: claims with a word (proved, checked, tested, argued, assumed, trusted), A1–A8, T1–T7 | `SOUNDNESS.md`, generated from the receipt: claims per evidence class, A1–A3, T1–T7 |
 | `lean/` with `claims.txt`, an audit that fails on `sorry`, `native_decide`, `bv_decide` and extra axioms | `lean/` and `spec.crust`, the theorems listed in `note.json`, the same audit, stricter on `opaque` and `partial` |
 | `check.sh quick`, `one`, `full`, `mutants`, `timing` | `check.sh quick`, `full` |
 | `results/` with stored runs | `results/receipt.json` |
