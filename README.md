@@ -184,6 +184,8 @@ A proof covers only the thing it names. These are the kinds of evidence in this 
 
 The compiler itself is not verified, and none of this is a security audit.
 
+To see this on real protocols, read [Solana protocols in Crust](docs/solana-protocols.md): Percolator, Raydium, Token-2022 and Metaplex, each replayed beside the protocol's own code.
+
 <a id="native-solana-compute"></a>
 
 ## Benchmarks
