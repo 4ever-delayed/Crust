@@ -8,7 +8,10 @@ crust/c-obligations/v1 manifest.
 import contextlib
 import io
 import json
+import os
+import subprocess
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -332,12 +335,12 @@ GUARD = "if (amount > balance) { return balance; } return balance - amount;"
 def _profile(body, change=None, source=None):
     """The profile chosen for a debit body, with an optional edit to the spec."""
     from crust_c import profiles
-    from crust_c.verify import _spec_from_obj
+    from crust_c.spec import spec_from_object
     spec = json.loads((DEBIT / "spec.json").read_text())
     if change:
         change(spec)
     text = "#include <stdint.h>\n" + (source or DEBIT_BODY % body)
-    return profiles.match(lower_text(text), _spec_from_obj(spec))
+    return profiles.match(lower_text(text), spec_from_object(spec))
 
 
 class DebitProfileTests(unittest.TestCase):
@@ -473,3 +476,153 @@ class DebitProofTests(unittest.TestCase):
                 with mock.patch.object(debit, "_proofs", lambda: broken):
                     code, text, err = run_cli([*argv, str(DEBIT / "spec.json")])
                 self.assertEqual((code, text, out.exists()), (2, "", False), err)
+
+
+RECEIPTS = ROOT / "fixtures" / "crust-c" / "receipts" / "v1"
+KERNEL = "#include <stdint.h>\nuint64_t f(uint64_t a) { return a; }\n"
+
+
+class UntrustedInputTests(unittest.TestCase):
+    def test_refuses_text_that_gcc_reads_differently(self):
+        """Each comment ends early for gcc, so the constructor would run."""
+        hidden = "__attribute__((constructor)) static void h(void) { }\n"
+        for comment in ("/* a *\\\n/\n", "/* a *??/\n/\n", "/* a *\\\r\n/\n"):
+            with self.assertRaises(CError):
+                lower_text(comment + hidden + "/* b */\n" + KERNEL)
+        for text in ("// a \\\n", "// a ??/\n", "// a \r b\n", "// \0\n", "// \u202e\n", "/* \x1b */\n",
+                     "uint64_t \u0430(uint64_t a) { return a; }\n"):
+            with self.subTest(text=text), self.assertRaises(CError):
+                lower_text(text + KERNEL)
+        lower_text("// caf\u00e9, what? fine.\r\n" + KERNEL)
+
+    def test_size_and_depth_bounds(self):
+        from crust_c.limits import MAX_SOURCE_BYTES
+        body = "#include <stdint.h>\nuint64_t f(uint64_t a) { %s }"
+        for text in (
+            body % ("return " + "(" * 10_000 + "a" + ")" * 10_000 + ";"),
+            body % ("return a + " + "9" * 9_000 + ";"),
+            body % "return a + 1\u00b2;",
+            KERNEL + "//" + "x" * MAX_SOURCE_BYTES,
+        ):
+            with self.assertRaises(CError):
+                lower_text(text)
+        loops = "".join(f"for (uint32_t i{k} = 0; i{k} < 64; i{k}++) {{ " for k in range(6))
+        with self.assertRaisesRegex(CError, "steps"):
+            evaluate(lower_text(body % (loops + "a = a + 1u; " + "}" * 6 + " return a;")), "f", {"a": 1})
+
+    def test_spec_bounds(self):
+        from crust_c.spec import eval_expr, parse_expr, spec_from_object
+        for text in ("(" * 900 + "1" + ")" * 90, "1" * 81, "x" * 1001, 5):
+            with self.assertRaises(CError):
+                parse_expr(text)
+        with self.assertRaises(CError):
+            eval_expr(parse_expr("((2^128)^128)^128"), {})
+        good = json.loads((DEBIT / "spec.json").read_text())
+        spec_from_object(good)
+        for change in ({"audited": True}, {"description": 1}, {"function": []}, {"preconditions": "a < 1"},
+                       {"witnesses": [{"balance": 1.0, "amount": 1}]}, {"witnesses": [{"balance": True, "amount": 1}]},
+                       {"witnesses": ["x"]}, {"witnesses": good["witnesses"] * 5}):
+            with self.subTest(change=change), self.assertRaises(CError):
+                spec_from_object({**good, **change})
+
+    def test_receipt_files_are_strict_json(self):
+        from crust_c.limits import MAX_RECEIPT_BYTES
+        from crust_c.verify import load_receipt
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "r.json"
+            for data in (b'{"verdict":"refuted","verdict":"verified"}', b"\xff", b"[" * 100_000, b'{"a":NaN}',
+                         b'{"a":1.5}', b'{"a":' + b"9" * 5000 + b"}", b" " * (MAX_RECEIPT_BYTES + 1)):
+                path.write_bytes(data)
+                with self.assertRaises(CError):
+                    load_receipt(path)
+            with self.assertRaises(CError):
+                load_receipt(Path(tmp))
+
+    def test_malformed_receipts_are_unknown_not_a_crash(self):
+        from crust_c.verify import NOT_RUN, check_receipt
+        good = json.loads((RECEIPTS / "capped-debit-proved.json").read_text())
+        for bad in ([], None, {}, {**good, "schema": "crust/c-verification-receipt/v0"}, {**good, "summary": []},
+                    {**good, "source_text": 5}, {**good, "audit": "passed"}, {**good, "spec": {}},
+                    {k: v for k, v in good.items() if k != "scope"}):
+            report = check_receipt(bad)
+            self.assertEqual((report["status"], report["rejected"]), ("unknown", True))
+            self.assertEqual(set(report["labels"].values()), {NOT_RUN})
+
+    @unittest.skipIf(os.name == "nt", "POSIX process limits")
+    def test_children_get_no_credentials_and_are_stopped(self):
+        from unittest import mock
+        from crust_c import limits
+        with mock.patch.dict(os.environ, {"CRUST_TEST_TOKEN": "secret", "LD_PRELOAD": "x", "CPATH": "x"}):
+            seen = limits.run(["/usr/bin/env"], 10).stdout
+        for name in ("CRUST_TEST_TOKEN", "LD_PRELOAD", "CPATH"):
+            self.assertNotIn(name, seen)
+        with tempfile.TemporaryDirectory() as tmp:
+            marker = Path(tmp) / "late"
+            with self.assertRaises(subprocess.TimeoutExpired):
+                limits.run(["/bin/sh", "-c", f"(sleep 2; echo x > {marker}) & sleep 30"], 1)
+            time.sleep(2.5)
+            self.assertFalse(marker.exists(), "a background child outlived the timeout")
+        with self.assertRaises(subprocess.SubprocessError):
+            limits.run(["/bin/sh", "-c", "head -c 3000000 /dev/zero"], 10)
+
+
+@unittest.skipUnless(find_lean() and find_gcc(), "lean and gcc required")
+class ReceiptCheckTests(unittest.TestCase):
+    def test_version_1_fixtures_keep_their_status(self):
+        for name, status, model, code in (
+            ("capped-debit-proved", "proved", "C model checked", 0),
+            ("quote-refuted", "refuted", "Refuted in the C model", 2),
+        ):
+            got, out, _ = run_cli(["verify-c", "--json", str(RECEIPTS / f"{name}.json")])
+            report = json.loads(out)
+            self.assertEqual((got, report["schema"]), (code, "crust/c-receipt-check/v1"))
+            self.assertEqual((report["status"], report["rejected"]), (status, False))
+            self.assertEqual(report["labels"], {"c_model": model, "gcc_witness": "GCC witness replayed"})
+            self.assertTrue(report["domain"])
+
+    def test_every_field_is_compared(self):
+        from unittest import mock
+        from crust_c import verify
+        from crust_c.verify import _FIELDS, _OPTIONAL, check_receipt
+        good = json.loads((RECEIPTS / "capped-debit-proved.json").read_text())
+        fresh = prove_file(DEBIT / "capped_debit.c", DEBIT / "spec.json")
+
+        def once(_text, _spec, _path, _environ, on_replay):   # one real proof, compared many times
+            on_replay(fresh["receipt"]["witnesses"])
+            return fresh
+
+        patch = mock.patch.object(verify, "prove_text", once)
+        patch.start()
+        self.addCleanup(patch.stop)
+        for name in [*_FIELDS, *_OPTIONAL]:
+            bad = json.loads(json.dumps(good))
+            value = bad[name]
+            bad[name] = value + " " if isinstance(value, str) else [*value, 1] if isinstance(value, list) else {**value, "x": 1}
+            report = check_receipt(bad)
+            if name == "source_path":                        # describes the other machine; reported nowhere
+                self.assertEqual(report["status"], "proved")
+                self.assertNotIn(bad[name], json.dumps(report))
+            else:
+                self.assertTrue(report["rejected"], name)
+        for key in good["obligations"][0]:
+            bad = json.loads(json.dumps(good))
+            bad["obligations"][0][key] = "changed"
+            self.assertTrue(check_receipt(bad)["rejected"], key)
+        for key in good["witnesses"][0]:
+            bad = json.loads(json.dumps(good))
+            bad["witnesses"][0][key] = "changed"
+            self.assertEqual(check_receipt(bad)["rejected"], key not in ("gcc_version", "ubsan_stderr"), key)
+
+    def test_missing_tools_are_unknown_and_not_a_rejection(self):
+        from unittest import mock
+        from crust_c import prove, replay
+        from crust_c.verify import NOT_RUN, check_receipt, exit_code
+        good = json.loads((RECEIPTS / "capped-debit-proved.json").read_text())
+        report = check_receipt(good, {"CRUST_LEAN": "/nonexistent/lean"})
+        self.assertEqual((report["status"], report["rejected"], exit_code(report)), ("unknown", False, 3))
+        self.assertEqual(report["labels"], {"c_model": NOT_RUN, "gcc_witness": "GCC witness replayed"})
+        with mock.patch.object(prove, "run_lean", lambda *a: (124, "", "lean timed out")):
+            self.assertEqual(exit_code(check_receipt(good)), 3)
+        with mock.patch.object(replay, "find_gcc", lambda: None):
+            report = check_receipt(good)
+        self.assertEqual((exit_code(report), set(report["labels"].values())), (3, {NOT_RUN}))

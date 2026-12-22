@@ -49,6 +49,16 @@ def build(profile: dict, counter=None) -> tuple[str, list]:
     return lean_emit.build_artifact(profile["pattern"], profile["pattern"]["form"], counter)
 
 
+def domain(profile: dict) -> list:
+    """The inputs the theorem covers, written by Crust and not taken from the spec."""
+    p = profile["pattern"]
+    if profile["name"] == "capped-debit":
+        return [f"every uint64_t {p['balance']} and {p['amount']}"]
+    a, num, den = p["amount"], p["num"], p["den"]
+    return [f"every uint64_t {a}, {p['rin']} and {p['rout']}", f"{a} * {num} < 2^64",
+            f"{p['rin']} + ({a} - {a} * {num} / {den}) != 0"]
+
+
 def receipt_fields(profile: dict) -> dict:
     """Extra receipt fields. Quote receipts keep the bytes they had before profiles."""
     if profile["name"] != "capped-debit":
