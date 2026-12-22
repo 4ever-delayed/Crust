@@ -124,6 +124,7 @@ matching document before quoting a CU or size figure.
 | [aristotle-integration.md](aristotle-integration.md) | Optional Aristotle intake caveats |
 | [../chains/starter/README.md](../chains/starter/README.md) | Four chain-spec starters |
 | [x402-release.md](x402-release.md) | `crust x402-preview`: the escrow release as a program, with a proof of the exact binary, Rust and TypeScript clients, and local replay |
+| [agent-permit.md](agent-permit.md) | May this delegate act for this Metaplex agent now? A read-only program with an expiry, beside Metaplex's own code |
 | [token-2022-payout.md](token-2022-payout.md) | A three-way payout: Crust math and an on-chain check, Rust Token-2022 transfers, all or nothing |
 | [raydium-quote.md](raydium-quote.md) | Raydium's exact-in quote as a Crust program: compared with Raydium's own code, with proofs of the source and the bytes |
 | [x402-settlement.md](x402-settlement.md) | Model-level x402 A2A escrow spec, Lean proofs, IDL, and generated clients |
