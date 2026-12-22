@@ -12,6 +12,10 @@ timing. None is a live-network cost, a leaderboard result or a formal proof.
 All cards are in the [graphics gallery](benchmarks/graphics/README.md). The newest
 loop results are live at [benchmarks.crust.trade](https://benchmarks.crust.trade).
 
+## Sub-100 CU challenge
+
+[Challenge rules and submission instructions](benchmarks/SUB-100-CHALLENGE.md): beat the frozen Finance or Draft AMM local workload, with identical inputs and correctness. No prize is announced. This is separate from the Rootbit head-to-head corpus.
+
 ## Latest runs
 
 ### Loop: one million fresh transactions
