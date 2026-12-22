@@ -129,6 +129,7 @@ def benchmarks() -> dict:
         "limits": ["Rows use different programs and inputs, so do not compare rows.",
                    "Rootbit has the smaller binary on both finance and the AMM.",
                    "Local measurement only: not network fees, a leaderboard result or a proof."],
+        "live": "https://benchmarks.crust.trade",
         "receipts": "https://github.com/Solizardking/Crust/tree/main/native/receipts",
     }
 

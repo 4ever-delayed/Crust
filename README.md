@@ -14,6 +14,7 @@
   · <a href="#what-is-proved">What is proved</a>
   · <a href="#benchmarks">Benchmarks</a>
   · <a href="docs/INDEX.md">Docs</a>
+  · <a href="https://benchmarks.crust.trade">Live benchmarks</a>
   · <a href="https://crust.trade">Website</a>
 </p>
 

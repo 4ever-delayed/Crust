@@ -7,9 +7,10 @@ One process serves every public Crust site. `studio/gateway.py` picks the site f
 | `https://crust.trade` | The website in `site/`, plus `/SKILL.md`, `/CRUST.md`, `/llms.txt` and `/install.sh` |
 | `https://crust.trade/mcp` | The public MCP server. POST only |
 | `https://studio.crust.trade` | Crust Studio |
+| `https://benchmarks.crust.trade` | `site/benchmarks.html`, the live benchmark page |
 | `https://install.crust.trade` | `install.sh`, as plain text |
 
-Any other host gets Studio, as before. The website and installer hosts expose no Studio API: only `POST /mcp` and `GET /api/health` pass through.
+Any other host gets Studio, as before. The other hosts expose no Studio API. They answer `GET /api/health`, and `crust.trade` also takes `POST /mcp`.
 
 ## Run it locally
 
@@ -17,6 +18,16 @@ Any other host gets Studio, as before. The website and installer hosts expose no
 python3 -m studio                  # Studio on http://127.0.0.1:8040
 python3 -m studio --site landing   # the website
 ```
+
+## Live benchmarks
+
+The page has no server of its own. The visitor's browser reads public GitHub data:
+
+1. The [benchmark loop](../BENCHMARK.md#the-loop) runs on `main` every six hours and after compiler changes.
+2. Its `publish` job runs `native/bench_publish.py` and pushes `latest.json` and `history.json` to the `benchmark-data` branch.
+3. The page reads that branch, the receipts and `BENCHMARK.md` on `main`, and workflow status from the Actions API. It checks for a new run every two minutes, and shows job progress while one is running.
+
+GitHub allows 60 anonymous API calls an hour for each network. If that runs out, the page keeps its numbers and waits for the limit to reset. The `publish` job needs no secret, but the repository must let workflows ask for `contents: write`.
 
 ## Files with a second copy
 
@@ -32,10 +43,10 @@ Served as plain files, the live build panel on the home page says that the compi
 
 ## Deploy on Render
 
-`render.yaml` describes the service. It uses the `Dockerfile`, checks `/api/health`, and lists the three domains.
+`render.yaml` describes the service. It uses the `Dockerfile`, checks `/api/health`, and lists the domains.
 
-1. Add `crust.trade`, `studio.crust.trade` and `install.crust.trade` to the service under **Settings, Custom Domains**. Render adds `www.crust.trade` for you.
-2. In Cloudflare DNS, add a `CNAME` for `@`, `studio` and `install`, each pointing to the service's `onrender.com` name. Set each one to **DNS only** until Render shows its certificate.
+1. Add `crust.trade`, `studio.crust.trade`, `benchmarks.crust.trade` and `install.crust.trade` to the service under **Settings, Custom Domains**. Render adds `www.crust.trade` for you.
+2. In Cloudflare DNS, add a `CNAME` for `@`, `studio`, `benchmarks` and `install`, each pointing to the service's `onrender.com` name. Set each one to **DNS only** until Render shows its certificate.
 3. Set `GITHUB_OAUTH_REDIRECT_URI` to `https://studio.crust.trade/oauth/redirect`, and add the same address to the GitHub App's callback URLs. GitHub sign-in in Studio needs both.
 
 Then check it:

@@ -39,7 +39,7 @@ header nav a:hover{color:var(--fg)}
 .grad{background:linear-gradient(90deg,var(--purple),var(--green));-webkit-background-clip:text;background-clip:text;color:transparent}
 h1,h2,h3{color:var(--fg);font-weight:750;margin:0;text-wrap:balance}
 h1{font-size:clamp(38px,4.15vw,57px);line-height:1.02;letter-spacing:-.045em}
-h1 span{display:block}
+h1 span{display:block;width:max-content;max-width:100%}
 h2{font-size:clamp(28px,3.4vw,42px);line-height:1.08;letter-spacing:-.035em}
 h3{font-size:18px;line-height:1.3;letter-spacing:-.015em}
 .lede{color:var(--muted);font-size:18px;line-height:1.55;max-width:33em}

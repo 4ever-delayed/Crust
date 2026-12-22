@@ -9,7 +9,8 @@ timing. None is a live-network cost, a leaderboard result or a formal proof.
   <img src="marketing/crust-headline.png" alt="110.41 mean compute units for Crust against 139.86 for Rootbit 3.5 on 140,000 accepted inputs. Rootbit is lower on five operations and has the smaller program." width="100%">
 </p>
 
-All cards are in the [graphics gallery](benchmarks/graphics/README.md).
+All cards are in the [graphics gallery](benchmarks/graphics/README.md). The newest
+loop results are live at [benchmarks.crust.trade](https://benchmarks.crust.trade).
 
 ## Latest runs
 
@@ -187,8 +188,10 @@ The baseline works as a ratchet:
 3. `python -m native.bench_loop update` lowers the baseline in that same request.
 4. From then on, the gate refuses anything larger or slower.
 
-The workflow has read-only access. It never pushes, merges, deploys or signs,
-and it cannot invent new optimizations: it only finds what the optimizer knows.
+The workflow never changes code, merges, deploys or signs, and it cannot invent
+new optimizations: it only finds what the optimizer knows. Its one write is the
+[`benchmark-data`](https://github.com/Solizardking/Crust/tree/benchmark-data)
+branch, which holds the results of runs on `main`, failures included.
 An accepted regression also needs an `update`, so it shows up in review.
 
 ## Run it yourself

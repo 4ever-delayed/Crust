@@ -173,6 +173,11 @@ class HostRoutingTests(unittest.TestCase):
         status, body, headers = self.call("install.crust.trade", "/")
         self.assertEqual((status, body), (200, (ROOT / "install.sh").read_bytes()))
         self.assertTrue(headers["Content-Type"].startswith("text/plain"))
+        status, body, headers = self.call("benchmarks.crust.trade", "/")
+        self.assertEqual((status, body), (200, (SITE / "benchmarks.html").read_bytes()))
+        self.assertIn("connect-src 'self' https://api.github.com https://raw.githubusercontent.com;",
+                      headers["Content-Security-Policy"])
+        self.assertIn("connect-src 'self';", self.call("crust.trade", "/")[2]["Content-Security-Policy"])
         for host in ("studio.crust.trade", "crust-computer.onrender.com", "crust.trade.evil.example"):
             self.assertIn(b"Crust Studio", self.call(host, "/")[1])
 
@@ -194,11 +199,12 @@ class HostRoutingTests(unittest.TestCase):
             self.assertGreater(int(headers["Content-Length"]), 0)
 
     def test_website_hosts_expose_no_studio_api(self):
-        for host in ("crust.trade", "install.crust.trade"):
+        for host in ("crust.trade", "benchmarks.crust.trade", "install.crust.trade"):
             self.assertEqual(self.call(host, "/api/solana/keygen", "POST", {}, Origin=f"https://{host}")[0], 404)
             self.assertEqual(self.call(host, "/api/github/me")[0], 404)
             self.assertEqual(json.loads(self.call(host, "/api/health")[1])["status"], "ok")
-        self.assertEqual(self.call("install.crust.trade", "/mcp", "POST", {})[0], 404)
+        for host in ("benchmarks.crust.trade", "install.crust.trade"):
+            self.assertEqual(self.call(host, "/mcp", "POST", {})[0], 404)
 
     def test_mcp_on_the_website(self):
         ping = {"jsonrpc": "2.0", "id": 1, "method": "ping"}

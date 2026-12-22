@@ -5,11 +5,12 @@ services:
     dockerfilePath: ./Dockerfile
     healthCheckPath: /api/health
     autoDeploy: true
-    # One service, three sites. studio/gateway.py picks the site by host name.
+    # One service, four sites. studio/gateway.py picks the site by host name.
     domains:
       - crust.trade
       - studio.crust.trade
       - install.crust.trade
+      - benchmarks.crust.trade
     envVars:
       - key: PORT
         value: "8040"

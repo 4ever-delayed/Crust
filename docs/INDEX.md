@@ -22,7 +22,7 @@ Agents onboarding to this preview should fetch [CRUST.md](../CRUST.md)
 | --- | --- |
 | [../SKILL.md](../SKILL.md) | Agent skill: MCP tools, CLI commands and how to report results |
 | [../install.sh](../install.sh) | One-line installer, served at `https://install.crust.trade` |
-| [sites.md](sites.md) | How crust.trade, Studio, the installer and MCP are served and deployed |
+| [sites.md](sites.md) | How crust.trade, Studio, live benchmarks, the installer and MCP are served and deployed |
 | [../CRUST.md](../CRUST.md) | Agent onboarding runbook: pinned CTC1 pipeline, language/CLI quick reference, operating rules, required report |
 | [../GETTING_STARTED.md](../GETTING_STARTED.md) | Simple-English quickstart: install, prove, verify, build and check, clients, bench |
 | [../README.de.md](../README.de.md) | German translation of the README |
