@@ -70,6 +70,78 @@ class Keys(Server):
         self.assertEqual(set(re.findall(r'\$\("([^"]+)"\)', script)) - ids - optional, set())
 
 
+class Machines(Server):
+    STARTS = (("/api/e2b/computer/start", {}), ("/api/e2b/run", {"operation": "compile"}), ("/api/e2b/test-template", {}),
+              ("/api/e2b/interpreter", {"code": "1"}), ("/api/trigger/dispatch", {"task_id": "t"}),
+              ("/api/clawd/prove", {"source": HELLO}), ("/api/clawd/prove", {"source": HELLO, "mode": "e2b-lean"}),
+              ("/api/solana/rehearsal", {"kind": "transfer", "use_e2b": True}))
+    USES = (("/api/e2b/computer/exec", {"sandbox_id": "s", "command": "id"}), ("/api/e2b/computer/screenshot", {"sandbox_id": "s"}),
+            ("/api/e2b/computer/stop", {"sandbox_id": "s"}), ("/api/trigger/status", {"run_id": "r"}))
+
+    def setUp(self):
+        super().setUp()
+        self.httpd.public_mode = True
+        self.ran = []
+        for name, value in (("dispatch", lambda path, body: self.ran.append((path, body)) or {"ok": True}),
+                            ("oauth_config", lambda: {"configured": True}), ("get_oauth_session", self.session)):
+            p = patch.object(server, name, side_effect=value) if name != "dispatch" else patch.object(server, name, value)
+            p.start()
+            self.addCleanup(p.stop)
+
+    def session(self, cookie):
+        return {"login": cookie} if cookie in ("Alice", "bob") else None
+
+    def ask(self, path, body, cookie=None):
+        port = self.httpd.server_port
+        c = http.client.HTTPConnection("127.0.0.1", port, timeout=30)
+        head = {"Content-Type": "application/json", "Origin": f"https://127.0.0.1:{port}"}
+        if cookie:
+            head["Cookie"] = f"crust_gh_session={cookie}"
+        c.request("POST", path, json.dumps(body), head)
+        r = c.getresponse()
+        return r.status, json.loads(r.read())
+
+    def test_every_machine_route_needs_github_sign_in(self):
+        for path, body in self.STARTS + self.USES:
+            for cookie in (None, "forged"):
+                code, answer = self.ask(path, body, cookie)
+                self.assertEqual((code, answer["login_path"]), (401, "/oauth/login"), path)
+        self.assertEqual(self.ran, [])
+
+    def test_no_e2b_route_is_missing_from_the_rule(self):
+        for path in server.POSTS:
+            if "e2b" in path or "trigger" in path:
+                self.assertTrue(server.uses_machine(path, {}), path)
+
+    def test_the_github_account_owns_the_machine_and_the_quota(self):
+        for _ in range(5):
+            self.assertEqual(self.ask("/api/e2b/computer/start", {"_owner_id": "github:bob"}, "Alice")[0], 200)
+        self.assertEqual({b["_owner_id"] for _, b in self.ran}, {"github:alice"})
+        self.assertEqual(self.ask("/api/e2b/run", {}, "Alice")[0], 429)
+        self.assertEqual(self.ask("/api/e2b/computer/stop", {"sandbox_id": "s"}, "Alice")[0], 200)
+        self.assertEqual(self.ask("/api/e2b/computer/start", {}, "bob")[0], 200)
+
+    def test_work_that_needs_no_machine_needs_no_account(self):
+        for path, body in (("/api/check", {"source": HELLO}), ("/api/clawd/prove", {"source": HELLO, "mode": "generate"}),
+                           ("/api/solana/rehearsal", {"kind": "transfer"})):
+            self.assertEqual(self.ask(path, body)[0], 200, path)
+
+    def test_a_server_without_github_setup_stays_closed(self):
+        with patch.object(server, "oauth_config", return_value={"configured": False}):
+            self.assertEqual(self.ask("/api/e2b/run", {})[0], 503)
+
+    def test_health_never_lists_other_peoples_machines(self):
+        from e2b_runtime import controller
+        from e2b_runtime.computer import CrustComputerSession
+        from unittest.mock import Mock
+        machine = Mock(spec=CrustComputerSession)
+        machine.to_dict.return_value = {"sandbox_id": "s1", "stream_url": "https://secret-link"}
+        with patch.dict(controller._SESSIONS, {("github:alice", "s1"): machine}, clear=True):
+            self.assertEqual((controller.e2b_status()["active_computers"], controller.e2b_status()["computers"]), (1, []))
+            self.assertEqual(len(controller.e2b_status("github:alice")["computers"]), 1)
+            self.assertEqual(controller.e2b_status("github:bob")["computers"], [])
+
+
 class Deploys(unittest.TestCase):
     def test_mainnet_is_read_only_by_default(self):
         with patch.dict(os.environ, {"CRUST_STUDIO_MAINNET": ""}), genesis(ops.GENESIS["mainnet-beta"]):

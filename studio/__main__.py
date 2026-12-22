@@ -104,6 +104,19 @@ SECRET_FIELDS = {"keypair", "program_keypair", "secret_key", "secretkey", "secre
                  "private_key", "privatekey", "seed_phrase", "mnemonic"}
 
 
+def uses_machine(path: str, body) -> bool:
+    """True for a request that starts, drives or reads a cloud machine or task."""
+    if path.startswith(("/api/e2b/", "/api/trigger/")):
+        return True
+    if path == "/api/clawd/prove":
+        return not isinstance(body, dict) or body.get("mode", "auto") != "generate"
+    return path == "/api/solana/rehearsal" and isinstance(body, dict) and bool(body.get("use_e2b"))
+
+
+def starts_machine(path: str, body) -> bool:
+    return path in MACHINE_ROUTES or path in ("/api/clawd/prove", "/api/solana/rehearsal") and uses_machine(path, body)
+
+
 def refuse_keys(value, depth=0) -> None:
     """Stop a request that carries a wallet key, whatever field it is in. The value is never echoed."""
     if depth > 6:
@@ -247,7 +260,8 @@ class LocalHandler(BaseHTTPRequestHandler):
             except ValueError as exc:
                 return self.json(422, {"error": str(exc)})
         if path == "/api/health":
-            return self.json(200, studio_health())
+            signed_in = bool(get_oauth_session(self._cookie("crust_gh_session")))
+            return self.json(200, dict(studio_health(), machines_need_sign_in=self._public_mode() and not signed_in))
         if path == "/api/examples":
             return self.json(200, examples())
         if path == "/api/templates":
@@ -368,8 +382,19 @@ class LocalHandler(BaseHTTPRequestHandler):
                 refuse_keys(body)
             if path in BUILD_ROUTES:
                 BUILD_LIMITER.check(hub_client)
-            if path in MACHINE_ROUTES:
-                MACHINE_LIMITER.check(hub_client)
+            owner = uid
+            if uses_machine(path, body):
+                if self._public_mode():
+                    login = str((get_oauth_session(self._cookie("crust_gh_session")) or {}).get("login") or "").lower()
+                    if not login:
+                        ready = oauth_config()["configured"]
+                        return self.json(401 if ready else 503, {
+                            "error": "Sign in with GitHub to use cloud machines." if ready else
+                                     "Cloud machines need GitHub sign-in, which is not set up on this server.",
+                            "login_path": "/oauth/login" if ready else None}, uid_headers)
+                    owner = f"github:{login}"
+                if starts_machine(path, body):
+                    MACHINE_LIMITER.check(owner if self._public_mode() else hub_client)
             if is_hub:
                 return self.json(200, hub.hub_post(path, body, hub_token, hub_client), uid_headers)
             if path == "/api/github/logout":
@@ -396,7 +421,7 @@ class LocalHandler(BaseHTTPRequestHandler):
                         raise PermissionError("Sign in with GitHub or enter your own token to push.")
                     body = dict(body, github_token=token)
                 if path.startswith("/api/e2b/computer/") and isinstance(body, dict):
-                    body = dict(body, _owner_id=uid)
+                    body = dict(body, _owner_id=owner)
                 result = dispatch(path, body)
         except hub.HubRateLimitError as exc:
             return self.json(429, {"error": str(exc), "retry_after": exc.retry_after},

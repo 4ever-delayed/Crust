@@ -702,7 +702,6 @@ def deploy_program(
     program_keypair=None,
     confirm_mainnet: bool = False,
     rpc_url_override: str | None = None,
-    use_e2b_fallback: bool = True,
 ) -> dict:
     """Deploy a compiled native sBPF ELF program to Solana EdgeNet, Devnet, or Mainnet-beta."""
     elf_info = inspect_elf(elf_bytes)
@@ -785,21 +784,7 @@ def deploy_program(
                 "raw_output": parsed_out or stdout.strip(),
             }
 
-    # Try E2B sandbox deployment if E2B_API_KEY is configured and allowed
-    if use_e2b_fallback and os.environ.get("E2B_API_KEY"):
-        from e2b_runtime.controller import deploy_solana_in_e2b
-        return deploy_solana_in_e2b(
-            elf_bytes=elf_bytes,
-            cluster=cluster,
-            rpc_url=effective_cli_url,
-            display_rpc_url=cfg["rpc_url"],
-            provider=provider,
-            keypair_array=_parse_keypair_input(keypair) if keypair is not None else generate_keypair()["secret_key_array"],
-            program_keypair_array=_parse_keypair_input(program_keypair) if program_keypair is not None else None,
-            elf_info=elf_info,
-        )
-
-    # Otherwise return an honest, ready-to-execute CLI deploy bundle (never fake a deployment!)
+    # Without the CLI, never send the key to another machine. Return an honest, ready-to-execute CLI deploy bundle (never fake a deployment!)
     cli_rpc = cfg["rpc_url"]
     return {
         "status": "cli_ready",
@@ -813,5 +798,5 @@ def deploy_program(
             *(["solana airdrop 10"] if cluster in ("edgenet", "devnet") else []),
             f"solana program deploy program.so --url {cli_rpc}",
         ],
-        "note": "Solana CLI is not installed on this host and E2B sandbox deploy was not invoked. Run the commands above or connect an E2B template with Solana CLI.",
+        "note": "Nothing was deployed: the Solana CLI is not installed here. Install it, then run the commands above on this machine. Your key was not sent anywhere.",
     }

@@ -41,6 +41,7 @@ async function api(path, body) {
   if (!response.ok) {
     const error = Error(data.error || "Operation unavailable.");
     error.status = response.status;
+    error.login = data.login_path === "/oauth/login";
     throw error;
   }
   return data;
@@ -129,7 +130,14 @@ async function runAction(fn) {
   if (busy) return;
   busy = true;
   try { await fn(); }
-  catch (error) { message(error.handled || failure(error), true); }
+  catch (error) {
+    message(error.handled || failure(error), true);
+    if (error.login) {
+      const a = document.createElement("a");
+      a.href = "/oauth/login"; a.textContent = "Sign in with GitHub";
+      status.append(" ", a);
+    }
+  }
   finally { busy = false; }
 }
 
@@ -1200,6 +1208,7 @@ function renderReference(refData) {
     }
     selectFile(activeFileId);
 
+    $("machine-login").hidden = !health.machines_need_sign_in;
     const e2bOk = health.e2b && health.e2b.e2b_configured;
     $("runtime-mode").innerHTML = `<span class="dot" aria-hidden="true"></span>${e2bOk ? "E2B Live · " + health.e2b.default_template : "Local Compiler Mode"}`;
     loadGitHubAppStatus();
