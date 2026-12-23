@@ -223,6 +223,51 @@ def _cmd_python(arguments) -> int:
     return subprocess.run([sys.executable, *arguments], env=dict(os.environ, PYTHONPATH=os.pathsep.join(paths))).returncode
 
 
+def _cmd_studio(args) -> int:
+    """Run Studio on this machine and open it, with FILE in the editor."""
+    import base64
+    import threading
+    import webbrowser
+    import zlib
+    if getattr(sys, "frozen", False):
+        print("crust: 'crust studio' needs an installed checkout, not the single-file binary. "
+              "Use https://studio.crust.trade", file=sys.stderr)
+        return 3
+    if not 1 <= args.port <= 65535:
+        print("crust: --port must be between 1 and 65535", file=sys.stderr)
+        return 2
+    url = f"http://127.0.0.1:{args.port}/"
+    if args.file:
+        from urllib.parse import quote
+        try:
+            source = Path(args.file).read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as exc:
+            print(f"crust: cannot read {args.file}: {exc}", file=sys.stderr)
+            return 3
+        if len(source) > 16384:
+            print("crust: Studio opens files of up to 16384 characters", file=sys.stderr)
+            return 2
+        packed = base64.urlsafe_b64encode(zlib.compress(source.encode())).decode().rstrip("=")
+        url += f"#name={quote(Path(args.file).name)}&code={packed}"
+    from http.server import ThreadingHTTPServer
+    from studio.__main__ import LocalHandler
+    try:
+        server = ThreadingHTTPServer(("127.0.0.1", args.port), LocalHandler)
+    except OSError as exc:
+        print(f"crust: cannot use port {args.port}: {exc}. Try --port {args.port % 65535 + 1}", file=sys.stderr)
+        return 3
+    server.public_mode, server.site = False, "studio"
+    print(f"Crust Studio: {url}\nOnly this machine can open it. Press Ctrl+C to stop.", flush=True)
+    if not args.no_open:
+        threading.Thread(target=webbrowser.open, args=(url,), daemon=True).start()
+    with server:
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            print()
+    return 0
+
+
 def _check_program_receipt(args, source) -> int:
     """Prove the program again and compare it with a saved receipt."""
     try:
@@ -987,6 +1032,11 @@ def main(argv=None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     p = sub.add_parser("python", help="run a Python script that uses crust_sdk")
     p.add_argument("arguments", nargs="*", help="the script and its arguments, passed on as they are")
+    p = sub.add_parser("studio", help="open the browser editor on this machine")
+    p.add_argument("file", nargs="?", help="a .crust file to open in it")
+    p.add_argument("--port", type=int, default=8040)
+    p.add_argument("--no-open", action="store_true", help="print the address instead of opening a browser")
+    p.set_defaults(func=_cmd_studio)
     argv = sys.argv[1:] if argv is None else list(argv)
     if argv[:1] == ["python"] and argv[1:2] not in (["-h"], ["--help"]):
         return _cmd_python(argv[1:])            # before argparse, which would read the script's own options

@@ -52,6 +52,13 @@ STATIC = {
     "/fonts/inter.woff2": ("../site/fonts/inter.woff2", "font/woff2"),
     "/fonts/jetbrains-mono.woff2": ("../site/fonts/jetbrains-mono.woff2", "font/woff2"),
 }
+# For search engines: the page, and nothing behind it.
+PAGES = {
+    "/robots.txt": ("User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /oauth/\n"
+                    "Sitemap: https://studio.crust.trade/sitemap.xml\n", "text/plain; charset=utf-8"),
+    "/sitemap.xml": ('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+                     "  <url><loc>https://studio.crust.trade/</loc></url>\n</urlset>\n", "application/xml; charset=utf-8"),
+}
 POSTS = {
     "/api/payment",
     "/api/check",
@@ -341,6 +348,8 @@ class LocalHandler(BaseHTTPRequestHandler):
             except OSError:
                 return self.json(404, {"error": "Unknown route."})
             return self.reply(200, payload, MARKDOWN_TYPE)
+        if path in PAGES:
+            return self.reply(200, PAGES[path][0].encode(), PAGES[path][1])
         if path not in STATIC:
             return self.json(404, {"error": "Unknown route."})
         file, media = STATIC[path]

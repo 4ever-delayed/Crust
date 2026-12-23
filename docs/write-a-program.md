@@ -4,6 +4,9 @@ Write a Solana program and the rules it must keep in one `.crust` file. Crust
 compiles it and proves the rules on the compiled result, for every possible
 input. If a rule can be broken, you get an input that breaks it.
 
+You can do this in your browser: [open the starter in Studio](https://studio.crust.trade/#program=agent_budget).
+Or work on your own machine:
+
 ```sh
 python3 -m pip install z3-solver==5.5.0
 ./crust new solana-program --out my_program.crust

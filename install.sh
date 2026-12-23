@@ -331,6 +331,7 @@ main() {
   if [ "$RUNTIME" != "$PYTHON" ]; then
     say "  crust new solana-program --out my_program.crust"
     say "  crust program my_program.crust --out-dir build"
+    say "  crust studio my_program.crust      # the same, in a browser on this machine"
   else
     say "  crust check $PREFIX/src/examples/programs/agent_budget.crust"
   fi
