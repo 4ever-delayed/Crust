@@ -142,8 +142,9 @@ def sdk_typescript():
     if parts < (22, 18):
         raise NotRun(f"needs Node 22.18 or newer, found {found.strip() or 'none'}")
     out = run(node, "--test", ROOT / "sdk/typescript/test/sdk.test.ts")
-    need(re.search(r"\bpass [1-9]", out) and re.search(r"\bfail 0\b", out), out[-1500:])
-    return f"{re.search(r'pass (\d+)', out).group(1)} tests"
+    passed = re.search(r"\bpass ([1-9]\d*)", out)
+    need(passed and re.search(r"\bfail 0\b", out), out[-1500:])
+    return f"{passed.group(1)} tests"
 
 
 @check("installer")
@@ -199,7 +200,7 @@ def unit():
     names = sorted(p.stem for p in (ROOT / "tests").glob("test_*.py"))
 
     def one(name):
-        done = subprocess.run([sys.executable, "-m", "unittest", f"tests.{name}"], cwd=ROOT, capture_output=True, text=True)
+        done = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "tests", "-t", ".", "-p", f"{name}.py"], cwd=ROOT, capture_output=True, text=True)
         ran = re.search(r"^Ran (\d+) test", done.stderr, re.M)
         skipped = re.search(r"skipped=(\d+)", done.stderr)
         return name, done.returncode, int(ran.group(1)) if ran else 0, int(skipped.group(1)) if skipped else 0, done.stderr[-1500:]
