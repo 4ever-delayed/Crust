@@ -207,7 +207,7 @@ statements.
 | [`sdk/ctc1/`](../sdk/ctc1/README.md) | Generated TypeScript client for the CTC1 transfer |
 | [`sdk/ctc1-rs/`](../sdk/ctc1-rs/README.md) | Typed Rust CTC1 client and LiteSVM fixture runner |
 | [`tools/token-lab/`](../tools/token-lab/README.md) | Compact token lab |
-| [`tools/light-preview/`](../tools/light-preview/README.md) | Light compression preview |
+| [`tools/light-preview/`](../tools/light-preview/README.md) | Compressed token planner, with no dependencies |
 | [`tools/solana-demos/`](../tools/solana-demos/run.py) | Offline Solana demo runner |
 | [`editors/vscode/`](../editors/vscode/README.md) | VS Code language support |
 | [`e2b_runtime/`](../e2b_runtime/README.md) | Optional E2B sandbox runtime |
