@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from . import ast_nodes as A
 from .errors import CompileError
 from .program import (ERR_ACCOUNT, ERR_ARITHMETIC, ERR_FUNDS, ERR_NO_MATCH, SIGNS, TOKEN_FIELDS, TOKEN_PROGRAM_BYTES,
-                      TOKENS, WRITES, Assign, Field, IfStmt, Require, Send, authority_name, data_size, parse_program)
+                      TOKENS, WRITES, Assign, Field, IfStmt, Require, Send, authority_name, data_size, layouts, parse_program)
 from .sbpf_draft_amm import _emit_wide_product, emit_draft_divide
 from .sbpf_finance_amm import CallAsm
 from .sbpf_finance_wide import (ADD, ADDI, DIV, EXIT, JA, JEQI, JNE, JNEI, LDX, LDXB, MOD, MOV, MOVI, MUL, ST, STX,
@@ -83,7 +83,8 @@ class _Gen:
     # --- whole program ---
     def build(self):
         for ins in self.program.instructions:
-            self.instruction(ins)
+            for layout in layouts(ins):
+                self.instruction(layout)
         self.op(MOVI, 0, i=ERR_NO_MATCH)
         self.op(EXIT)
         for code, label in self.errors.items():
@@ -100,7 +101,7 @@ class _Gen:
         self.jmp(JNEI, 2, 0, other, len(ins.accounts))
         at, self.at = 8, {}
         for name, kind, typ in ins.accounts:
-            size = data_size(kind, typ)
+            size = data_size(ins, kind, typ)
             self.at[name] = at
             self.op(LDXB, 2, 1, at)
             self.jmp(JNEI, 2, 0, other, 255)
@@ -308,7 +309,7 @@ class _Gen:
         self.pointer(call + 24, 10, data)
         self.op(ST, 10, 0, call + 32, size)
         for i, (name, writable, signs) in enumerate(accounts):
-            at, length = self.at[name], data_size(self.kinds[name], self.types[name])
+            at, length = self.at[name], data_size(self.ins, self.kinds[name], self.types[name])
             self.pointer(metas + 16 * i, 1, at + 8)
             self.op(ST, 10, 0, metas + 16 * i + 8, writable | signs << 8)
             info = infos + 56 * i

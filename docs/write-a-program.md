@@ -58,6 +58,11 @@ buyer can release it, only the seller can refund it, and it always holds at leas
 what it promised to pay. [`token_escrow.crust`](../examples/programs/token_escrow.crust)
 does the same job for tokens such as USDC.
 
+[`launch_curve.crust`](../examples/programs/launch_curve.crust) is a token launchpad. It proves
+that a curve always holds enough SOL to buy back every token it sold, and that fees can only go
+to the wallets named at launch. It takes about a minute to prove. The program cannot read a mint,
+so an app must check the mint and freeze authorities and the supply itself.
+
 ## Rules
 
 | Rule | Meaning |
@@ -204,6 +209,9 @@ upgraded to a different one. This is an automated check, not a security audit.
 
 ## Not supported yet
 
+- A System Program account of any other size. Its size differs between clusters: 14 bytes on
+  devnet and 21 on mainnet. Crust compiles and proves an instruction where a wallet sends SOL for
+  both. If a cluster changes it to a third size, that instruction stops with error 3.
 - Token-2022, wrapped SOL accounts, minting, and creating or closing token accounts.
 - `always` rules about token balances. Use `ensure` for those.
 - Calling other programs, and your own derived addresses, clocks and logs.
