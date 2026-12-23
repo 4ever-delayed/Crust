@@ -32,6 +32,7 @@ How to read this:
 - The mainnet program does more per call: it accepts three account layouts and reads its fee rate from the
   account. Part of its gap is that design, not its language.
 - This is one program in a local VM. It does not show that Crust is faster for every program.
+  On [two programs written by other people](../../benchmarks/program-examples/README.md), Crust and Pinocchio are about even.
 
 ## What differs from the mainnet curve
 
