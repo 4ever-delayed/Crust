@@ -23,6 +23,8 @@ Agents onboarding to this preview should fetch [CRUST.md](../CRUST.md)
 
 ## Collaboration and conformance
 
+- [Crust Swarm supervision concept](crust-swarm.md): manually operated research roles and evidence accountability.
+
 - [Conformance Hub](../conformance/README.md): pinned fixtures, evidence scopes and proposed participation tracks.
 - [Machine-readable catalog](../conformance/catalog.json): versioned reference paths and Git blob identities.
 
