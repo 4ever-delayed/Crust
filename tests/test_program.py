@@ -21,6 +21,7 @@ FIXTURE = ROOT / "fixtures/programs/everything.crust"
 SOL = ROOT / "fixtures/programs/sol.crust"
 TOKEN_FIXTURE = ROOT / "fixtures/programs/tokens.crust"
 TOKEN_ESCROW = (ROOT / "examples/programs/token_escrow.crust").read_text(encoding="utf-8")
+LAUNCH = (ROOT / "examples/programs/launch_curve.crust").read_text(encoding="utf-8")
 ESCROW = (ROOT / "examples/programs/escrow.crust").read_text(encoding="utf-8")
 BUDGET = (ROOT / "examples/programs/agent_budget.crust").read_text(encoding="utf-8")
 POOL = (ROOT / "examples/programs/swap_pool.crust").read_text(encoding="utf-8")
@@ -162,6 +163,14 @@ class ProofTest(unittest.TestCase):
         _, failed = self.rules(TOKEN_ESCROW.replace("send deal.amount from vault to to;", "send 1 from vault to to;", 1))
         self.assertEqual([i for i, _ in failed], ["release"])
 
+    def test_a_launch_that_can_be_drained_is_not_proved(self):
+        solvent = "always lamports >= rent() + sol + creator_fees + platform_fees (curve: Curve)"
+        _, failed = self.rules(LAUNCH.replace("    require curve.lamports >= rent();\n", ""))
+        self.assertEqual(list(failed), [("create", solvent)])
+        _, failed = self.rules(LAUNCH.replace("base_tokens() + curve.left + amount);", "base_tokens() + curve.left + amount) + 1;"))
+        self.assertEqual([i for i, _ in failed], ["sell"])
+        self.assertIn("base_sol() * (base_tokens() + supply())", next(iter(failed))[1])
+
     def once(self, *changes):
         source = (ROOT / "examples/programs/key_vault.crust").read_text(encoding="utf-8")
         for old, new in changes:
@@ -264,10 +273,13 @@ class ProofTest(unittest.TestCase):
 @unittest.skipUnless(HAS_Z3, "needs z3-solver")
 class SampledTest(unittest.TestCase):
     """The same inputs through the source meaning, the prover's machine and a real Solana VM."""
+    # Numbers a program needs before most of its calls can succeed; drawn half the time.
+    LIKELY = {"launch_curve.crust": (10**15, 9 * 10**14, 10**12, 10**9)}
 
-    def draw(self, rng, program, ins):
+
+    def draw(self, rng, program, ins, likely=()):
         """Mostly valid accounts and values, as (accounts, instruction data)."""
-        number = lambda: rng.choice((0, 1, 2, 3, 7, 9, 12, 100, 1000, 1 << 32, MAX, rng.randrange(1 << rng.randrange(1, 65))))
+        number = lambda: rng.choice(likely) if likely and rng.random() < 0.5 else rng.choice((0, 1, 2, 3, 7, 9, 12, 100, 1000, 1 << 32, MAX, rng.randrange(1 << rng.randrange(1, 65))))
         odd = lambda: rng.random() < 0.04
         fixed = {"system": bytes(32), "token_program": TOKEN_PROGRAM_BYTES}
         keys = [fixed[a[1]] if a[1] in fixed else bytes([40 + i]) * 32 for i, a in enumerate(ins.accounts)]
@@ -320,7 +332,7 @@ class SampledTest(unittest.TestCase):
             accepted, self.agreed = set(), 0
             for i in range(1500):
                 ins = rng.choice(build.program.instructions)
-                accounts, ix = self.draw(rng, build.program, ins)
+                accounts, ix = self.draw(rng, build.program, ins, self.LIKELY.get(path.name, ()))
                 raw = self.words(accounts, ix, RealVm.ID)
                 src = Bytes({k: struct.unpack_from("<Q", raw, k)[0] for k in range(0, len(raw), 8)})
                 want = meaning(build.program, src)
@@ -426,6 +438,84 @@ class SampledTest(unittest.TestCase):
         self.assertEqual(release(buyer, tok(b"c" * 32, thief, 0))[0], ERR_ACCOUNT)
         code, state = release(buyer, to)
         self.assertEqual((code, amount(state, 3), amount(state, 4), state[0][1]), (0, 0, 257, 0))
+
+    @unittest.skipUnless(find_spec("solders"), "needs solders")
+    def test_a_launch_from_start_to_finish(self):
+        """Launch, trade both ways, take the fees, then sell everything back, with real SPL tokens."""
+        build = compile_program(LAUNCH)
+        vm, tags = RealVm(build.elf), {i.name: struct.pack("<Q", i.tag) for i in build.program.instructions}
+        curve, creator, platform, ann, bob = (bytes([n]) * 32 for n in (71, 72, 73, 74, 75))
+        authority, typ, supply, rent = find_address(curve, RealVm.ID)[0], build.program.accounts["Curve"], 10**15, 2060160
+        state, sol = {}, 10**9
+
+        def wallet(key, lamports=0):
+            state[key] = dict(key=key, data=b"", owner=bytes(32), lamports=lamports, fixed=False)
+
+        def tok(key, who, amount, mint=b"m" * 32):
+            state[key] = dict(key=key, owner=TOKEN_PROGRAM_BYTES, lamports=sol, fixed=False,
+                              data=mint + who + struct.pack("<Q", amount) + bytes(36) + b"\x01" + bytes(56))
+        for who, lamports in ((creator, sol), (platform, sol), (ann, 1000 * sol), (bob, 1000 * sol), (authority, 0)):
+            wallet(who, lamports)
+        program = {name: dict(key=key, fixed=True) for name, key in (("system", bytes(32)), ("token", TOKEN_PROGRAM_BYTES))}
+        held, vault, ann_tokens, bob_tokens = b"h" * 32, b"v" * 32, b"a" * 32, b"b" * 32
+        tok(held, creator, supply), tok(vault, authority, 0), tok(ann_tokens, ann, 0), tok(bob_tokens, bob, 0)
+        amount = lambda key: struct.unpack_from("<Q", state[key]["data"], 64)[0]
+        field = lambda i: struct.unpack_from("<Q", state[curve]["data"], 136 + 8 * i)[0]
+
+        def call(name, data, *metas):
+            accounts = [{**(program[k] if k in program else state[k]), "signer": "s" in f, "writable": "w" in f} for k, f in metas]
+            code, after = vm.send(accounts, tags[name] + data)
+            if code == 0:
+                for (key, _), (raw, lamports) in zip(metas, after):
+                    if key not in program:
+                        state[key] = {**state[key], "data": raw, "lamports": lamports}
+                self.assertGreaterEqual(state[curve]["lamports"], rent + field(0) + field(2) + field(3))
+                self.assertEqual(amount(vault), field(1))
+            return code
+
+        def create(lamports):
+            state[curve] = dict(key=curve, data=bytes(typ.size), owner=RealVm.ID, lamports=lamports, fixed=False)
+            return call("create", platform, (curve, "sw"), (creator, "s"), (held, "w"), (vault, "w"), ("token", ""))
+
+        def buy(who, into, lamports, minimum=0, pays_from=vault):
+            return call("buy", struct.pack("<QQ", lamports, minimum), (curve, "w"), (who, "sw"), (pays_from, "w"), (into, "w"),
+                        (authority, ""), ("system", ""), ("token", ""))
+
+        def sell(who, out_of, tokens, minimum=0):
+            return call("sell", struct.pack("<QQ", tokens, minimum), (curve, "w"), (who, "sw"), (vault, "w"), (out_of, "w"),
+                        ("token", ""))
+        self.assertNotEqual(create(rent - 1), 0)
+        self.assertEqual((create(rent), amount(held), amount(vault)), (0, 0, supply))
+
+        # One SOL: 1% in fees, then the curve's price on what is left.
+        want = 990_000_000 * 1_073_000_000_000_000 // 30_990_000_000
+        self.assertNotEqual(buy(ann, ann_tokens, sol, want + 1), 0)
+        self.assertEqual((buy(ann, ann_tokens, sol, want), amount(ann_tokens)), (0, want))
+        self.assertEqual([field(i) for i in range(4)], [990_000_000, supply - want, 5_000_000, 5_000_000])
+        tok(b"f" * 32, authority, supply)
+        self.assertNotEqual(buy(ann, ann_tokens, sol, pays_from=b"f" * 32), 0)  # not this curve's vault
+
+        rng = random.Random(7)
+        for _ in range(25):
+            who, tokens = rng.choice(((ann, ann_tokens), (bob, bob_tokens)))
+            if rng.random() < 0.6 or not amount(tokens):
+                self.assertEqual(buy(who, tokens, rng.randrange(1000, 20 * sol)), 0)
+            else:
+                self.assertEqual(sell(who, tokens, rng.randrange(amount(tokens) // 2, amount(tokens)) + 1), 0)
+
+        def claim(name, who):
+            return call(name, b"", (curve, "w"), (who, "w"))
+        self.assertNotEqual(claim("claim_creator", ann), 0)
+        for name, who, i in (("claim_creator", creator, 2), ("claim_platform", platform, 3)):
+            due, before = field(i), state[who]["lamports"]
+            self.assertEqual((claim(name, who), state[who]["lamports"] - before, field(i)), (0, due, 0))
+            self.assertNotEqual(claim(name, who), 0)
+
+        # Every holder can leave, and tokens from outside the curve cannot be sold into it.
+        self.assertEqual([sell(w, t, amount(t)) for w, t in ((ann, ann_tokens), (bob, bob_tokens)) if amount(t)].count(0), 2)
+        self.assertEqual((amount(vault), field(1)), (supply, supply))
+        tok(ann_tokens, ann, 5)
+        self.assertNotEqual(sell(ann, ann_tokens, 5), 0)
 
     @unittest.skipUnless(find_spec("solders"), "needs solders")
     def test_derived_addresses_match_solana(self):

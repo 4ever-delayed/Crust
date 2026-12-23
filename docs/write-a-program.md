@@ -58,6 +58,11 @@ buyer can release it, only the seller can refund it, and it always holds at leas
 what it promised to pay. [`token_escrow.crust`](../examples/programs/token_escrow.crust)
 does the same job for tokens such as USDC.
 
+[`launch_curve.crust`](../examples/programs/launch_curve.crust) is a token launchpad. It proves
+that a curve always holds enough SOL to buy back every token it sold, and that fees can only go
+to the wallets named at launch. It takes about a minute to prove. The program cannot read a mint,
+so an app must check the mint and freeze authorities and the supply itself.
+
 ## Rules
 
 | Rule | Meaning |
@@ -204,6 +209,9 @@ upgraded to a different one. This is an automated check, not a security audit.
 
 ## Not supported yet
 
+- **Mainnet, for programs where a wallet sends SOL.** The compiler expects Solana's system
+  program account to hold 14 bytes. It does on devnet, but mainnet's holds 21, so those
+  instructions stop with error 3 there. The escrow and launchpad examples are affected.
 - Token-2022, wrapped SOL accounts, minting, and creating or closing token accounts.
 - `always` rules about token balances. Use `ensure` for those.
 - Calling other programs, and your own derived addresses, clocks and logs.

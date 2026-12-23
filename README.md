@@ -95,7 +95,7 @@ curl -fsSL https://install.crust.trade | sh
 
 Or work from a checkout. Run these from the repository root. You need Python 3.10 or newer. No wallet or RPC endpoint is needed.
 
-**Write your own Solana program and prove its rules.** This needs the Z3 solver, not Lean. The starter is a spending limit for an AI agent. There are also escrows for [SOL](examples/programs/escrow.crust) and [tokens](examples/programs/token_escrow.crust):
+**Write your own Solana program and prove its rules.** This needs the Z3 solver, not Lean. The starter is a spending limit for an AI agent. There are also escrows for [SOL](examples/programs/escrow.crust) and [tokens](examples/programs/token_escrow.crust), and a [token launchpad](examples/programs/launch_curve.crust):
 
 ```bash
 python3 -m pip install z3-solver
