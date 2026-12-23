@@ -28,6 +28,7 @@ CONTRACT_GENERATORS = {
     "contract-ir": ("contract", "dumps"),
     "solidity": ("codegen_solidity", "generate_solidity"),
     "anchor": ("codegen_anchor", "generate_anchor"),
+    "lean": ("codegen_lean_contract", "generate_lean"),
 }
 CONTRACT_TARGETS = list(CONTRACT_GENERATORS)
 
