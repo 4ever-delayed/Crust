@@ -12,7 +12,7 @@ Run from the checkout root:
 
     PYTHONPATH=. python3 conformance/conservation/check.py
 
-The bounded local test checks every combination of initial amount, paid amount and remaining amount in 0..16 inclusive against the mathematical equality. On a local Crust checkout at 8821c10574b05726df86f2333fc53969bf7665c6, 4,913 cases passed without disagreement. No Lean kernel check was run for this new example.
+The bounded local test checks every combination of initial amount, paid amount and remaining amount in 0..16 inclusive against the mathematical equality. On a local Crust checkout at 8821c10574b05726df86f2333fc53969bf7665c6, 4,913 cases passed without disagreement. The companion `Conservation.lean` states the abstract equivalence, overdraw refusal and zero-payment identity. CI runs Lean 4.36.0 on that file separately. Until its run passes, the kernel check is pending; even a pass does not prove the interpreter or protocol.
 
 ## Acceptance gates for further defensive review
 

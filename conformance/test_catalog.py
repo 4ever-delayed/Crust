@@ -2,7 +2,7 @@ import copy
 import json
 import unittest
 from pathlib import Path
-from check_catalog import check
+from conformance.check_catalog import check
 
 class CatalogTests(unittest.TestCase):
     def setUp(self):
