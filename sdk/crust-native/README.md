@@ -34,6 +34,8 @@ See [evidence inspection](evidence-review.md) for review-only design caveats and
 
 [Arithmetic fixture reproducibility](reproducibility.md) describes the fixed corpus, host review and evidence limitations.
 
+[Fixed arithmetic interpreter baseline](sandbox-baseline.md) records the first executable replay and fair comparison plan.
+
 ## Related verified reference workload
 
 The existing [matched CTC1 benchmark](https://github.com/Solizardking/Crust/blob/d7ed4936e07c36f603251f294e9bcbeb632f173f/benchmarks/ctc1-pinocchio/README.md) reports a classical transfer replay, not an SDK benchmark. Linux x86-64, Solders 0.29.0 / LiteSVM, sBPF v3, 147 synthetic cases per artifact (65 accepted, 82 rejected):
