@@ -86,8 +86,9 @@ does the same job for tokens such as USDC.
 
 [`launch_curve.crust`](../examples/programs/launch_curve.crust) is a token launchpad. It proves
 that a curve always holds enough SOL to buy back every token it sold, and that fees can only go
-to the wallets named at launch. It takes about a minute to prove. The program cannot read a mint,
-so an app must check the mint and freeze authorities and the supply itself.
+to the wallets named at launch. It takes about a minute to prove. It does not check the mint, so
+an app must check the authorities and the supply itself. The [launchpad](../examples/launchpad/README.md)
+takes a `fixed mint` instead, and adds graduation.
 
 ## Rules
 
@@ -176,6 +177,7 @@ forgot.
 | `a: mut wallet` | Any wallet with no data, to receive SOL. It does not sign |
 | `a: tokens` | An SPL token account. Read only |
 | `a: mut tokens of b` | A token account that belongs to `b` and can send and receive. `of b` works without `mut` too |
+| `a: fixed mint` | An SPL mint whose supply can never grow: nobody can mint more or freeze a holder. Read only |
 | `x: u64`, `x: key` | Not an account: a value sent with the instruction |
 
 Every account must be different. Crust checks all of this for you.
@@ -222,7 +224,23 @@ token account, so check the ones that matter, as in
 `require vault.address == deal.vault;`. Send tokens before a program account sends
 SOL or closes. Crust adds the accounts the transfer needs to the end of the list.
 
+A `fixed mint` has `.address`, `.supply` and `.decimals`. Compare its address with a token account's `.mint`.
+
 If you close an account while its vault still holds tokens, those tokens are stuck.
+
+**Reading another program's accounts**
+
+```
+account Verdict from "<program address>" tagged "crustplv" {
+    subject: key,
+    epoch: u64,
+}
+```
+
+An account declared this way belongs to the program you name, and starts with the 8 letters you give. You can only
+read it, so it takes no `always` rules. Crust checks the owner, the tag and the size on every call. What the other
+program writes there is up to that program: the proof says nothing about it, and it can change if that program is
+upgraded.
 
 **Errors**
 
@@ -234,6 +252,9 @@ If you close an account while its vault still holds tokens, those tokens are stu
 | 4 | Not enough SOL or tokens to send |
 | 5 | This ID was already used |
 | 6000 and up | Your `require` lines, numbered in file order. The IDL lists them |
+
+[`launchpad.crust`](../examples/launchpad/launchpad.crust) uses all of this in one program: a bonding curve, a pool,
+an agent's spending limit and a post-quantum check.
 
 ## Use it from an app
 
@@ -278,4 +299,4 @@ upgraded to a different one. This is an automated check, not a security audit.
 - Lists, loops, and number types other than `u64`.
 - Closing accounts or changing their size.
 - Programs with very many branches in one instruction can take minutes to prove.
-  Splitting an instruction helps.
+  Splitting an instruction helps, and `--jobs 4` proves four rules at a time.

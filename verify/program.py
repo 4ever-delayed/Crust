@@ -70,13 +70,17 @@ class Meaning:
             zero = {"payer": a.owner(), "system": a.key()}.get(kind)  # owned by, or being, the system program
             ok = ((kind not in SIGNS or a.signer()) and (kind not in WRITES or a.writable())
                   and (zero is None or all(self.src.word(zero + k) == 0 for k in range(0, 32, 8)))
-                  and (typ is None or (same32(self.src, a.owner(), self.ix + 8 + self.ins.size)
+                  and (typ is None or (self.owned(a, typ)
                                        and self.src.word(a.data) == (0 if kind == "new" else typ.tag))))
             if not ok:
                 raise Stop(ERR_ACCOUNT)
-            if kind in TOKENS or kind == "token_program":
+            if kind in (*TOKENS, "mint", "token_program"):
                 if self.key(a.key() if kind == "token_program" else a.owner()) != TOKEN_PROGRAM:
                     raise Stop(ERR_ACCOUNT)
+            # A fixed mint: no mint authority (bytes 0 to 3), initialized (45), no freeze authority (46 to 49).
+            if kind == "mint" and not (self.src.word(a.data) % (1 << 32) == 0 and self.src.word(a.data + 40) // (1 << 40) == 1
+                                       and self.src.word(a.data + 48) % (1 << 16) == 0):
+                raise Stop(ERR_ACCOUNT)
             # Byte 108 is the account's state, 1 for usable. The next four are set for wrapped SOL.
             if kind in TOKENS and self.src.word(a.data + 104) // (1 << 32) != 1:
                 raise Stop(ERR_ACCOUNT)
@@ -86,6 +90,12 @@ class Meaning:
         for name, kind, _ in self.ins.accounts:
             if kind == "authority" and self.key(self.at[name].key()) != self.holder_key(name[:-len(authority_name(""))]):
                 raise Stop(ERR_ACCOUNT)
+
+    def owned(self, a, typ):
+        """Does the account belong to this program, or to the one its declaration names?"""
+        if typ.owner:
+            return self.key(a.owner()) == struct.unpack("<4Q", typ.owner)
+        return same32(self.src, a.owner(), self.ix + 8 + self.ins.size)
 
     def key(self, at):
         return tuple(self.src.word(at + k) for k in range(0, 32, 8))
@@ -136,6 +146,9 @@ class Meaning:
         if name in ("lamports", "available"):
             held = self.read(a.at + 72, "u64", old)
             return held if name == "lamports" else held - typ.reserve if held >= typ.reserve else 0
+        if name in ("supply", "decimals") and typ is None:  # a mint: bytes 36 to 43, and byte 44
+            low, high = self.src.word(a.data + 32), self.src.word(a.data + 40)
+            return low // (1 << 32) + high % (1 << 32) * (1 << 32) if name == "supply" else high // (1 << 32) % 256
         if typ is None:
             typ, off = TOKEN_FIELDS[name]
             return self.read(a.data + off, typ, old)
@@ -629,12 +642,18 @@ def complete(program, ins, words):
         if kind in TOKENS:
             raw.update({a.owner() + 8 * k: w for k, w in enumerate(TOKEN_PROGRAM)})
             raw[a.data + 104] = raw.get(a.data + 104, 0) % (1 << 32) + (1 << 32)
+        if kind == "mint":
+            raw.update({a.owner() + 8 * k: w for k, w in enumerate(TOKEN_PROGRAM)})
+            raw[a.data] = raw.get(a.data, 0) >> 32 << 32
+            raw[a.data + 40] = raw.get(a.data + 40, 0) % (1 << 40) + (1 << 40)
+            raw[a.data + 48] = raw.get(a.data + 48, 0) >> 16 << 16
         if kind not in ("system", "token_program") and not any(a.key() + k in words for k in range(0, 32, 8)):
             raw[a.key()] = i + 1
         if typ:
             raw[a.data] = 0 if kind == "new" else typ.tag
             for k in range(4):
-                raw[a.owner() + 8 * k] = raw[m.ix + 8 + ins.size + 8 * k] = owner[k]
+                raw[m.ix + 8 + ins.size + 8 * k] = owner[k]
+                raw[a.owner() + 8 * k] = struct.unpack("<4Q", typ.owner)[k] if typ.owner else owner[k]
     real = Meaning(program, ins, Bytes(raw))
     keys = {name: (real.at[name].data + 32, holder) for name, holder in ins.holders.items()}
     keys.update({n: (real.at[n].key(), n[:-len(authority_name(""))]) for n, kind, _ in ins.accounts if kind == "authority"})
@@ -718,38 +737,70 @@ def describe(m):
     return out
 
 
-def prove_program(source, build=None, network="both"):
+def _rule_result(build, sizes, ins, label, line, check):
+    result = {"instruction": ins.name, "rule": label, "line": line, "status": "proved"}
+    failure = prove_rule(build, ins, check, sizes)
+    if failure:
+        reason, example = failure
+        result.update(status="broken" if example else "not proved", reason=reason,
+                      **({"example": example} if example else {}))
+    return result
+
+
+def _tasks(build, sizes):
+    """Everything to prove, in the order the receipt lists it: the bytes, each rule, each ``once``."""
+    def prove_the_bytes():
+        try:
+            return {"status": "proved", **prove_bytes(build, sizes)}
+        except Unproved as error:
+            return {"status": "not proved", "reason": str(error)}
+    out = [prove_the_bytes]
+    out += [lambda r=rule: _rule_result(build, sizes, *r) for rule in rules_of(build.program)]
+    out += [lambda i=ins, r=rule: {"instruction": i.name, "rule": f"once {r.text}", "line": r.line,
+             **prove_once(build, i, r, sizes)}
+            for ins in build.program.instructions for rule in ins.once]
+    return out
+
+
+_worker = []
+
+
+def _start_worker(source, network):
+    build = compile_program(source, network)
+    _worker[:] = [build.elf, *_tasks(build, network_sizes(network))]
+
+
+def _run_task(task):
+    index, elf_sha256 = task
+    if hashlib.sha256(_worker[0]).hexdigest() != elf_sha256:
+        raise Unproved("another process compiled the source to different bytes")
+    return _worker[1 + index]()
+
+
+def prove_program(source, build=None, network="both", jobs=1):
     """Compile and prove. ``status`` is "proved" only if the bytes and every rule are.
 
     The proof covers the layouts of the compile-time ``network`` target, and the
     receipt names it: a "devnet" proof says nothing about the mainnet layout.
     A ``build`` passed in must have been compiled for the same target.
+
+    ``jobs`` processes share the work. The receipt is the same apart from the time it took.
     """
     start = time.time()
-    sizes = network_sizes(network)
     build = build or compile_program(source, network)
+    tasks, elf_sha256 = _tasks(build, network_sizes(network)), hashlib.sha256(build.elf).hexdigest()
+    if jobs > 1:
+        import multiprocessing
+        with multiprocessing.get_context("spawn").Pool(jobs, _start_worker, (source, network)) as pool:
+            done = pool.map(_run_task, [(i, elf_sha256) for i in range(len(tasks))], chunksize=1)
+    else:
+        done = [task() for task in tasks]
     row = {"schema": "crust/program-proof/v1", "program": build.program.name, "network": network,
            "source_sha256": hashlib.sha256(source.encode()).hexdigest(),
-           "elf_sha256": hashlib.sha256(build.elf).hexdigest(), "elf_bytes": len(build.elf),
-           "toolchain": toolchain(), "bytes": {"status": "proved"}, "rules": [],
+           "elf_sha256": elf_sha256, "elf_bytes": len(build.elf),
+           "toolchain": toolchain(), "bytes": done[0], "rules": done[1:],
            "limits": LIMITS_PROGRAM + [LIMIT_MARK] * any(i.mark for i in build.program.instructions)}
-    try:
-        row["bytes"].update(prove_bytes(build, sizes))
-    except Unproved as error:
-        row["bytes"] = {"status": "not proved", "reason": str(error)}
-    for ins, label, line, check in rules_of(build.program):
-        result = {"instruction": ins.name, "rule": label, "line": line, "status": "proved"}
-        failure = prove_rule(build, ins, check, sizes)
-        if failure:
-            reason, example = failure
-            result.update(status="broken" if example else "not proved", reason=reason,
-                          **({"example": example} if example else {}))
-        row["rules"].append(result)
-    for ins in build.program.instructions:
-        for rule in ins.once:
-            row["rules"].append({"instruction": ins.name, "rule": f"once {rule.text}", "line": rule.line,
-                                 **prove_once(build, ins, rule, sizes)})
-    ok = row["bytes"]["status"] == "proved" and all(r["status"] == "proved" for r in row["rules"])
+    ok = all(r["status"] == "proved" for r in done)
     row.update(status="proved" if ok else "not proved", seconds=round(time.time() - start, 1))
     return row
 

@@ -138,11 +138,13 @@ class _Gen:
                 for k in range(0, 32, 8):
                     self.op(LDX, 2, 1, at + (40 if kind == "payer" else 8) + k)
                     self.jmp(JNEI, 2, 0, bad, 0)
-            if kind in TOKENS or kind == "token_program":  # owned by the token program, or its own address
+            if kind in (*TOKENS, "mint", "token_program"):  # owned by the token program, or its own address
                 for k, word in enumerate(TOKEN_WORDS):
                     self.op(LDX, 2, 1, at + (8 if kind == "token_program" else 40) + 8 * k)
                     self.constant(3, word)
                     self.jmp(JNE, 2, 3, bad)
+            if kind == "mint":
+                self.fixed_mint(at + HEADER, bad)
             if kind in TOKENS:  # byte 108 is the state, 1 for usable; the next four mark wrapped SOL
                 self.op(LDX, 2, 1, at + HEADER + 104)
                 self.op(0x77, 2, i=32)
@@ -151,7 +153,10 @@ class _Gen:
                 continue
             for k in range(0, 32, 8):
                 self.op(LDX, 2, 1, at + 40 + k)
-                self.op(LDX, 3, 1, program_id + k)
+                if typ.owner:
+                    self.constant(3, int.from_bytes(typ.owner[k:k + 8], "little"))
+                else:
+                    self.op(LDX, 3, 1, program_id + k)
                 self.jmp(JNE, 2, 3, bad)
             self.op(LDX, 2, 1, at + HEADER)
             if kind != "new":
@@ -176,6 +181,30 @@ class _Gen:
                 self.op(STX, 1, 2, self.at[name] + HEADER)
                 for off in range(8, typ.size, 8):
                     self.op(ST, 1, 0, self.at[name] + HEADER + off, 0)
+
+    def fixed_mint(self, data, bad):
+        """An initialized SPL mint without a mint authority or a freeze authority."""
+        self.op(LDX, 2, 1, data)  # bytes 0 to 3: 0 when there is no mint authority
+        self.op(0x67, 2, i=32)
+        self.jmp(JNEI, 2, 0, bad, 0)
+        self.op(LDX, 2, 1, data + 40)  # byte 45 is 1 once initialized; 46 to 49 are 0 without a freeze authority
+        self.op(0x77, 2, i=40)
+        self.jmp(JNEI, 2, 0, bad, 1)
+        self.op(LDX, 2, 1, data + 48)
+        self.op(0x67, 2, i=48)
+        self.jmp(JNEI, 2, 0, bad, 0)
+
+    def mint_field(self, name, data, dst):
+        """The supply is bytes 36 to 43 and the decimals byte 44, so neither starts at a whole word."""
+        self.op(LDX, dst, 1, data + 40)
+        if name == "decimals":
+            self.op(0x67, dst, i=24)
+            self.op(0x77, dst, i=56)
+            return
+        self.op(0x67, dst, i=32)
+        self.op(LDX, 0, 1, data + 32)
+        self.op(0x77, 0, i=32)
+        self.op(ADD, dst, 0)
 
     def same_key(self, base, off, other, at):
         for k in range(0, 32, 8):
@@ -430,6 +459,8 @@ class _Gen:
             self.op(MOV, dst, 0)
             self.op(SUB, dst, dst + 1)
             self.asm.label(low)
+        elif isinstance(node, Field) and self.kinds[node.account] == "mint" and node.name != "lamports":
+            self.mint_field(node.name, self.at[node.account] + HEADER, dst)
         elif isinstance(node, (A.Ident, Field)):
             _, base, off = self.place(node, env)
             self.op(LDX, dst, base, off)
