@@ -22,6 +22,9 @@ as a dry run unless a maintainer explicitly turns dry run off.
 Slot statuses: `open` (available to earn), `active` (activated for a contributor),
 `accepted` (reviewed and accepted, payout pending), `paid` (sent, with `tx_signature`).
 
+When you activate a slot, set `contributor_id` next to `contributor`. The claim page matches winners by that
+numeric GitHub account ID. See [Claims](../bounty-site/README.md#claims).
+
 To record an acceptance, set the slot's `status` to `accepted` (and `stage` to
 `accepted_awaiting_address`) in `bounties/ledger.json`, then run
 `python3 scripts/sync_bounty_board.py --offline`.

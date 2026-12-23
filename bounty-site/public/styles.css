@@ -81,3 +81,23 @@ h1{margin:0;font-size:clamp(36px,5.6vw,64px);line-height:1.05;letter-spacing:-.0
 @media (max-width:1000px){.kpis{grid-template-columns:repeat(3,1fr)}.steps{grid-template-columns:repeat(2,1fr)}}
 @media (max-width:760px){.cards{grid-template-columns:1fr}.top-links{display:none}.live{margin-left:auto}}
 @media (max-width:640px){.top,.hero,.kpis,.bar,.cards,.how,.foot{padding-left:16px;padding-right:16px}.kpis{grid-template-columns:repeat(2,1fr)}.steps{grid-template-columns:1fr}.kv{grid-template-columns:1fr 1fr}.search input{width:100%}.search{width:100%}}
+
+.account{margin-left:auto;display:flex;gap:12px;align-items:center;color:var(--muted);font-size:14px}
+.claims{padding:40px 32px 64px;max-width:760px}
+.claims h1{font-size:clamp(28px,4vw,40px)}
+.claims .card{margin-top:16px}
+.claims form{display:grid;gap:16px}
+.claims label,.claims legend{font-weight:600;font-size:14px}
+.claims input[type=text],.claims input[type=email]{display:block;width:100%;margin-top:6px;background:var(--bg);color:var(--text);border:1px solid var(--line-strong);border-radius:8px;padding:10px 12px;font:14px var(--mono)}
+.claims input:focus-visible,.claims button:focus-visible{outline:2px solid var(--purple);outline-offset:2px}
+.claims fieldset{border:0;margin:0;padding:0;display:flex;gap:18px;flex-wrap:wrap}
+.claims fieldset label,.claims .check{font-weight:400}
+.claims .hint{margin:0;color:var(--muted);font-size:14px}
+.claims .message{min-height:1.6em;color:var(--gold)}
+.claims dl{display:grid;grid-template-columns:130px 1fr;gap:6px 14px;margin:0;font-size:14px}
+.claims dt{color:var(--muted)}.claims dd{margin:0;font-family:var(--mono);overflow-wrap:anywhere}
+.btn{justify-self:start;background:var(--purple);color:#fff;border:0;border-radius:8px;padding:9px 16px;font:600 14px var(--font);cursor:pointer}
+.btn.quiet{background:none;border:1px solid var(--line-strong);color:var(--text)}
+.actions{display:flex;gap:10px;flex-wrap:wrap}
+.warn{margin:0;color:var(--gold);font-size:14px}
+@media (max-width:640px){.claims{padding-left:16px;padding-right:16px}.claims dl{grid-template-columns:1fr}}
