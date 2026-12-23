@@ -21,6 +21,8 @@ Agents onboarding to this preview should fetch [CRUST.md](../CRUST.md)
 - [Your first Crust program](FIRST-PROGRAM.md): a small offline counter and scoped evidence.
 - [Developer adoption roadmap](DEVELOPER-ADOPTION.md): proposed first-run, interoperability and review gates.
 
+- [Crust-native SDK research preview](../sdk/crust-native/README.md): standalone checked arithmetic and evidence format scope.
+
 ## Collaboration and conformance
 
 - [Crust Swarm supervision concept](crust-swarm.md): manually operated research roles and evidence accountability.
