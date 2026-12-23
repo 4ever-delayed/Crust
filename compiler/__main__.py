@@ -27,6 +27,7 @@ CHAINS = ["solana", "bitcoin", "ethereum", "zcash", "cardano"]
 CONTRACT_GENERATORS = {
     "contract-ir": ("contract", "dumps"),
     "solidity": ("codegen_solidity", "generate_solidity"),
+    "anchor": ("codegen_anchor", "generate_anchor"),
 }
 CONTRACT_TARGETS = list(CONTRACT_GENERATORS)
 
