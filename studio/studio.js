@@ -1594,3 +1594,29 @@ $("beginner-full").addEventListener("click", () => {
     message(failure(error, "Backend unavailable"), true);
   }
 })();
+
+// --- Download TypeScript client (web3.js v4): a client for the proved program, from its IDL ---
+function web3ClientBuild() {
+  // only a build that is still the text in the editor, and only when it proved
+  const data = proven && source.value === provenSource ? proven : null;
+  return data && data.idl && data.receipt && data.receipt.status === "proved" ? data : null;
+}
+function syncWeb3Client() {
+  const ready = !!web3ClientBuild() && typeof crustWeb3V4Client === "function";
+  // only write when it changes: writing the same value still mutates the attribute and would wake the observer again
+  for (const id of ["download-web3-client", "download-web3-client-readme", "beginner-web3-client"]) if ($(id) && $(id).disabled !== !ready) $(id).disabled = !ready;
+}
+function downloadWeb3Client(part) {
+  const data = web3ClientBuild();
+  if (!data) { message("Build and prove the program before downloading. The client is only offered for a build whose rules are proved.", true); return; }
+  const client = crustWeb3V4Client(data.idl, data.name);
+  if (part === "readme") download(client.readme, client.readmeName, "text/markdown");
+  else download(client.source, client.fileName, "text/plain");
+  message(`Saved ${part === "readme" ? client.readmeName : client.fileName} for ${data.name}. The README says where to put the client in a Crust clone.`, false, "good");
+}
+$("download-web3-client").addEventListener("click", () => downloadWeb3Client("client"));
+$("download-web3-client-readme").addEventListener("click", () => downloadWeb3Client("readme"));
+$("beginner-web3-client").addEventListener("click", () => downloadWeb3Client("client"));
+source.addEventListener("input", syncWeb3Client);
+new MutationObserver(syncWeb3Client).observe($("rules"), { attributes: true, childList: true, subtree: true });
+syncWeb3Client();
