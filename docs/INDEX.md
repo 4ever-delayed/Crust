@@ -129,6 +129,8 @@ matching document before quoting a CU or size figure.
 
 ## Proofs, models, and verification
 
+- [From Sub-100 Compute to Reproducible Post-Quantum Evidence](sub100-pq-research-report.md): December 22 research report with benchmark scope, program-language preview and SVM notes.
+
 | Document | Scope |
 | --- | --- |
 | [../P0.md](../P0.md) | Original policy receipt and protection models |
