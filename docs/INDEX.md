@@ -23,6 +23,9 @@ Agents onboarding to this preview should fetch [CRUST.md](../CRUST.md)
 
 - [Crust-native SDK research preview](../sdk/crust-native/README.md): standalone checked arithmetic and evidence format scope.
 
+- [Crust-C independent backend roadmap](crust-c-backend-roadmap.md): research and parity acceptance criteria.
+- [CTC1 SDK compatibility note](crust-native-ctc1-compatibility.md): draft layout compared with the existing ABI.
+
 ## Collaboration and conformance
 
 - [Crust Swarm supervision concept](crust-swarm.md): manually operated research roles and evidence accountability.
