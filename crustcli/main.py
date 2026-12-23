@@ -1234,6 +1234,9 @@ def main(argv=None) -> int:
                    help="note directory whose files must still match the receipt's hashes")
     a.set_defaults(func=_cmd_note)
 
+    from crustcli import lab
+    lab.add_parser(sub)
+
     args = parser.parse_args(argv)
     if args.command == "compile" and not args.chain and not args.target:
         parser.error("compile requires --target or --chain")
