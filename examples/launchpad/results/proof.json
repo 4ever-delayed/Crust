@@ -7,13 +7,13 @@
   "elf_bytes": 32976,
   "toolchain": {
     "crust": "0.1.0",
-    "compiler_sha256": "8c03eb89e6c269a9760b8ff4f8fe5927c2d971f05fdf209bdf7fe58acada01d2",
+    "compiler_sha256": "56b8c0e5f39e950447c13d8be92d30c2397777c7042e54f423ed99f17c4b19b3",
     "z3": "5.5.0"
   },
   "bytes": {
     "status": "proved",
     "paths": 1230,
-    "queries": 44751,
+    "queries": 44643,
     "lemmas": {
       "normalized division": {
         "paths": 98,
@@ -25,7 +25,7 @@
       },
       "128-bit product": {
         "paths": 1,
-        "queries": 44
+        "queries": 53
       }
     }
   },
@@ -534,7 +534,7 @@
         "graduate: curve.epoch >= old(curve.epoch)"
       ],
       "theorem": "Crust.Once.never_twice",
-      "theorem_sha256": "9b3f02b02d9f00b63e26f8cc924aaf5df0fdae038c8decd319403bd065c1aa8d"
+      "theorem_sha256": "8691e714d6f42c9b0f5a9a39b912557c707beadee47e10c7499e832209c41612"
     },
     {
       "instruction": "rotate_agent_key_pq",
@@ -554,7 +554,7 @@
         "graduate: curve.epoch >= old(curve.epoch)"
       ],
       "theorem": "Crust.Once.never_twice",
-      "theorem_sha256": "9b3f02b02d9f00b63e26f8cc924aaf5df0fdae038c8decd319403bd065c1aa8d"
+      "theorem_sha256": "8691e714d6f42c9b0f5a9a39b912557c707beadee47e10c7499e832209c41612"
     }
   ],
   "limits": [
@@ -566,5 +566,5 @@
     "An automated check, not an audit."
   ],
   "status": "proved",
-  "seconds": 400.8
+  "seconds": 598.9
 }
