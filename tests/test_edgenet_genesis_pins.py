@@ -30,6 +30,10 @@ class EdgeNetGenesisPinTest(unittest.TestCase):
         self.assertEqual(json.loads((results / "live.json").read_text())["genesis"], EDGENET_GENESIS)
         self.assertEqual(json.loads((results / "walk.json").read_text())["signed_for_genesis"], EDGENET_GENESIS)
 
+    def test_studio_display_matches_crustcli_prefix(self):
+        studio_html = (ROOT / "studio/index.html").read_text(encoding="utf-8")
+        self.assertIn(f"matches {EDGENET_GENESIS[:8]}…", studio_html)
+
     def test_the_retired_genesis_is_gone(self):
         skip = {".git"}
         left = []
@@ -42,7 +46,7 @@ class EdgeNetGenesisPinTest(unittest.TestCase):
                 text = path.read_text(encoding="utf-8")
             except (UnicodeDecodeError, OSError):
                 continue
-            if OLD_EDGENET_GENESIS in text:
+            if OLD_EDGENET_GENESIS in text or OLD_EDGENET_GENESIS[:8] in text:
                 left.append(str(path.relative_to(ROOT)))
         self.assertEqual(left, [])
 
