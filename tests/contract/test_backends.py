@@ -1,0 +1,31 @@
+"""Structural checks for the contract code generators (no external compiler needed)."""
+import pathlib
+import unittest
+
+from compiler.contract import load_contract
+
+HERE = pathlib.Path(__file__).resolve().parent
+FIXTURES = ["escrow_n1", "gate_n2", "attest_n3"]
+
+
+def irs():
+    for name in FIXTURES:
+        yield name, load_contract((HERE / f"{name}.crust").read_text(encoding="utf-8"))
+
+
+class SolidityTests(unittest.TestCase):
+    def test_every_action_and_error_is_emitted(self):
+        from compiler.codegen_solidity import generate_solidity
+        for name, ir in irs():
+            with self.subTest(name):
+                out = generate_solidity(ir)
+                self.assertEqual(out, generate_solidity(ir))
+                self.assertIn(f"contract {ir['name']} {{", out)
+                for action in ir["actions"]:
+                    self.assertIn(f"function {action['name']}(", out)
+                for err in ir["errors_all"]:
+                    self.assertIn(f"error {err}();", out)
+
+
+if __name__ == "__main__":
+    unittest.main()
