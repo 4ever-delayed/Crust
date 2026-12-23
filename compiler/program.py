@@ -18,7 +18,7 @@ This module parses and checks such a file. ``program_sbpf`` compiles it and
 ``verify.program`` proves it. See docs/write-a-program.md.
 """
 import hashlib
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from . import ast_nodes as A
 from .errors import CompileError
@@ -41,7 +41,10 @@ RESERVED = KEYWORDS | {"program", "account", "instruction", "always", "require",
 SIGNS, WRITES = ("signer", "payer", "new"), ("mut", "new", "payer", "wallet", "mut_tokens")
 TOKENS = ("tokens", "mut_tokens")
 # Data sizes of accounts that are not the program's own, as they are on Solana today.
-SIZES = {"system": 14, "tokens": 165, "mut_tokens": 165, "token_program": 36}
+# The system program holds its own name: "system_program" on devnet and "solana_system_program"
+# on mainnet. An instruction that uses it is compiled and proved once for each length.
+SYSTEM_SIZES = (14, 21)
+SIZES = {"system": SYSTEM_SIZES[0], "tokens": 165, "mut_tokens": 165, "token_program": 36}
 TOKEN_PROGRAM = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
 TOKEN_PROGRAM_BYTES = bytes.fromhex("06ddf6e1d765a193d9cbe146ceeb79ac1cb485ed5f5b37913a8cf5857eff00a9")
 TOKEN_FIELDS = {"mint": ("key", 0), "owner": ("key", 32), "amount": ("u64", 64)}
@@ -144,6 +147,7 @@ class Instruction(A.Node):
     ensures: list = field(default_factory=list)
     once: list = field(default_factory=list)
     holders: dict = field(default_factory=dict)   # token account -> whose tokens they are
+    system_size: int = SYSTEM_SIZES[0]  # see layouts()
     outside: bool = False  # used by the prover for something that happens without a call
 
     @property
@@ -172,9 +176,18 @@ class Program:
     requires: list
 
 
-def data_size(kind, typ):
+def data_size(ins, kind, typ):
     """Bytes of data the account must have."""
+    if kind == "system":
+        return ins.system_size
     return typ.size if typ else SIZES.get(kind, 0)
+
+
+def layouts(ins):
+    """The instruction once for every way its accounts can be laid out in the input."""
+    if not any(kind == "system" for _, kind, _ in ins.accounts):
+        return [ins]
+    return [replace(ins, system_size=size) for size in SYSTEM_SIZES]
 
 
 def size_of(typ):

@@ -209,9 +209,9 @@ upgraded to a different one. This is an automated check, not a security audit.
 
 ## Not supported yet
 
-- **Mainnet, for programs where a wallet sends SOL.** The compiler expects Solana's system
-  program account to hold 14 bytes. It does on devnet, but mainnet's holds 21, so those
-  instructions stop with error 3 there. The escrow and launchpad examples are affected.
+- A System Program account of any other size. Its size differs between clusters: 14 bytes on
+  devnet and 21 on mainnet. Crust compiles and proves an instruction where a wallet sends SOL for
+  both. If a cluster changes it to a third size, that instruction stops with error 3.
 - Token-2022, wrapped SOL accounts, minting, and creating or closing token accounts.
 - `always` rules about token balances. Use `ensure` for those.
 - Calling other programs, and your own derived addresses, clocks and logs.

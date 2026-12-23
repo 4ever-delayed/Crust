@@ -23,7 +23,8 @@ import z3
 
 from compiler import ast_nodes as A
 from compiler.program import (ERR_ACCOUNT, ERR_ARITHMETIC, ERR_FUNDS, ERR_NO_MATCH, SIGNS, TOKEN_FIELDS, TOKENS, WRITES,
-                              Assign, Field, IfStmt, Instruction, Require, Send, authority_name, data_size)
+                              Assign, Field, IfStmt, Instruction, Require, Send, authority_name, data_size,
+                              layouts)
 from compiler.program_sbpf import compile_program
 
 from .exact import MAX, TOKEN_PROGRAM, W, Input, Machine, Path, Unproved, explore
@@ -49,7 +50,7 @@ class Meaning:
         self.program, self.ins, self.src = program, ins, src
         self.at, self.types, end = {}, {}, 8
         for name, kind, typ in ins.accounts:
-            self.at[name] = Account(src, end, data_size(kind, typ))
+            self.at[name] = Account(src, end, data_size(ins, kind, typ))
             self.types[name], end = typ, self.at[name].end
         self.ix, self.writes = end, {}
         self.checked = True
@@ -295,7 +296,7 @@ class Meaning:
 
 def meaning(program, src):
     """The whole program as a specification."""
-    for ins in program.instructions:
+    for ins in (layout for i in program.instructions for layout in layouts(i)):
         m = Meaning(program, ins, src)
         if m.matches():
             try:
@@ -402,7 +403,11 @@ def _run_with_assumptions(m):
 
 
 def prove_rule(build, ins, check):
-    """None if proved, otherwise (reason, example or None)."""
+    """None if proved for every layout, otherwise (reason, example or None)."""
+    return next(filter(None, (_prove_rule(build, layout, check) for layout in layouts(ins))), None)
+
+
+def _prove_rule(build, ins, check):
     broken, succeeded = [], []
 
     def visit(path):

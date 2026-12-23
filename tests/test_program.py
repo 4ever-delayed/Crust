@@ -11,7 +11,7 @@ from pathlib import Path
 
 from compiler import interp
 from compiler.errors import CompileError
-from compiler.program import (ERR_ACCOUNT, ERR_ARITHMETIC, FIRST_REQUIRE, SIGNS, SIZES, TOKEN_PROGRAM_BYTES, TOKENS, WRITES, idl,
+from compiler.program import (ERR_ACCOUNT, ERR_ARITHMETIC, FIRST_REQUIRE, SIGNS, SIZES, SYSTEM_SIZES, TOKEN_PROGRAM_BYTES, TOKENS, WRITES, idl,
                               parse_program)
 from compiler.program_sbpf import Build, compile_program
 
@@ -299,7 +299,8 @@ class SampledTest(unittest.TestCase):
             data = (b"n" if odd() else b"m") * 32 + owner + struct.pack("<Q", number()) + bytes(36)
             return data + bytes([2 if odd() else 1]) + bytes(56)
         for k, (name, kind, typ) in zip(keys, ins.accounts):
-            data = token(name) if kind in TOKENS else bytes(SIZES.get(kind, 0))
+            data = (token(name) if kind in TOKENS else bytes(rng.choice(SYSTEM_SIZES) + odd()) if kind == "system"
+                    else bytes(SIZES.get(kind, 0)))
             if typ:
                 data = struct.pack("<Q", 0 if kind == "new" else typ.tag + odd())
                 for f, t in typ.fields:
@@ -441,9 +442,15 @@ class SampledTest(unittest.TestCase):
 
     @unittest.skipUnless(find_spec("solders"), "needs solders")
     def test_a_launch_from_start_to_finish(self):
-        """Launch, trade both ways, take the fees, then sell everything back, with real SPL tokens."""
+        """Launch, trade both ways, take the fees, then sell everything back, on devnet and on mainnet."""
         build = compile_program(LAUNCH)
+        for size in SYSTEM_SIZES:
+            with self.subTest(system_program_bytes=size):
+                self.launch(build, size)
+
+    def launch(self, build, size):
         vm, tags = RealVm(build.elf), {i.name: struct.pack("<Q", i.tag) for i in build.program.instructions}
+        vm.system(size)
         curve, creator, platform, ann, bob = (bytes([n]) * 32 for n in (71, 72, 73, 74, 75))
         authority, typ, supply, rent = find_address(curve, RealVm.ID)[0], build.program.accounts["Curve"], 10**15, 2060160
         state, sol = {}, 10**9
@@ -562,6 +569,13 @@ class RealVm:
         self.payer = Keypair.from_seed(b"v" * 32)
         self.vm.airdrop(self.payer.pubkey(), 10**12)
 
+    def system(self, size):
+        """Give the system program an account of this size: 14 bytes is devnet's, 21 is mainnet's."""
+        from solders.account import Account
+        from solders.pubkey import Pubkey
+        self.vm.set_account(Pubkey(bytes(32)), Account(1, bytes(size), Pubkey.from_string(
+            "NativeLoader1111111111111111111111111111111"), True, 0))
+
     def send(self, accounts, ix):
         from solders.account import Account
         from solders.instruction import AccountMeta, Instruction
@@ -570,6 +584,8 @@ class RealVm:
         from solders.transaction import Transaction
         from solders.transaction_metadata import TransactionMetadata
         for a in accounts:
+            if a["key"] == bytes(32) and "data" in a:
+                self.system(len(a["data"]))
             if not a["fixed"]:  # the system and token programs are already there
                 self.vm.set_account(Pubkey(a["key"]), Account(a["lamports"], a["data"], Pubkey(a["owner"]), False, 0))
         metas = [AccountMeta(Pubkey(a["key"]), a["signer"], a["writable"]) for a in accounts]
