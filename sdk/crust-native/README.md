@@ -31,3 +31,20 @@ The Z3 program prover and the Lean-backed C subset checker are different paths. 
 The suggested `crust.toml`, `crust-c bundle`, `crust-c verify`, and `crust-c review` interfaces are proposals, not existing commands. There is no automatic action approval, agent dispatch, signing, custody, network communication, deployment, or trading functionality. Existing SDKs and proof artifacts are unchanged.
 
 See [evidence inspection](evidence-review.md) for review-only design caveats and static negative-case expectations.
+
+[Arithmetic fixture reproducibility](reproducibility.md) describes the fixed corpus, host review and evidence limitations.
+
+## Related verified reference workload
+
+The existing [matched CTC1 benchmark](https://github.com/Solizardking/Crust/blob/d7ed4936e07c36f603251f294e9bcbeb632f173f/benchmarks/ctc1-pinocchio/README.md) reports a classical transfer replay, not an SDK benchmark. Linux x86-64, Solders 0.29.0 / LiteSVM, sBPF v3, 147 synthetic cases per artifact (65 accepted, 82 rejected):
+
+| Build | Stripped ELF | Successful transfer CU |
+| --- | ---: | ---: |
+| Crust fixed lowering | 880 B | 95 |
+| Pinocchio 0.10.2 (opt-level=3) | 1,688 B | 127 |
+
+That is 47.9% smaller ELF and 25.2% fewer compute units for this particular successful-transfer workload. It does not establish SDK execution, full runtime correctness, PQ verification, SPL compatibility or mainnet readiness. The benchmark reports E1 evidence; the Crust ELF has a separate E3 refinement receipt. Neither is evidence for the proposed SDK modules.
+
+## Release and licensing
+
+This is a research preview under the repository's existing license terms, not a standalone package release. See [LICENSE](../../LICENSE) and [LICENSING.md](../../LICENSING.md). The project does not introduce a new MIT grant or change existing exclusions.
