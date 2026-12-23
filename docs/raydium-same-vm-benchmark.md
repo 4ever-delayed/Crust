@@ -12,6 +12,8 @@ python3 -m native.raydium_same_vm_bench --out-dir /tmp/raydium-same-vm
 
 Committed receipt: [`native/receipts/raydium-cp-swap-same-vm.json`](../native/receipts/raydium-cp-swap-same-vm.json).
 
+[Independent replay report](../conformance/raydium-234-replay.md) for PR #234, including the input digest, build versions and measurement scope.
+
 ## Fair-comparison methodology
 
 Every program in this benchmark:
