@@ -13,7 +13,7 @@ Crust is a small language for writing Solana programs together with the rules th
 1. Open [Studio in beginner mode](https://studio.crust.trade/#beginner), or open [Studio](https://studio.crust.trade) and select **New to Crust? Start here (1 click)**.
 2. Studio loads the piggy bank below and runs **Build and prove** straight away. In a few seconds you see **Proved · 840 B** and **Rules: 2 of 2 proved**.
 3. Select **Break the rule**. Studio removes the one line that protects the cap and checks again. The result changes to **Not proved**, with an input that breaks the rule.
-4. Select **Fix it back** to put the line back and see it proved again. Then select **Next: agent spending limit**, or **Show full Studio** to see every tool.
+4. Select **Fix it back** to put the line back and see it proved again. Then select **Next: agent spending limit**, or **Show full Studio** to see every tool. Once the program is proved, **Download TypeScript client (web3.js v4)** saves a TypeScript client for it that uses `@solana/web3.js` v4 experimental `TransactionV2`.
 
 ## The starter program, line by line
 

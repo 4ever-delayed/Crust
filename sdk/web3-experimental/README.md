@@ -21,6 +21,8 @@ public network.
 | `examples/transaction-v2.ts` | the `TransactionV2` flow with a proved Crust program |
 | `test/web3-experimental.test.ts` | compatibility gate and security gate |
 | `bench/measure.ts` | size, encoding speed and on-chain CU, written to `receipts/` |
+| `bench/reproduce.ts` | one-command reproduction: proof, tests, typecheck, benchmark, three separate tables |
+| `scripts/test-edgenet-v2.ts` | controlled live EdgeNet `TransactionV2` check, receipt in `receipts/edgenet-v2-check.json` |
 
 ## Run
 
@@ -32,7 +34,21 @@ export PATH=/tmp/crust-venv/bin:$PATH CRUST_PYTHON=/tmp/crust-venv/bin/python
 npm run example
 npm test
 npm run bench
+npm run reproduce                        # proof, tests, typecheck and benchmark, as three separate tables
 ```
+
+`npm run reproduce` writes `receipts/reproduce/reproduce-web3-v4.md` and `.json`. See
+[docs/reproduce-web3-v4.md](../../docs/reproduce-web3-v4.md) for the reproduction challenge.
+
+## Live EdgeNet check
+
+```sh
+npm run edgenet:check                    # simulate only, against https://edgenet.solana.com
+node scripts/test-edgenet-v2.ts --send   # also send one v2 System transfer with EdgeNet faucet SOL
+```
+
+The receipt is `receipts/edgenet-v2-check.json`; the result is summarized in
+[docs/web3-experimental-compat.md](../../docs/web3-experimental-compat.md).
 
 The example proves `examples/programs/agent_budget.crust` (9 of 9 rules), opens a budget, then runs
 the screenshot flow for `spend`:
