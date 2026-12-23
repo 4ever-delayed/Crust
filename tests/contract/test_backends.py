@@ -43,5 +43,18 @@ class AnchorTests(unittest.TestCase):
                     self.assertIn(err, out)
 
 
+class LeanTests(unittest.TestCase):
+    def test_every_action_is_a_state_function(self):
+        from compiler.codegen_lean_contract import generate_lean
+        for name, ir in irs():
+            with self.subTest(name):
+                out = generate_lean(ir)
+                self.assertEqual(out, generate_lean(ir))
+                self.assertIn(f"namespace Crust.{ir['name']}", out)
+                self.assertNotRegex(out, r"\b(sorry|admit)\b")
+                for action in ir["actions"]:
+                    self.assertRegex(out, rf"\bdef {action['name']}\b")
+
+
 if __name__ == "__main__":
     unittest.main()
