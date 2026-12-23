@@ -36,6 +36,8 @@ See [evidence inspection](evidence-review.md) for review-only design caveats and
 
 [Fixed arithmetic interpreter baseline](sandbox-baseline.md) records the first executable replay and fair comparison plan.
 
+[Arbitrary-source sandbox evaluation](sandbox-next.md) generalizes that baseline: any Crust source evaluated under fuel/depth/memory limits with typed I/O and a reproducible per-run receipt (`sandbox/` package, `sandbox-run.py` CLI, `sandbox-benchmark.py`). Research preview -- in-process limits only, not production sandbox security.
+
 ## Related verified reference workload
 
 The existing [matched CTC1 benchmark](https://github.com/Solizardking/Crust/blob/d7ed4936e07c36f603251f294e9bcbeb632f173f/benchmarks/ctc1-pinocchio/README.md) reports a classical transfer replay, not an SDK benchmark. Linux x86-64, Solders 0.29.0 / LiteSVM, sBPF v3, 147 synthetic cases per artifact (65 accepted, 82 rejected):
