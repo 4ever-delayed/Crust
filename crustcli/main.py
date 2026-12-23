@@ -877,6 +877,46 @@ def _cmd_note(args) -> int:
     return 0
 
 
+def _cmd_eval(args) -> int:
+    """Run one function under the SDK sandbox (sdk/crust-native/sandbox).
+
+    The per-run receipt (schema crust/sdk-sandbox-receipt/v1) is the
+    default output, so every client-side evaluation ships a verifiable
+    record of exactly what ran: source/IR digests, typed inputs, limits,
+    fuel consumed, and the outcome. --value-only prints just the outcome
+    value for scripting. Exit codes mirror the SDK's own offline CLI
+    (sandbox-run.py): 0 ok, 1 typed sandbox error (receipt still
+    printed), 2 bad ARGS, 3 unreadable source.
+    """
+    sdk_dir = Path(__file__).resolve().parent.parent / "sdk" / "crust-native"
+    if str(sdk_dir) not in sys.path:
+        sys.path.insert(0, str(sdk_dir))
+    from sandbox import run
+    try:
+        source = args.source.read_text(encoding="utf-8")
+    except (OSError, UnicodeError) as exc:
+        print(f"crust: cannot read {args.source}: {exc}", file=sys.stderr)
+        return 3
+    try:
+        call_args = json.loads(args.args)
+        if not isinstance(call_args, list):
+            raise ValueError("ARGS must be a JSON array")
+    except ValueError as exc:
+        print(f"crust: bad ARGS: {exc}", file=sys.stderr)
+        return 2
+    result = run(source, args.function, call_args, fuel=args.fuel,
+                 memory=args.memory, max_depth=args.max_depth)
+    if args.value_only:
+        if result.ok:
+            print(json.dumps(result.value, ensure_ascii=False))
+            return 0
+        print(json.dumps(result.error.to_outcome(), sort_keys=True),
+              file=sys.stderr)
+        return 1
+    print(json.dumps(result.receipt, sort_keys=True, indent=2))
+    return 0 if result.ok else 1
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(
         prog="crust",
@@ -965,6 +1005,21 @@ def main(argv=None) -> int:
     p.set_defaults(func=_cmd_verify_artifact)
     p = sub.add_parser("gate", help="run the frozen corpus gate")
     p.set_defaults(func=_cmd_gate)
+    p = sub.add_parser(
+        "eval",
+        help="run one function in the SDK sandbox; prints the run receipt",
+        epilog="Exit codes: 0 ok, 1 typed sandbox error (receipt still "
+               "printed), 2 bad ARGS, 3 unreadable source.")
+    p.add_argument("source", type=Path)
+    p.add_argument("function", help="function name to run")
+    p.add_argument("args", nargs="?", default="[]",
+                   help="JSON array of arguments (default '[]')")
+    p.add_argument("--fuel", type=int, default=100_000)
+    p.add_argument("--memory", type=int, default=10_000)
+    p.add_argument("--max-depth", type=int, default=100)
+    p.add_argument("--value-only", action="store_true",
+                   help="print only the outcome value instead of the receipt")
+    p.set_defaults(func=_cmd_eval)
     p = sub.add_parser(
         "ctc1-preview",
         help="build CTC1, run the Rust LiteSVM fixtures, and write a scoped receipt",
