@@ -14,6 +14,23 @@ python3 -m pip install z3-solver
 program is written only if everything is proved. `--no-proof` compiles without
 proving.
 
+## Networks
+
+Solana's System Program account holds 14 bytes of data on devnet and 21 on
+mainnet, so an instruction where a wallet sends SOL is compiled and proved
+once for each size. That is the default (`--network both`). If a program will
+only ever run on one network, say so:
+
+```sh
+./crust program my_program.crust --out-dir build --network devnet
+```
+
+The build then contains only that network's layout — for the launchpad
+example, 12,872 bytes instead of 17,048 — and the proof covers only that
+layout; the receipt names the target in its `network` field. The program
+stops with error 3 on the other network. The same flag works on
+`crust compile --target sbpf-program` and `crust build`.
+
 ## An example
 
 This is the starter, a spending limit for an AI agent, slightly shortened. The
@@ -211,7 +228,8 @@ upgraded to a different one. This is an automated check, not a security audit.
 
 - A System Program account of any other size. Its size differs between clusters: 14 bytes on
   devnet and 21 on mainnet. Crust compiles and proves an instruction where a wallet sends SOL for
-  both. If a cluster changes it to a third size, that instruction stops with error 3.
+  both, or for one of them with `--network` (see [Networks](#networks)). If a cluster changes it
+  to a third size, that instruction stops with error 3.
 - Token-2022, wrapped SOL accounts, minting, and creating or closing token accounts.
 - `always` rules about token balances. Use `ensure` for those.
 - Calling other programs, and your own derived addresses, clocks and logs.
