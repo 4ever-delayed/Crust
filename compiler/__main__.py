@@ -26,6 +26,7 @@ CHAINS = ["solana", "bitcoin", "ethereum", "zcash", "cardano"]
 # (module, function) taking the contract IR and returning the generated text.
 CONTRACT_GENERATORS = {
     "contract-ir": ("contract", "dumps"),
+    "solidity": ("codegen_solidity", "generate_solidity"),
 }
 CONTRACT_TARGETS = list(CONTRACT_GENERATORS)
 

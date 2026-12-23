@@ -1,21 +1,25 @@
-# Contract layer: one `contract` source, a checked IR and a reference interpreter
+# Contract layer: one `contract` source -> Solidity
 
 A file whose first word is `contract` is handled by `compiler/contract.py`. The existing `policy`, `fn` and `spec` grammars are untouched.
 
     python3 -B -m compiler compile tests/contract/escrow_n1.crust --target contract-ir --out n1.json
+    python3 -B -m compiler compile tests/contract/escrow_n1.crust --target solidity    --out EscrowN1.sol
     python3 -B -m unittest tests.contract.test_contract
 
 | File | Role |
 |---|---|
 | compiler/contract.py | grammar, checker, contract IR (`crust/contract-ir/v1`) |
 | compiler/contract_interp.py | reference semantics, the oracle for differential traces |
+| compiler/codegen_solidity.py | uint64/bool/bytes32; checked helpers revert `ERR_ARITHMETIC` |
 
 Fixtures: N1 (timed escrow with an arbiter), N2 (role-consistency gate) and N3 (replay-safe attestation bound to deal id, chain id and contract id). All are synthetic.
 
 ## What was checked
 
 - Unit tests for the checker, the reference interpreter and the `contract-ir` CLI target.
+- The Solidity output of N1-N3 compiles with solc 0.8.39. On Foundry, 1,000 random traces per contract matched the reference interpreter; on the peaq agung node (`eth_call`) N1, N2 and N3 replayed 83/83, 83/83 and 84/84 steps.
+- Traces, receipts and scripts for the live runs: https://github.com/kevkaseeker-source/solana-peaq-bridge (`phase-c/`, `phase-d/`).
 
 ## Not covered
 
-No real token transfer, no real clock (time is an explicit `advance_time` action in traces), the signature check is a boolean input, and nothing is audited.
+Generated code is only as equivalent to the reference interpreter as the differential traces show. No real token transfer, no real clock (time is an explicit `advance_time` action in traces), the signature check is a boolean input, and nothing is audited.
