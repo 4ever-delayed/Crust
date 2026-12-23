@@ -5,6 +5,8 @@
     python3 tools/size_gate.py --write         # regenerate the baseline
     python3 tools/size_gate.py --json-report   # check, report as JSON
     python3 tools/size_gate.py --report-file size-report.json
+    python3 tools/size_gate.py --append-trend  # check, then record the run
+                                               # in tools/size-trend.jsonl
 
 The gate compiles a pinned set of examples with the in-process compiler
 (the exact bytes `crust compile` emits) and compares sizes and sha256
@@ -41,11 +43,22 @@ nothing about correctness — model-level, like everything in this
 repo. Exit codes: 0 pass, 1 regression or drift, 2 usage/baseline
 errors. Standard library only; the compiler packages are imported
 from the repository root.
+
+With --append-trend, a check run also appends one line to the trend
+file (tools/size-trend.jsonl): the date, the commit measured, the
+verdict, and the run's measured sizes and hashes. The trend is the
+in-repo history of emitted sizes — drift over time without digging
+through CI artifacts. Appending is deduped (same commit + identical
+entries as the last line is a no-op) and never changes the verdict
+or the exit code. CI appends on pushes to main only; see
+docs/size-gate.md.
 """
 import argparse
 import hashlib
 import json
+import subprocess
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -54,6 +67,7 @@ if str(ROOT) not in sys.path:
 
 BASELINE_SCHEMA = "crust/size-baseline/v1"
 DEFAULT_BASELINE = Path(__file__).resolve().parent / "size-baseline.json"
+DEFAULT_TREND = Path(__file__).resolve().parent / "size-trend.jsonl"
 PROGRAM_GLOB = ("examples/programs", "*.crust")
 SPEC_GLOB = ("chains/examples", "*.crust")
 NETWORK_TARGETS = ("both", "devnet", "mainnet")
@@ -180,6 +194,65 @@ def compare(baseline: dict, current: list) -> dict:
             "warnings": warnings, "improvements": improvements}
 
 
+def current_commit(root: Path) -> str:
+    """Short sha of the commit being measured, or "unknown" when the
+    tree is not a git checkout or git is unavailable."""
+    try:
+        out = subprocess.run(
+            ["git", "-C", str(root), "rev-parse", "--short", "HEAD"],
+            capture_output=True, text=True, timeout=10)
+        sha = out.stdout.strip()
+        if out.returncode == 0 and sha:
+            return sha
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return "unknown"
+
+
+def build_trend_record(report: dict, current: list, commit: str,
+                       recorded_at: str) -> dict:
+    """One trend-file line for a check run, built from the run's own
+    report: the verdict plus every measured entry's per-target bytes
+    and sha256, keyed by entry id."""
+    return {
+        "recorded_at": recorded_at,
+        "commit": commit,
+        "verdict": "pass" if report["ok"] else "fail",
+        "entries": {
+            entry["id"]: {
+                target: {"bytes": m["size"], "sha256": m["sha256"]}
+                for target, m in entry["targets"].items()
+            }
+            for entry in current
+        },
+    }
+
+
+def append_trend(path: Path, record: dict) -> bool:
+    """Append `record` as one JSON line to the trend file at `path`.
+
+    Append-only with one dedupe rule: when the file's last entry
+    already records the same commit with identical entries, nothing
+    is written and False is returned (a re-run of the gate on an
+    unchanged tree is not a new data point)."""
+    if path.exists():
+        lines = [line for line in
+                 path.read_text(encoding="utf-8").splitlines()
+                 if line.strip()]
+        if lines:
+            try:
+                last = json.loads(lines[-1])
+            except ValueError:
+                last = None
+            if (isinstance(last, dict)
+                    and last.get("commit") == record["commit"]
+                    and last.get("entries") == record["entries"]):
+                return False
+    with path.open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(record, sort_keys=True) + "\n")
+    return True
+
+
 def _print_human(report: dict, current: list) -> None:
     for entry in current:
         parts = ", ".join(
@@ -210,6 +283,13 @@ def main(argv=None) -> int:
                         help="print the comparison report as JSON")
     parser.add_argument("--report-file", type=Path,
                         help="also write the JSON report to this path")
+    parser.add_argument("--append-trend", action="store_true",
+                        help="after the check, append this run to the "
+                             "size trend file (check mode only; never "
+                             "changes the verdict or the exit code)")
+    parser.add_argument("--trend-file", type=Path, default=DEFAULT_TREND,
+                        help="trend file for --append-trend "
+                             "(default: tools/size-trend.jsonl)")
     parser.add_argument("--baseline", type=Path, default=DEFAULT_BASELINE,
                         help="baseline file (default: tools/size-baseline.json)")
     parser.add_argument("--root", type=Path, default=ROOT,
@@ -252,6 +332,24 @@ def main(argv=None) -> int:
         print(json.dumps(report, indent=2, sort_keys=True))
     else:
         _print_human(report, current)
+    if args.append_trend:
+        record = build_trend_record(
+            report, current, current_commit(args.root),
+            datetime.now(timezone.utc).date().isoformat())
+        try:
+            appended = append_trend(args.trend_file, record)
+        except OSError as exc:
+            print(f"size trend: append to {args.trend_file} failed: {exc}",
+                  file=sys.stderr)
+        else:
+            if appended:
+                print(f"size trend: appended {record['verdict']} entry for "
+                      f"commit {record['commit']} to {args.trend_file}",
+                      file=sys.stderr)
+            else:
+                print(f"size trend: skipped — the last entry already "
+                      f"records commit {record['commit']} with identical "
+                      f"entries", file=sys.stderr)
     return 0 if report["ok"] else 1
 
 

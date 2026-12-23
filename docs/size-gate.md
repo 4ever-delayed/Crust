@@ -44,6 +44,50 @@ warning, not a failure. `--json-report` prints the comparison as
 JSON; `--report-file <path>` writes it (the workflow uploads it as
 the `size-report` artifact).
 
+## The size trend
+
+Every CI run's report used to live only in the per-run `size-report`
+artifact. The trend file — `tools/size-trend.jsonl`, one JSON object
+per line, append-only — archives the measurements in-repo, so drift
+over time is a `git log` / file read away:
+
+```json
+{"commit": "fc7f722", "entries": {"program:launch_curve": {"both": {"bytes": 17048, "sha256": "1ed8c0f7…"}, "devnet": {"bytes": 12872, "sha256": "94d29c65…"}, "mainnet": {"bytes": 12872, "sha256": "5ff0ff32…"}}, "…": "…"}, "recorded_at": "2026-12-23", "verdict": "pass"}
+```
+
+Each line carries the date (`recorded_at`), the short sha of the
+commit that was measured (`commit`, or `"unknown"` outside a git
+checkout), the check's `verdict` (`"pass"` / `"fail"`), and the run's
+measured entries — every example's per-target `bytes` and `sha256`,
+in the same shape as the gate's JSON report.
+
+Who writes it:
+
+- **CI, on pushes to `main` only.** The `size-trend` job in
+  `.github/workflows/size-gate.yml` runs the gate with
+  `--append-trend` and, if the file changed, commits it back as
+  `github-actions[bot]` with a `[size-trend]` commit marker. That
+  marker skips the job on the bot's own commit, so the archive
+  cannot retrigger itself. A failing gate is recorded too — its
+  `"fail"` verdict lands in the trend while the `size-gate` job
+  still fails the workflow. Pull-request runs never write: check
+  and artifact upload only, exactly as before.
+- **Locally**, with `python3 tools/size_gate.py --append-trend`
+  (add `--trend-file <path>` to write elsewhere). The append never
+  changes the check's verdict or exit code.
+
+One dedupe rule: if the file's last line already records the same
+commit with identical entries, the append is skipped — re-running
+the gate on an unchanged tree is not a new data point.
+
+Reading drift: compare the `bytes` for an entry/target across lines
+as new entries land. (In the seed entry, `program:launch_curve`
+shows the network target's shape: 12,872 bytes on `devnet` and
+`mainnet` against 17,048 on `both`.) A `"fail"` line whose sizes match
+its neighbours means the default output's hash drifted (or an
+example stopped compiling) at unchanged sizes; the run's artifact
+has the failure text.
+
 ## Updating the baseline
 
 Regenerating the baseline is an explicit act, never a side effect:

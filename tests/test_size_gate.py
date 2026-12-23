@@ -84,6 +84,107 @@ class CompareTest(unittest.TestCase):
         self.assertFalse(report["ok"])
 
 
+class TrendTest(unittest.TestCase):
+    def setUp(self):
+        self.current = [
+            entry("program:x", "program", {
+                "both": measured(100, "a" * 64),
+                "devnet": measured(80, "b" * 64),
+                "mainnet": measured(80, "c" * 64)}),
+            entry("spec:y", "spec", {"default": measured(50, "d" * 64)}),
+        ]
+        self.report = {"ok": True, "failures": [], "warnings": [],
+                       "improvements": []}
+
+    def record(self, report=None, current=None):
+        return size_gate.build_trend_record(
+            report or self.report, current or self.current,
+            "abc1234", "2026-12-23")
+
+    def test_record_matches_the_run_report(self):
+        rec = self.record()
+        self.assertEqual(rec["recorded_at"], "2026-12-23")
+        self.assertEqual(rec["commit"], "abc1234")
+        self.assertEqual(rec["verdict"], "pass")
+        self.assertEqual(rec["entries"]["program:x"]["both"],
+                         {"bytes": 100, "sha256": "a" * 64})
+        self.assertEqual(rec["entries"]["program:x"]["devnet"],
+                         {"bytes": 80, "sha256": "b" * 64})
+        self.assertEqual(rec["entries"]["spec:y"]["default"],
+                         {"bytes": 50, "sha256": "d" * 64})
+        failed = dict(self.report, ok=False)
+        self.assertEqual(self.record(report=failed)["verdict"], "fail")
+
+    def test_append_writes_one_wellformed_line(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            trend = Path(tmp) / "size-trend.jsonl"
+            self.assertTrue(size_gate.append_trend(trend, self.record()))
+            lines = trend.read_text().splitlines()
+            self.assertEqual(len(lines), 1)
+            self.assertEqual(json.loads(lines[0]), self.record())
+
+    def test_second_identical_append_is_a_noop(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            trend = Path(tmp) / "size-trend.jsonl"
+            self.assertTrue(size_gate.append_trend(trend, self.record()))
+            self.assertFalse(size_gate.append_trend(trend, self.record()))
+            self.assertEqual(len(trend.read_text().splitlines()), 1)
+            # A different commit, or the same commit with moved sizes,
+            # is a new data point and does append.
+            other = self.record()
+            other["commit"] = "def5678"
+            self.assertTrue(size_gate.append_trend(trend, other))
+            moved = self.record()
+            moved["entries"]["spec:y"]["default"]["bytes"] = 51
+            self.assertTrue(size_gate.append_trend(trend, moved))
+            self.assertEqual(len(trend.read_text().splitlines()), 3)
+
+
+class TrendMainTest(unittest.TestCase):
+    """--append-trend through main(): the trend write never changes
+    the check's verdict or exit code, on a passing or a failing tree."""
+
+    def _tampered_baseline(self, tmp):
+        baseline = json.loads(size_gate.DEFAULT_BASELINE.read_text())
+        first = baseline["entries"][0]
+        target = size_gate.DEFAULT_TARGET[first["kind"]]
+        first["targets"][target]["size"] -= 1  # current now "grew"
+        path = Path(tmp) / "size-baseline.json"
+        path.write_text(json.dumps(baseline))
+        return path
+
+    def test_append_trend_on_a_passing_tree(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            trend = Path(tmp) / "size-trend.jsonl"
+            argv = ["--append-trend", "--trend-file", str(trend)]
+            self.assertEqual(size_gate.main(argv), 0)
+            lines = trend.read_text().splitlines()
+            self.assertEqual(len(lines), 1)
+            rec = json.loads(lines[0])
+            self.assertEqual(rec["verdict"], "pass")
+            self.assertEqual(rec["commit"], size_gate.current_commit(ROOT))
+            self.assertEqual(len(rec["entries"]), 11)
+            # A repeat run on the unchanged tree dedupes to a no-op
+            # and still exits 0.
+            self.assertEqual(size_gate.main(argv), 0)
+            self.assertEqual(len(trend.read_text().splitlines()), 1)
+
+    def test_append_trend_on_a_failing_tree(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            trend = Path(tmp) / "size-trend.jsonl"
+            baseline = self._tampered_baseline(tmp)
+            argv = ["--baseline", str(baseline),
+                    "--append-trend", "--trend-file", str(trend)]
+            self.assertEqual(size_gate.main(argv), 1)
+            lines = trend.read_text().splitlines()
+            self.assertEqual(len(lines), 1)
+            self.assertEqual(json.loads(lines[0])["verdict"], "fail")
+
+
 class BaselineTest(unittest.TestCase):
     def test_committed_baseline_matches_this_tree(self):
         baseline = json.loads(size_gate.DEFAULT_BASELINE.read_text())
