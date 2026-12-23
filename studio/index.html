@@ -88,6 +88,38 @@
       <h1>Prove a Solana program <span class="grad-trust">in your browser.</span></h1>
       <p>Write the rules next to the code. Crust checks each one for every possible input, and shows you an input that breaks it if there is one. No install, wallet or sign-up. Unaudited developer preview, not for real funds.</p>
     </div>
+    <div class="intro-side beginner-entry">
+      <button id="beginner-start" class="primary beginner-cta" type="button">New to Crust? Start here (1 click)</button>
+      <button id="beginner-full" class="outline" type="button" aria-pressed="false" hidden>Show full Studio</button>
+    </div>
+  </section>
+
+  <!-- BEGINNER MODE: one click loads the piggy bank, proves it, and walks through three plain steps -->
+  <section id="beginner-guide" class="beginner" aria-labelledby="beginner-title" hidden>
+    <div class="beginner-top">
+      <h2 id="beginner-title">A tiny Crust program, in three steps</h2>
+      <span class="muted">Basic mode · <a href="https://github.com/Solizardking/Crust/blob/main/docs/beginners-guide.md" target="_blank" rel="noopener noreferrer">Beginner's guide</a></span>
+    </div>
+    <p id="beginner-status" class="beginner-status" role="status">Loading the piggy bank…</p>
+    <ol class="beginner-steps">
+      <li id="beginner-step-1" class="beginner-step">
+        <h3><span class="step-no" aria-hidden="true">1</span> Proved</h3>
+        <p id="beginner-step-1-text">Crust compiles your program into Solana bytes and checks every rule for every possible input.</p>
+      </li>
+      <li id="beginner-step-2" class="beginner-step">
+        <h3><span class="step-no" aria-hidden="true">2</span> Try breaking it</h3>
+        <p>Remove the one line that stops the piggy bank going past its cap, and watch the checker catch it.</p>
+        <button id="beginner-break" class="outline" type="button">Break the rule</button>
+      </li>
+      <li id="beginner-step-3" class="beginner-step">
+        <h3><span class="step-no" aria-hidden="true">3</span> Fix it &amp; go deeper</h3>
+        <p>Put the line back, then read the guide or try the next example.</p>
+        <div class="beginner-actions">
+          <button id="beginner-fix" class="outline" type="button">Fix it back</button>
+          <button id="beginner-next" class="outline" type="button">Next: agent spending limit</button>
+        </div>
+      </li>
+    </ol>
   </section>
   <!-- SECTION 1: COMPILER STUDIO -->
   <div id="section-ide" class="studio-section">
