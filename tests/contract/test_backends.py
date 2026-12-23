@@ -27,5 +27,21 @@ class SolidityTests(unittest.TestCase):
                     self.assertIn(f"error {err}();", out)
 
 
+class AnchorTests(unittest.TestCase):
+    def test_every_action_and_error_is_emitted(self):
+        from compiler.codegen_anchor import generate_anchor
+        for name, ir in irs():
+            with self.subTest(name):
+                out = generate_anchor(ir)
+                self.assertEqual(out, generate_anchor(ir))
+                self.assertIn("declare_id!(", out)
+                self.assertIn("#[program]", out)
+                self.assertIn("pub fn initialize(", out)
+                for action in ir["actions"]:
+                    self.assertIn(f"pub fn {action['name']}(", out)
+                for err in ir["errors_all"]:
+                    self.assertIn(err, out)
+
+
 if __name__ == "__main__":
     unittest.main()
