@@ -123,12 +123,41 @@ Crust finds the counter itself. If you forget the second `require`, it shows you
 call that works twice. It also checks every other instruction: one that lowers the
 counter or closes the account breaks the rule, because old numbers would work again.
 
-- The number has to be a `u64` that only goes up. Skipping ahead is fine.
+- This way needs a `u64` that only goes up. Skipping ahead is fine. For random IDs, see below.
 - It is counted for each account separately, for as long as that account exists.
 - `once` doesn't check who is calling. Use a `signer` and a `require` for that.
 
 Z3 proves what each single call does to the counter. A [Lean theorem](../lean/Once.lean)
 covers any number of calls, for every program. You don't need Lean installed.
+
+### IDs in any order with `mark`
+
+Invoices, orders and claims often have random IDs. `mark` stops the instruction if
+the ID was used before, and otherwise records it for good:
+
+```
+instruction pay(fund: mut Fund, owner: mut signer, to: mut wallet, invoice: key, amount: u64) {
+    require owner == fund.owner;
+    mark invoice per fund from owner;
+    send amount from fund to to;
+    once invoice per fund;
+}
+```
+
+[`pay_once.crust`](../examples/programs/pay_once.crust) is the full file. The ID is a
+`key` (32 bytes, such as a hash) or a `u64`.
+
+- **Each ID costs 890,880 lamports**, about 0.0009 SOL. The signer named after `from`
+  pays it, and it can't be recovered. There's no limit on how many IDs you use.
+- **Check who is calling before you mark.** Otherwise a stranger can use up an ID first.
+- IDs are separate for each instruction and each account.
+- A mark outlives the account it is for, so closing and reopening the account doesn't
+  make old IDs work again.
+- Mark before a program account sends SOL. Each instruction can mark one ID.
+
+Each used ID gets its own empty account. Crust adds that account, `invoice_mark` here,
+and Solana's system program to the end of the account list. Its address comes from
+the account, the instruction's 8-byte tag and the ID, and the IDL describes it.
 
 **Only the rules you write are checked.** Crust cannot tell you about a rule you
 forgot.
@@ -151,7 +180,7 @@ forgot.
 
 Every account must be different. Crust checks all of this for you.
 
-**Statements:** `let`, assignment to a field, `if … else`, `send`, `close`, and
+**Statements:** `let`, assignment to a field, `if … else`, `send`, `close`, `mark`, and
 `require`, which stops with an error when its condition is false. Nothing is saved when an
 instruction fails.
 
@@ -203,6 +232,7 @@ If you close an account while its vault still holds tokens, those tokens are stu
 | 2 | Arithmetic failed, or `trap` or `assert` stopped it |
 | 3 | No instruction matches the accounts and data sent |
 | 4 | Not enough SOL or tokens to send |
+| 5 | This ID was already used |
 | 6000 and up | Your `require` lines, numbered in file order. The IDL lists them |
 
 ## Use it from an app
@@ -244,7 +274,7 @@ upgraded to a different one. This is an automated check, not a security audit.
   to a third size, that instruction stops with error 3.
 - Token-2022, wrapped SOL accounts, minting, and creating or closing token accounts.
 - `always` rules about token balances. Use `ensure` for those.
-- Calling other programs, and your own derived addresses, clocks and logs.
+- Calling other programs, your own derived addresses (apart from `mark`), clocks and logs.
 - Lists, loops, and number types other than `u64`.
 - Closing accounts or changing their size.
 - Programs with very many branches in one instruction can take minutes to prove.
