@@ -31,3 +31,5 @@ The Z3 program prover and the Lean-backed C subset checker are different paths. 
 The suggested `crust.toml`, `crust-c bundle`, `crust-c verify`, and `crust-c review` interfaces are proposals, not existing commands. There is no automatic action approval, agent dispatch, signing, custody, network communication, deployment, or trading functionality. Existing SDKs and proof artifacts are unchanged.
 
 See [evidence inspection](evidence-review.md) for review-only design caveats and static negative-case expectations.
+
+[Arithmetic fixture reproducibility](reproducibility.md) describes the fixed corpus, host review and evidence limitations.
