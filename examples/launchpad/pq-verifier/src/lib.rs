@@ -17,7 +17,7 @@ use {
 };
 
 /// Solana EdgeNet's genesis hash. A build for another cluster needs its own.
-pub const GENESIS: Address = Address::from_str_const("wnK3YuJPu95kQmNkCsSNZVphQBANPDxqXVrwBQndFWk");
+pub const GENESIS: Address = Address::from_str_const("AE5oKD8UMTERYvmqBFaUepp6YFXUHzaeZfsxm4swKqFC");
 pub const DOMAIN: &[u8] = b"crust:launchpad-request:ml-dsa-44:v1\0";
 pub const STAGE_TAG: &[u8; 8] = b"crustpls";
 pub const VERDICT_TAG: &[u8; 8] = b"crustplv";

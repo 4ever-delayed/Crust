@@ -127,6 +127,17 @@ class LaunchpadTest(unittest.TestCase):
         rust = (HERE / "rust/program.so.sha256").read_text().split()[::2]
         self.assertEqual(rust, [replay["programs"][n]["elf_sha256"] for n in ("rust", "rust_tuned")])
 
+    def test_the_live_run_used_these_programs(self):
+        live, walk, verdict = receipt("live"), receipt("walk"), parse_program(SOURCE).accounts["Verdict"]
+        self.assertEqual(live["source_sha256"], sha(SOURCE.encode()))
+        self.assertEqual(live["programs"]["launchpad"]["elf_sha256"], sha(compile_program(SOURCE).elf))
+        self.assertEqual(live["programs"]["verifier"]["elf_sha256"], walk["verifier_sha256"])
+        self.assertEqual(address_bytes(live["programs"]["verifier"]["address"]), verdict.owner)
+        # The same steps with the same answers, except the one that needs a planted account.
+        local = [(s["step"], s["result"]) for s in walk["steps"] if "made by another program" not in s["step"]]
+        self.assertEqual([(s["step"], s["result"]) for s in live["steps"]], local)
+        self.assertEqual(len({s["signature"] for s in live["steps"]}), len(local))
+
     def test_the_rust_comparison_uses_the_same_tags(self):
         program = parse_program(SOURCE)
         tags = {i.name: i.tag for i in program.instructions} | {n: a.tag for n, a in program.accounts.items()}

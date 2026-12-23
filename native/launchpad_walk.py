@@ -27,7 +27,15 @@ STAGE_LEN, VERDICT_LEN, CHUNK = 40 + 1312 + 2420, 120, 900
 FEE_WALLET, KEY = 1, 2
 
 
+def require_codes(program):
+    """Error code by (instruction tag, text): two instructions may have a ``require`` with the same text."""
+    starts = sorted((i.line, struct.pack("<Q", i.tag)) for i in program.instructions)
+    return {(max(t for t in starts if t[0] < r.line)[1], r.text): r.code for r in program.requires}
+
+
 class World(Vm):
+    can_plant = True
+
     def __init__(self, verifier=None):
         self.build = compile_program(SOURCE.read_text(encoding="utf-8"))
         self.program, self.types = self.build.program, self.build.program.accounts
@@ -37,8 +45,11 @@ class World(Vm):
             self.vm.add_program(self.pk(self.verifier_id), verifier)
         self.id, self.rows, self.made = seed("launchpad"), [], 0
         self.ins = {i.name: i for i in self.program.instructions}
-        starts = sorted((i.line, struct.pack("<Q", i.tag)) for i in self.program.instructions)
-        self.codes = {(max(t for t in starts if t[0] < r.line)[1], r.text): r.code for r in self.program.requires}
+        self.codes = require_codes(self.program)
+
+    def receipt(self):
+        """What a step's row says about its transaction. A local VM has nothing to look up."""
+        return {}
 
     # --- plumbing ---
     def wallet(self, name, sol=0):
@@ -151,8 +162,8 @@ def mint(w, creator, revoke=True, amount=SUPPLY):
     return address, held
 
 
-def walk(verifier=None):
-    w = World(verifier)
+def walk(verifier=None, world=None):
+    w = world or World(verifier)
     creator, alice, thief, agent, crank = (w.wallet(n, 500) for n in ("creator", "alice", "thief", "agent", "crank"))
     protocol, me = bytes(w.wallet("protocol", 1).pubkey()), lambda k: bytes(k.pubkey())
 
@@ -286,23 +297,24 @@ def post_quantum(w, curve, creator, thief, pq, bad):
     code, units, good = w.request(pq, curve, new, FEE_WALLET, 0)
     w.must((code, units))
     # ML-DSA signatures are randomized, so the exact cost changes a little each time. Round up to 50,000.
-    w.rows.append({"step": "verify an ML-DSA-44 signature on chain", "result": 0, "compute_units": -(-units // 50_000) * 50_000})
+    w.rows.append({"step": "verify an ML-DSA-44 signature on chain", "result": 0, "compute_units": -(-units // 50_000) * 50_000,
+                   **w.receipt()})
     refuse = lambda what, *a, **k: w.step("refused: " + what, *a, **k)
-    if w.request(pq, curve, new, FEE_WALLET, 0, sent=curve + other + struct.pack("<QQ", FEE_WALLET, 0))[0] != 6204:
-        raise Failed("the verifier accepted a signature over another wallet")
-    if w.request(pq, curve, new, FEE_WALLET, 0, genesis=seed("another cluster"))[0] != 6204:
-        raise Failed("the verifier accepted a signature for another cluster")
-    for what in ("a signature moved to another wallet", "a signature made for another cluster"):
-        w.rows.append({"step": "refused: " + what, "result": 6204, "compute_units": None})
+    for what, change in (("a signature moved to another wallet", {"sent": curve + other + struct.pack("<QQ", FEE_WALLET, 0)}),
+                         ("a signature made for another cluster", {"genesis": seed("another cluster")})):
+        if w.request(pq, curve, new, FEE_WALLET, 0, **change)[0] != 6204:
+            raise Failed(f"the verifier accepted {what}")
+        w.rows.append({"step": "refused: " + what, "result": 6204, "compute_units": None, **w.receipt()})
     code, _, forged = w.request(bad, curve, me(thief), FEE_WALLET, 0)
     w.must((code, 0))  # a valid signature, by the wrong key
     refuse("a thief with the Ed25519 key and their own post-quantum key", use("set_fee_wallet_pq", forged, 0), [creator],
            "verdict.agent_key == curve.agent_key")
     refuse("the post-quantum signature without the creator", use("set_fee_wallet_pq", good, 0, thief), [thief], "creator == curve.creator")
     refuse("a fee-wallet signature used to replace the key", use("rotate_agent_key_pq", good, 0), [creator], "verdict.kind == 2")
-    planted = seed("planted verdict")
-    w.put(planted, w.get(good)[0], seed("another program"), 10**9)
-    refuse("a copy of the verdict made by another program", use("set_fee_wallet_pq", planted, 0), [creator], ERR_ACCOUNT)
+    if w.can_plant:  # only a local VM lets us write an account for another program
+        planted = seed("planted verdict")
+        w.put(planted, w.get(good)[0], seed("another program"), 10**9)
+        refuse("a copy of the verdict made by another program", use("set_fee_wallet_pq", planted, 0), [creator], ERR_ACCOUNT)
     code, _, elsewhere = w.request(pq, other, new, FEE_WALLET, 0)
     w.must((code, 0))
     refuse("a signature for another curve", use("set_fee_wallet_pq", elsewhere, 0), [creator], "verdict.subject == curve.address")

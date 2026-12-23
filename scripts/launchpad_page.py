@@ -13,7 +13,7 @@ PAGE, RESULTS = ROOT / "site/launchpad.html", ROOT / "examples/launchpad/results
 
 
 def receipts():
-    return {n: json.loads((RESULTS / f"{n}.json").read_text(encoding="utf-8")) for n in ("proof", "replay", "walk", "edgenet")}
+    return {n: json.loads((RESULTS / f"{n}.json").read_text(encoding="utf-8")) for n in ("proof", "replay", "walk", "live")}
 
 
 def units(replay):
@@ -27,7 +27,7 @@ def phrases(r):
     return [f"{sum(x['status'] == 'proved' for x in r['proof']['rules'])} rules proved",
             f"{r['replay']['parity']['cases']:,} trades, {r['replay']['parity']['disagreements']} differences",
             f"Median of {cu['crust']['buy']['trades']:,} accepted buys", f"Median of {cu['crust']['sell']['trades']:,} accepted sells",
-            f"It costs up to {pq['compute_units']:,} compute units", f"check at slot {r['edgenet']['slot']:,} found"]
+            f"It costs up to {pq['compute_units']:,} compute units", f"in {r['live']['transactions']} real transactions", f"refused all {r['live']['refused']} attacks"]
 
 
 def check(text, r):

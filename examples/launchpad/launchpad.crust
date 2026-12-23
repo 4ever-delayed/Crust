@@ -63,7 +63,7 @@ account Pool {
 }
 
 // Written by the verifier in pq-verifier/, only after it has checked an ML-DSA-44 signature.
-account Verdict from "9383NC31JWv8amTxUi2coF57JeSFX2nWgSCAoE6WsPon" tagged "crustplv" {
+account Verdict from "J39TqsyUvqPXnT717c9D2hxh1mezXqk6v1DStcUTsct3" tagged "crustplv" {
     agent_key: key,         // SHA-256 of the key that signed
     subject: key,           // the curve
     value: key,             // the new wallet, or the new key's SHA-256

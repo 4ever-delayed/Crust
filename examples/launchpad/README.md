@@ -1,6 +1,6 @@
 # Launchpad: the lean.trading bonding curve in Crust
 
-**Experimental and unaudited. Not deployed anywhere. Do not fund it.**
+**Experimental and unaudited. It has only run on EdgeNet, a test network that gets wiped. Do not fund it.**
 
 [`launchpad.crust`](launchpad.crust) is one file with a token launchpad and the rules it must keep: a
 bonding curve, a pool it graduates into, a spending limit for AI agents, and creator fees that a
@@ -14,7 +14,8 @@ post-quantum key can protect. Prices, fees and rounding match the curve program 
 | [`proof.json`](results/proof.json) | Z3, on the compiled bytes | The program does what the source says, and 83 of 83 rules hold |
 | [`replay.json`](results/replay.json) | Executed in LiteSVM | 20,000 random trades against the exact mainnet bytes: 0 differences |
 | [`walk.json`](results/walk.json) | Executed in LiteSVM | Mint to graduation: 18 steps pass and 29 attacks are refused |
-| [`edgenet.json`](results/edgenet.json) | Read from Solana EdgeNet | The cluster has what the launchpad needs. Nothing was sent |
+| [`edgenet.json`](results/edgenet.json) | Read from Solana EdgeNet | The cluster has what the launchpad needs |
+| [`live.json`](results/live.json) | Executed on Solana EdgeNet | The same walk as 127 real transactions: 18 steps pass and 28 attacks are refused |
 
 Compute units for one instruction. Buys and sells are medians over the accepted trades:
 
@@ -60,7 +61,25 @@ The signed message names the cluster, the verifier, the curve, the new value, it
 - A signed request has no expiry. It stays usable until the curve's request number moves on.
 - The verifier uses the `solana-ml-dsa` 0.1.0 crate, which has no independent audit. Crust proves how the launchpad
   uses a verdict, not the verifier. Checking a signature takes about 1,335,000 of the 1,400,000 units a transaction can have.
-- The verifier's address in `launchpad.crust` is a test value that nobody holds a key for. A deployment needs a real one.
+- The verifier's address in `launchpad.crust` is the one deployed to EdgeNet on 2026-12-23. Its key was thrown away, so nobody
+  can deploy there on another network. Any other deployment needs its own verifier address, a verifier built for that
+  network's genesis hash, and a new proof.
+
+## The run on EdgeNet
+
+On 2026-12-23 one token went from mint to graduation on Solana's post-quantum test network, with a throwaway key and
+free test SOL. Both programs were read back from the network first and matched this repository byte for byte.
+
+| | Address on EdgeNet |
+| --- | --- |
+| Launchpad | `AmbSo6wLybpUSSWvKMzfWDGfWbCjfr4NJjTk3NgvzJr8` |
+| Verifier | `J39TqsyUvqPXnT717c9D2hxh1mezXqk6v1DStcUTsct3` |
+
+[`live.json`](results/live.json) has the transaction for every step. EdgeNet was started again that same day with a
+14-day life, so expect these links to die around 2027-01-06. The walk's 29th attack needs an account planted by
+hand, which only a local VM allows. [`native/launchpad_live.py`](../../native/launchpad_live.py) is the runner.
+
+This used EdgeNet as a place to run. The signature check is this repository's own program, not a feature of that network.
 
 ## Reproduce it
 

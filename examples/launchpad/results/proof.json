@@ -2,9 +2,14 @@
   "schema": "crust/program-proof/v1",
   "program": "launchpad",
   "network": "both",
-  "source_sha256": "205631d960b1299635c5cc815b7d0e7c71a9ddfbd9b9cec0313fceecfefe3b57",
-  "elf_sha256": "9b3e035a1be4127fd95eba4800df63d21e9833f4e6ddf47820f01f56cf2e15d4",
+  "source_sha256": "3295ec4294596a75e3db22f044f61119968e239d52ce4bbfb4e7a5fc14c6076b",
+  "elf_sha256": "21ebe333846e1dbcee601a9e680f62a82e87586e533fd346deb4d5160d798b49",
   "elf_bytes": 32976,
+  "toolchain": {
+    "crust": "0.1.0",
+    "compiler_sha256": "8c03eb89e6c269a9760b8ff4f8fe5927c2d971f05fdf209bdf7fe58acada01d2",
+    "z3": "5.5.0"
+  },
   "bytes": {
     "status": "proved",
     "paths": 1230,
@@ -561,5 +566,5 @@
     "An automated check, not an audit."
   ],
   "status": "proved",
-  "seconds": 645.4
+  "seconds": 400.8
 }
