@@ -26,7 +26,7 @@ from .lexer import KEYWORDS, tokenize
 from .parser import Parser
 from .typecheck import BUILTIN_FNS, U64_MAX, _FnChecker
 
-RESERVED = KEYWORDS | {"program", "account", "instruction", "always", "require", "ensure", "once", "old", "new",
+RESERVED = KEYWORDS | {"program", "account", "instruction", "always", "require", "ensure", "once", "mark", "old", "new",
                        "mut", "signer", "key", "u64", "bool", "str", "address", "U64_MAX", "wallet", "send", "close",
                        "lamports", "available", "system_program", "tokens", "token_program"}
 # How an instruction may receive an account:
@@ -38,7 +38,8 @@ RESERVED = KEYWORDS | {"program", "account", "instruction", "always", "require",
 #   system           Solana's system program, for a payer sending SOL
 #   authority        the address that holds a program account's tokens
 #   token_program    the SPL Token program, for sending tokens
-SIGNS, WRITES = ("signer", "payer", "new"), ("mut", "new", "payer", "wallet", "mut_tokens")
+#   mark             the empty account whose existence says that an ID was used
+SIGNS, WRITES = ("signer", "payer", "new"), ("mut", "new", "payer", "wallet", "mut_tokens", "mark")
 TOKENS = ("tokens", "mut_tokens")
 # Data sizes of accounts that are not the program's own, as they are on Solana today.
 # The system program holds its own name: "system_program" on devnet and "solana_system_program"
@@ -55,7 +56,8 @@ TOKEN_PROGRAM = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
 TOKEN_PROGRAM_BYTES = bytes.fromhex("06ddf6e1d765a193d9cbe146ceeb79ac1cb485ed5f5b37913a8cf5857eff00a9")
 TOKEN_FIELDS = {"mint": ("key", 0), "owner": ("key", 32), "amount": ("u64", 64)}
 # Error codes. Each ``require`` gets its own, counted from FIRST_REQUIRE in source order.
-ERR_ACCOUNT, ERR_ARITHMETIC, ERR_NO_MATCH, ERR_FUNDS, FIRST_REQUIRE = 1, 2, 3, 4, 6000
+ERR_ACCOUNT, ERR_ARITHMETIC, ERR_NO_MATCH, ERR_FUNDS, ERR_USED, FIRST_REQUIRE = 1, 2, 3, 4, 5, 6000
+MARK_RENT = 128 * 6960  # lamports that keep an empty account alive; see AccountType.reserve
 MAX_ACCOUNTS, MAX_FIELDS, MAX_ARGS = 12, 64, 32
 
 
@@ -92,6 +94,18 @@ class Send(A.Node):
     amount: object = None
     source: str = ""
     target: str = ""
+
+
+@dataclass
+class Mark(A.Node):
+    """``mark id per vault from payer``: stop if ``id`` was marked before, otherwise mark it for good."""
+    arg: str = ""
+    account: str = ""
+    payer: str = ""
+
+    @property
+    def name(self):
+        return f"{self.arg}_mark"
 
 
 @dataclass
@@ -163,6 +177,10 @@ class Instruction(A.Node):
     @property
     def size(self):
         return 8 + sum(size_of(t) for _, t in self.args)
+
+    @property
+    def mark(self):
+        return next((s for s in self.body if isinstance(s, Mark)), None)
 
     def arg_offset(self, name):
         at = 8
@@ -384,6 +402,19 @@ class _Parser(Parser):
                 out.append(node)
             elif self.at_ident("if"):
                 out.append(self.if_statement())
+            elif self.at_ident("mark"):
+                if ins is None:
+                    raise CompileError("'mark' belongs at the top level of an instruction", t.line, t.col)
+                self.next()
+                node = Mark(arg=self.expect_ident().text, line=t.line, col=t.col)
+                self.expect_ident("per")
+                node.account = self.expect_ident().text
+                self.expect_ident("from")
+                node.payer = self.expect_ident().text
+                self.expect_punct(";")
+                if any(isinstance(s, Mark) for s in out):
+                    raise CompileError("an instruction can mark one ID", t.line, t.col)
+                out.append(node)
             elif self.at_ident("send") or self.at_ident("close"):
                 self.next()
                 node = Send(line=t.line, col=t.col)
@@ -408,7 +439,7 @@ class _Parser(Parser):
             else:
                 target = self._parse_primary()
                 if not isinstance(target, Field):
-                    raise CompileError("expected a statement: let, if, require, ensure, once, send, close or an assignment",
+                    raise CompileError("expected a statement: let, if, require, ensure, once, mark, send, close or an assignment",
                                        t.line, t.col)
                 self.expect_punct("=")
                 out.append(Assign(target=target, expr=self.parse_expr(), line=t.line, col=t.col))
@@ -517,6 +548,16 @@ class _Checker(_FnChecker):
         if self.moved:
             self.fail(s, "send tokens before a program account sends SOL or closes")
 
+    def mark(self, ins, s):
+        if s.arg not in dict(ins.args):
+            self.fail(s, f"{s.arg!r} must be a value sent with this instruction")
+        if ins_kind(ins, s.account) not in ("read", "mut"):
+            self.fail(s, f"{s.account!r} must be an existing account of this program")
+        if ins_kind(ins, s.payer) != "payer":
+            self.fail(s, f"{s.payer!r} pays for the mark, so declare it as 'mut signer'")
+        if self.moved:
+            self.fail(s, "mark the ID before a program account sends SOL")
+
     def statements(self, ins, body, env, writable, scopes=None):
         env = dict(env)
         for i, s in enumerate(body):
@@ -543,6 +584,8 @@ class _Checker(_FnChecker):
                 self.want(s.expr, env, want, f"the value for {f.account}.{f.name}")
             elif isinstance(s, Require):
                 self.want(s.expr, env, "bool", "a requirement")
+            elif isinstance(s, Mark):
+                self.mark(ins, s)
             elif isinstance(s, Send):
                 self.send(ins, s, env, top=scopes is not None, rest=body[i + 1:])
             else:
@@ -647,15 +690,20 @@ def check_program(program):
         for rule in ins.ensures:
             checker.want(rule.expr, scopes[rule.after], "bool", "a rule")
         for rule in ins.once:
-            if dict(ins.args).get(rule.arg) != "u64":
-                checker.fail(rule, f"{rule.arg!r} must be a u64 value sent with this instruction")
+            if ins.mark and (ins.mark.arg, ins.mark.account) == (rule.arg, rule.account):
+                continue
+            if rule.arg not in dict(ins.args):
+                checker.fail(rule, f"{rule.arg!r} must be a value sent with this instruction")
+            if dict(ins.args)[rule.arg] != "u64":
+                checker.fail(rule, f"a key cannot be counted; add 'mark {rule.arg} per {rule.account} from' a paying signer")
             if ins_kind(ins, rule.account) != "mut":
                 checker.fail(rule, f"{rule.account!r} must be a 'mut' account of this program, which remembers what was used")
         payers, sources = {n for n, kind, _ in ins.accounts if kind == "payer"}, [s.source for s in _sends(ins.body)]
         # Accounts the calls need. Clients see them in the IDL, in this order.
         held = {ins.holders[s] for s in sources if s in ins.holders and ins_kind(ins, ins.holders[s]) in PROGRAM_OWNED}
         extra = [(authority_name(n), "authority") for n, _, _ in ins.accounts if n in held]
-        extra += [("system_program", "system")] * any(s in payers for s in sources)
+        extra += [(ins.mark.name, "mark")] if ins.mark else []
+        extra += [("system_program", "system")] * (bool(ins.mark) or any(s in payers for s in sources))
         extra += [("token_program", "token_program")] * any(s in ins.holders for s in sources)
         for name, kind in extra:
             if ins_kind(ins, name) or name in dict(ins.args):
@@ -676,6 +724,8 @@ def idl(program):
     """An Anchor-format IDL, for wallets and client generators."""
     kind = {"u64": "u64", "key": "pubkey"}
     raw = lambda tag: list(tag.to_bytes(8, "little"))
+    mark_seeds = lambda i: [{"kind": "account", "path": i.mark.account}, {"kind": "const", "value": raw(i.tag)},
+                            {"kind": "arg", "path": i.mark.arg}]
     return {
         "address": "", "metadata": {"name": program.name, "version": "0.1.0", "spec": "0.1.0"},
         "instructions": [{
@@ -685,11 +735,12 @@ def idl(program):
                           **({"address": {"system": "1" * 32, "token_program": TOKEN_PROGRAM}[k]}
                              if k in ("system", "token_program") else {}),
                           **({"pda": {"seeds": [{"kind": "account", "path": n[:-len("_authority")]}]}}
-                             if k == "authority" else {})} for n, k, _ in i.accounts],
+                             if k == "authority" else {"pda": {"seeds": mark_seeds(i)}} if k == "mark" else {})} for n, k, _ in i.accounts],
             "args": [{"name": n, "type": kind[t]} for n, t in i.args]} for i in program.instructions],
         "accounts": [{"name": a.name, "discriminator": raw(a.tag)} for a in program.accounts.values()],
         "types": [{"name": a.name, "type": {"kind": "struct", "fields": [
             {"name": n, "type": kind[t]} for n, t in a.fields]}} for a in program.accounts.values()],
-        "errors": [{"code": r.code, "name": f"Require{r.code}", "msg": f"required: {r.text}"}
+        "errors": [{"code": ERR_USED, "name": "AlreadyUsed", "msg": "this ID was used before"}
+                   for _ in range(any(i.mark for i in program.instructions))] + [{"code": r.code, "name": f"Require{r.code}", "msg": f"required: {r.text}"}
                    for r in program.requires],
     }

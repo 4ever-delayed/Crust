@@ -10,9 +10,9 @@ from dataclasses import dataclass
 
 from . import ast_nodes as A
 from .errors import CompileError
-from .program import (ERR_ACCOUNT, ERR_ARITHMETIC, ERR_FUNDS, ERR_NO_MATCH, SIGNS, SYSTEM_SIZES, TOKEN_FIELDS,
-                      TOKEN_PROGRAM_BYTES, TOKENS, WRITES, Assign, Field, IfStmt, Require, Send, authority_name,
-                      data_size, layouts, network_sizes, parse_program)
+from .program import (ERR_ACCOUNT, ERR_ARITHMETIC, ERR_FUNDS, ERR_NO_MATCH, ERR_USED, MARK_RENT, SIGNS, SYSTEM_SIZES,
+                      TOKEN_FIELDS, TOKEN_PROGRAM_BYTES, TOKENS, WRITES, Assign, Field, IfStmt, Mark, Require, Send,
+                      authority_name, data_size, layouts, network_sizes, parse_program)
 from .sbpf_draft_amm import _emit_wide_product, emit_draft_divide
 from .sbpf_finance_amm import CallAsm
 from .sbpf_finance_wide import (ADD, ADDI, DIV, EXIT, JA, JEQI, JNE, JNEI, LDX, LDXB, MOD, MOV, MOVI, MUL, ST, STX,
@@ -200,17 +200,23 @@ class _Gen:
 
         Leaves four words of address and then the one-byte bump on the stack.
         """
-        slot = self.authorities[holder] = self.block(7)
+        self.authorities[holder] = self.derive(holder, [(self.at[holder] + 8, 32)])
+
+    def derive(self, holder, parts):
+        """Find the program address for these (offset in the input, length) parts, as Solana does."""
+        slot = self.block(5 + 2 * len(parts))
         self.op(ST, 10, 0, slot + 32, 0)
-        self.pointer(slot + 40, 1, self.at[holder] + 8)
-        self.op(ST, 10, 0, slot + 48, 32)
+        for i, (off, length) in enumerate(parts):
+            self.pointer(slot + 40 + 16 * i, 1, off)
+            self.op(ST, 10, 0, slot + 48 + 16 * i, length)
         self.op(MOV, 6, 1)
         for reg, base, off in ((1, 10, slot + 40), (3, 6, self.at[holder] + 40), (4, 10, slot), (5, 10, slot + 32)):
             self.op(MOV, reg, base)
             self.op(ADDI, reg, i=off)
-        self.op(MOVI, 2, i=1)
+        self.op(MOVI, 2, i=len(parts))
         self.op(CALL, i=FIND_PDA)
         self.op(MOV, 1, 6)
+        return slot
 
     # --- statements ---
     def statements(self, body, env):
@@ -224,6 +230,8 @@ class _Gen:
                 self.assign(s, env)
             elif isinstance(s, Send):
                 self.send(s, env)
+            elif isinstance(s, Mark):
+                self.mark(s, env)
             elif isinstance(s, IfStmt):
                 other, end = self.asm.fresh("else"), self.asm.fresh("end")
                 self.jump(s.cond, env, 2, other, False)
@@ -272,6 +280,35 @@ class _Gen:
             for off in range(0, self.types[s.source].size, 8):
                 self.op(ST, 1, 0, source + HEADER + off, 0)
 
+    def mark(self, s, env):
+        """Create the empty account that says this ID was used, at an address only this ID leads to.
+
+        The account is funded first and then assigned to this program. Creating it in one call would
+        fail if a stranger had already sent SOL to the address.
+        """
+        at, ins = self.at[s.name], self.ins
+        parts = [(self.at[s.account] + 8, 32), (self.ix, 8),
+                 (self.ix + ins.arg_offset(s.arg), 32 if dict(ins.args)[s.arg] == "key" else 8)]
+        slot = self.derive(s.account, parts)
+        self.same_key(1, at + 8, 10, slot)
+        for k in range(0, 32, 8):  # still a plain address, owned by the system program
+            self.op(LDX, 2, 1, at + 40 + k)
+            self.jmp(JNEI, 2, 0, self.error(ERR_USED), 0)
+        self.send(Send(amount=A.IntLit(value=MARK_RENT), source=s.payer, target=s.name), env)
+        # Data: the number 1 in four bytes, then the new owner in 32.
+        data = self.block(5)
+        self.op(MOVI, 3, i=1)
+        for k in range(0, 32, 8):
+            self.op(LDX, 2, 1, self.ix + ins.size + k)
+            self.op(MOV, 4, 2)
+            self.op(0x67, 4, i=32)
+            self.op(ADD, 4, 3)
+            self.op(STX, 10, 4, data + k)
+            self.op(MOV, 3, 2)
+            self.op(0x77, 3, i=32)
+        self.op(STX, 10, 3, data + 32)
+        self.invoke("system_program", data, 36, ((s.name, True, True),), parts, slot)
+
     def send_tokens(self, s, env):
         """Move r2 tokens with the token program's Transfer."""
         source, target = self.at[s.source] + HEADER, self.at[s.target] + HEADER
@@ -296,12 +333,13 @@ class _Gen:
         holder = self.ins.holders[s.source]
         ours = self.authorities.get(holder)
         self.invoke("token_program", data, 9, ((s.source, True, False), (s.target, True, False),
-                                               (authority_name(holder) if ours else holder, False, True)), holder, ours)
+                                               (authority_name(holder) if ours else holder, False, True)),
+                    [(self.at[holder] + 8, 32)], ours)
 
-    def invoke(self, program, data, size, accounts, holder=None, authority=None):
-        """Call another program using Solana's C layout. ``authority`` signs with a derived address."""
-        n = len(accounts)
-        call = self.block(5 + 2 * n + 7 * n + 6)
+    def invoke(self, program, data, size, accounts, parts=(), authority=None):
+        """Call another program using Solana's C layout. ``authority`` signs with the address ``derive`` found."""
+        n, last = len(accounts), 16 * max(len(parts), 1)
+        call = self.block(5 + 2 * n + 7 * n + 4 + last // 8)
         metas = call + 40
         infos = metas + 16 * n
         seeds = infos + 56 * n
@@ -323,15 +361,16 @@ class _Gen:
             self.op(LDX, 3, 1, at + HEADER + (length + 7 & ~7) + SPARE - 8)
             self.op(STX, 10, 3, info + 40)
             self.op(ST, 10, 0, info + 48, (signs and not authority) | writable << 8)
-        if authority:  # seeds: the account's address, then the bump
-            self.pointer(seeds, 1, self.at[holder] + 8)
-            self.op(ST, 10, 0, seeds + 8, 32)
-            self.pointer(seeds + 16, 10, authority + 32)
-            self.op(ST, 10, 0, seeds + 24, 1)
-            self.pointer(seeds + 32, 10, seeds)
-            self.op(ST, 10, 0, seeds + 40, 2)
+        if authority:  # seeds: the parts of the address, then the bump
+            for i, (off, length) in enumerate(parts):
+                self.pointer(seeds + 16 * i, 1, off)
+                self.op(ST, 10, 0, seeds + 16 * i + 8, length)
+            self.pointer(seeds + last, 10, authority + 32)
+            self.op(ST, 10, 0, seeds + last + 8, 1)
+            self.pointer(seeds + last + 16, 10, seeds)
+            self.op(ST, 10, 0, seeds + last + 24, len(parts) + 1)
         self.op(MOV, 6, 1)
-        for reg, off in ((1, call), (2, infos), (4, seeds + 32)):
+        for reg, off in ((1, call), (2, infos), (4, seeds + last + 16)):
             self.op(MOV, reg, 10)
             self.op(ADDI, reg, i=off)
         self.op(MOVI, 3, i=n)
