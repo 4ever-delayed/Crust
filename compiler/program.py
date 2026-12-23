@@ -34,6 +34,7 @@ RESERVED = KEYWORDS | {"program", "account", "instruction", "always", "require",
 #   signer           a signing wallet; payer is a signer that may also send SOL ("mut signer")
 #   wallet           any wallet that may receive SOL ("mut wallet")
 #   tokens           an SPL token account; mut_tokens can send or receive ("mut tokens")
+#   mint             an SPL mint whose supply can never grow: no mint and no freeze authority ("fixed mint")
 # Added by the compiler when an instruction needs them:
 #   system           Solana's system program, for a payer sending SOL
 #   authority        the address that holds a program account's tokens
@@ -51,7 +52,7 @@ SYSTEM_SIZES = (14, 21)
 # error 3 on the other network, whose System Program account has the other size.
 NETWORK_SIZES = {"devnet": (SYSTEM_SIZES[0],), "mainnet": (SYSTEM_SIZES[1],), "both": SYSTEM_SIZES}
 NETWORKS = tuple(NETWORK_SIZES)
-SIZES = {"system": SYSTEM_SIZES[0], "tokens": 165, "mut_tokens": 165, "token_program": 36}
+SIZES = {"system": SYSTEM_SIZES[0], "tokens": 165, "mut_tokens": 165, "mint": 82, "token_program": 36}
 TOKEN_PROGRAM = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
 TOKEN_PROGRAM_BYTES = bytes.fromhex("06ddf6e1d765a193d9cbe146ceeb79ac1cb485ed5f5b37913a8cf5857eff00a9")
 TOKEN_FIELDS = {"mint": ("key", 0), "owner": ("key", 32), "amount": ("u64", 64)}
@@ -130,10 +131,12 @@ class AccountType(A.Node):
     name: str = ""
     fields: list = field(default_factory=list)   # [(name, "u64" | "key")]
     rules: list = field(default_factory=list)
+    owner: bytes = None    # another program's address, when that program writes these accounts
+    foreign_tag: int = 0   # the first 8 bytes that program gives them
 
     @property
     def tag(self):
-        return _tag(f"account:{self.name}")
+        return self.foreign_tag if self.owner else _tag(f"account:{self.name}")
 
     def offset(self, name):
         """Byte offset of a field in the account data. The first 8 bytes are the tag."""
@@ -226,6 +229,22 @@ def size_of(typ):
     return 32 if typ == "key" else 8
 
 
+B58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
+
+
+def address_bytes(text):
+    """The 32 bytes of a base58 address, or None."""
+    if not 32 <= len(text) <= 44 or any(c not in B58 for c in text):
+        return None
+    n = 0
+    for c in text:
+        n = n * 58 + B58.index(c)
+    raw = n.to_bytes(33, "big")
+    zeros = len(text) - len(text.lstrip("1"))
+    ok = raw[0] == 0 and len(raw[1:]) - len(raw[1:].lstrip(b"\0")) == zeros
+    return raw[1:] if ok else None
+
+
 def _tag(text):
     """Anchor's 8-byte discriminator, so existing Solana clients can use the program."""
     return int.from_bytes(hashlib.sha256(text.encode()).digest()[:8], "little")
@@ -309,9 +328,14 @@ class _Parser(Parser):
     def account(self):
         kw = self.next()
         decl = AccountType(name=self.name("account").text, line=kw.line, col=kw.col)
+        if self.at_ident("from"):
+            self.foreign(decl)
         self.expect_punct("{")
         while not self.at_punct("}"):
             if self.at_ident("always"):
+                if decl.owner:
+                    raise CompileError("'always' is for accounts of this program; another program writes this one",
+                                       self.peek().line, self.peek().col)
                 decl.rules.append(self.rule(Rule()))
                 continue
             tok = self.name("field")
@@ -325,6 +349,20 @@ class _Parser(Parser):
         if not 1 <= len(decl.fields) <= MAX_FIELDS:
             raise CompileError(f"an account needs 1 to {MAX_FIELDS} fields", kw.line, kw.col)
         return decl
+
+    def foreign(self, decl):
+        """``from "<program address>" tagged "<8 letters>"``: accounts that another program writes."""
+        self.next()
+        at, owner = self.peek(), self._parse_primary()
+        decl.owner = address_bytes(owner.value) if isinstance(owner, A.StrLit) else None
+        if decl.owner is None:
+            raise CompileError("write the other program's address in quotes after 'from'", at.line, at.col)
+        self.expect_ident("tagged")
+        at, tag = self.peek(), self._parse_primary()
+        raw = tag.value.encode() if isinstance(tag, A.StrLit) else b""
+        if len(raw) != 8 or not tag.value.isascii():
+            raise CompileError("the tag is the first 8 bytes of the account, as 8 ASCII letters in quotes", at.line, at.col)
+        decl.foreign_tag = int.from_bytes(raw, "little")
 
     def word_type(self):
         t = self.expect_ident()
@@ -351,6 +389,9 @@ class _Parser(Parser):
                 if self.at_ident("of"):
                     self.next()
                     ins.holders[tok.text] = self.expect_ident()
+            elif typ.text == "fixed" and self.at_ident("mint"):
+                self.next()
+                ins.accounts.append((tok.text, "mint", None))
             elif typ.text in ("u64", "key"):
                 ins.args.append((tok.text, typ.text))
             elif typ.text == "signer":
@@ -662,7 +703,10 @@ def check_program(program):
             if typ:
                 if typ.text not in program.accounts:
                     raise CompileError(f"unknown account type {typ.text!r}", typ.line, typ.col)
-                typ = program.accounts[typ.text]
+                line, typ = typ, program.accounts[typ.text]
+                if typ.owner and kind != "read":
+                    raise CompileError(f"{typ.name} belongs to another program; this program can only read it",
+                                       line.line, line.col)
             resolved.append((name, kind, typ))
         ins.accounts = resolved
         env = {"U64_MAX": "u64", **dict(ins.args)}
@@ -672,13 +716,17 @@ def check_program(program):
             if kind in TOKENS:
                 checker.fields[name, "address"] = "key"
                 checker.fields.update({(name, f): t for f, (t, _) in TOKEN_FIELDS.items()})
+            elif kind == "mint":
+                checker.fields[name, "address"], checker.fields[name, "supply"] = "key", "u64"
+                checker.fields[name, "decimals"] = "u64"
             elif not typ:
                 env[name] = "key"
             else:
                 checker.fields[name, "address"], checker.fields[name, "available"] = "key", "u64"
                 checker.fields.update({(name, f): t for f, t in typ.fields})
         for name, holder in ins.holders.items():
-            if ins_kind(ins, holder.text) in (None, *TOKENS):
+            foreign = any(n == holder.text and t is not None and t.owner for n, _, t in ins.accounts)
+            if foreign or ins_kind(ins, holder.text) in (None, "mint", *TOKENS):
                 raise CompileError(f"{holder.text!r} is not a wallet or an account of this program that can hold tokens",
                                    holder.line, holder.col)
             ins.holders[name] = holder.text

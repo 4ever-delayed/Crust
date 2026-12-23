@@ -316,7 +316,7 @@ def _cmd_program(args) -> int:
         except ImportError:
             print(NEEDS_Z3, file=sys.stderr)
             return 3
-        row = prove_program(source, build, args.network)
+        row = prove_program(source, build, args.network, max(1, args.jobs))
         print(json.dumps(row, indent=2) if args.json else report(row, str(args.source)))
     proved = row is None or row["status"] == "proved"
     if args.out_dir:
@@ -1074,6 +1074,7 @@ def main(argv=None) -> int:
     p.add_argument("--out-dir", type=Path, help="write the .so, IDL and proof receipt here")
     p.add_argument("--no-proof", action="store_true", help="compile only")
     p.add_argument("--receipt", type=Path, help="prove again and compare with this saved receipt")
+    p.add_argument("--jobs", type=int, default=1, help="prove this many rules at a time (default 1)")
     p.add_argument("--json", action="store_true", help="print the full proof receipt")
     p.add_argument("--network", choices=["devnet", "mainnet", "both"], default="both",
                    help="compile and prove only this network's System Program account layout "
