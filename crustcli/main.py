@@ -171,10 +171,14 @@ def _sbpf_emitters():
     }
 
 
-def _emit_sbpf(target, source, out) -> int:
+def _emit_sbpf(target, source, out, network="both") -> int:
     emit = _sbpf_emitters()[target]
     try:
-        artifact = emit(source.read_text(encoding="utf-8"))
+        if target == "sbpf-program":
+            from compiler.program_sbpf import compile_program_elf
+            artifact = compile_program_elf(source.read_text(encoding="utf-8"), network)
+        else:
+            artifact = emit(source.read_text(encoding="utf-8"))
         # Exclusive creation avoids replacing input or an existing build.
         with out.open("xb") as dest:
             dest.write(artifact)
@@ -197,7 +201,7 @@ def _cmd_program(args) -> int:
     from compiler.program_sbpf import compile_program
     try:
         source = args.source.read_text(encoding="utf-8")
-        build = compile_program(source)
+        build = compile_program(source, args.network)
     except CompileError as exc:
         print(exc.format(str(args.source)), file=sys.stderr)
         return 2
@@ -212,7 +216,7 @@ def _cmd_program(args) -> int:
             print("crust: proofs need z3-solver (python3 -m pip install z3-solver), or pass --no-proof",
                   file=sys.stderr)
             return 3
-        row = prove_program(source, build)
+        row = prove_program(source, build, args.network)
         print(json.dumps(row, indent=2) if args.json else report(row, str(args.source)))
     proved = row is None or row["status"] == "proved"
     if args.out_dir:
@@ -242,7 +246,7 @@ def _cmd_compile(args) -> int:
     from .sbpf_targets import SBPF_TARGET_NAMES
     if args.target in SBPF_TARGET_NAMES or args.target in ("sbpf-schedule-b", "sbpf-x402-release",
                                                              "sbpf-pq-gate", "sbpf-pq-registry-gate", "sbpf-program"):
-        return _emit_sbpf(args.target, args.source, args.out)
+        return _emit_sbpf(args.target, args.source, args.out, args.network)
     import compiler.__main__ as compiler_cli
     argv = ["compile", str(args.source)]
     if args.with_compact:
@@ -608,7 +612,7 @@ def _cmd_build(args) -> int:
     except ValueError as exc:
         print(f"crust build: {exc}", file=sys.stderr)
         return 2
-    return _emit_sbpf(target, args.source, args.out)
+    return _emit_sbpf(target, args.source, args.out, args.network)
 
 
 def _cmd_new(args) -> int:
@@ -950,12 +954,18 @@ def main(argv=None) -> int:
                    choices=["solana", "bitcoin", "ethereum", "zcash", "cardano"])
     p.add_argument("--out-dir", type=Path)
     p.add_argument("--with-compact", action="store_true", help="also emit compact source for chain specs")
+    p.add_argument("--network", choices=["devnet", "mainnet", "both"], default="both",
+                   help="compile-time target for --target sbpf-program: emit only that network's "
+                        "System Program account layout (default both)")
     p.set_defaults(func=_cmd_compile)
     p = sub.add_parser("program", help="compile your own Solana program and prove its rules")
     p.add_argument("source", type=Path)
     p.add_argument("--out-dir", type=Path, help="write the .so, IDL and proof receipt here")
     p.add_argument("--no-proof", action="store_true", help="compile only")
     p.add_argument("--json", action="store_true", help="print the full proof receipt")
+    p.add_argument("--network", choices=["devnet", "mainnet", "both"], default="both",
+                   help="compile and prove only this network's System Program account layout "
+                        "(default both); the proof receipt names the target")
     p.set_defaults(func=_cmd_program)
     p = sub.add_parser(
         "build",
@@ -976,6 +986,9 @@ def main(argv=None) -> int:
     p.add_argument("--list-targets", action="store_true",
                    help="list the 14 native sBPF targets and accepted source shapes")
     p.add_argument("--json", action="store_true", help="JSON output for --list-targets")
+    p.add_argument("--network", choices=["devnet", "mainnet", "both"], default="both",
+                   help="compile-time target for the sbpf-program kernel: emit only that network's "
+                        "System Program account layout (default both)")
     p.set_defaults(func=_cmd_build)
     p = sub.add_parser("prove", help="compile and prove a chain spec")
     p.add_argument("source", type=Path)

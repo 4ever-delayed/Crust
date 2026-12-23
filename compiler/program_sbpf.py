@@ -10,8 +10,9 @@ from dataclasses import dataclass
 
 from . import ast_nodes as A
 from .errors import CompileError
-from .program import (ERR_ACCOUNT, ERR_ARITHMETIC, ERR_FUNDS, ERR_NO_MATCH, SIGNS, TOKEN_FIELDS, TOKEN_PROGRAM_BYTES,
-                      TOKENS, WRITES, Assign, Field, IfStmt, Require, Send, authority_name, data_size, layouts, parse_program)
+from .program import (ERR_ACCOUNT, ERR_ARITHMETIC, ERR_FUNDS, ERR_NO_MATCH, SIGNS, SYSTEM_SIZES, TOKEN_FIELDS,
+                      TOKEN_PROGRAM_BYTES, TOKENS, WRITES, Assign, Field, IfStmt, Require, Send, authority_name,
+                      data_size, layouts, network_sizes, parse_program)
 from .sbpf_draft_amm import _emit_wide_product, emit_draft_divide
 from .sbpf_finance_amm import CallAsm
 from .sbpf_finance_wide import (ADD, ADDI, DIV, EXIT, JA, JEQI, JNE, JNEI, LDX, LDXB, MOD, MOV, MOVI, MUL, ST, STX,
@@ -45,8 +46,9 @@ class Build:
 
 
 class _Gen:
-    def __init__(self, program):
+    def __init__(self, program, sizes=SYSTEM_SIZES):
         self.program, self.asm, self.uses_divide = program, CallAsm(), False
+        self.sizes = sizes
         self.errors = {}
 
     # --- small helpers ---
@@ -83,7 +85,7 @@ class _Gen:
     # --- whole program ---
     def build(self):
         for ins in self.program.instructions:
-            for layout in layouts(ins):
+            for layout in layouts(ins, self.sizes):
                 self.instruction(layout)
         self.op(MOVI, 0, i=ERR_NO_MATCH)
         self.op(EXIT)
@@ -586,10 +588,15 @@ class _Gen:
         return Divider(entry, start, split, normal, done, overflow, (done + 1, overflow + 1))
 
 
-def compile_program(source):
-    """Compile checked source. Returns a ``Build`` with the ELF and hints for the prover."""
+def compile_program(source, network="both"):
+    """Compile checked source. Returns a ``Build`` with the ELF and hints for the prover.
+
+    ``network`` is the compile-time target: "both" (the default) emits a layout
+    for each System Program account size; "devnet" or "mainnet" emits only that
+    network's layout, so the ELF is smaller and runs only there.
+    """
     program = parse_program(source)
-    gen = _Gen(program)
+    gen = _Gen(program, network_sizes(network))
     divider = gen.build()
     try:
         return Build(elf(gen.asm.code()), program, divider)
@@ -597,5 +604,5 @@ def compile_program(source):
         raise CompileError("this program is too large for one build") from None
 
 
-def compile_program_elf(source):
-    return compile_program(source).elf
+def compile_program_elf(source, network="both"):
+    return compile_program(source, network).elf

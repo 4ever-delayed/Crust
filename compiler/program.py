@@ -44,6 +44,12 @@ TOKENS = ("tokens", "mut_tokens")
 # The system program holds its own name: "system_program" on devnet and "solana_system_program"
 # on mainnet. An instruction that uses it is compiled and proved once for each length.
 SYSTEM_SIZES = (14, 21)
+# Compile-time network target: which of those sizes a build emits layouts for.
+# "both" (the default) compiles and proves every layout, as always. A single
+# network emits only its own layout: the program is smaller, and it stops with
+# error 3 on the other network, whose System Program account has the other size.
+NETWORK_SIZES = {"devnet": (SYSTEM_SIZES[0],), "mainnet": (SYSTEM_SIZES[1],), "both": SYSTEM_SIZES}
+NETWORKS = tuple(NETWORK_SIZES)
 SIZES = {"system": SYSTEM_SIZES[0], "tokens": 165, "mut_tokens": 165, "token_program": 36}
 TOKEN_PROGRAM = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
 TOKEN_PROGRAM_BYTES = bytes.fromhex("06ddf6e1d765a193d9cbe146ceeb79ac1cb485ed5f5b37913a8cf5857eff00a9")
@@ -183,11 +189,19 @@ def data_size(ins, kind, typ):
     return typ.size if typ else SIZES.get(kind, 0)
 
 
-def layouts(ins):
+def network_sizes(network):
+    """The System Program account sizes a network target compiles and proves for."""
+    try:
+        return NETWORK_SIZES[network]
+    except KeyError:
+        raise CompileError(f"unknown network {network!r}: use 'devnet', 'mainnet' or 'both'") from None
+
+
+def layouts(ins, sizes=SYSTEM_SIZES):
     """The instruction once for every way its accounts can be laid out in the input."""
     if not any(kind == "system" for _, kind, _ in ins.accounts):
         return [ins]
-    return [replace(ins, system_size=size) for size in SYSTEM_SIZES]
+    return [replace(ins, system_size=size) for size in sizes]
 
 
 def size_of(typ):

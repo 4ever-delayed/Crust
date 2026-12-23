@@ -22,9 +22,9 @@ import time
 import z3
 
 from compiler import ast_nodes as A
-from compiler.program import (ERR_ACCOUNT, ERR_ARITHMETIC, ERR_FUNDS, ERR_NO_MATCH, SIGNS, TOKEN_FIELDS, TOKENS, WRITES,
-                              Assign, Field, IfStmt, Instruction, Require, Send, authority_name, data_size,
-                              layouts)
+from compiler.program import (ERR_ACCOUNT, ERR_ARITHMETIC, ERR_FUNDS, ERR_NO_MATCH, SIGNS, SYSTEM_SIZES, TOKEN_FIELDS,
+                              TOKENS, WRITES, Assign, Field, IfStmt, Instruction, Require, Send, authority_name,
+                              data_size, layouts, network_sizes)
 from compiler.program_sbpf import compile_program
 
 from .exact import MAX, TOKEN_PROGRAM, W, Input, Machine, Path, Unproved, explore
@@ -294,9 +294,9 @@ class Meaning:
         return self.rule(rule.expr, env)
 
 
-def meaning(program, src):
-    """The whole program as a specification."""
-    for ins in (layout for i in program.instructions for layout in layouts(i)):
+def meaning(program, src, sizes=SYSTEM_SIZES):
+    """The whole program as a specification, over the given account layouts."""
+    for ins in (layout for i in program.instructions for layout in layouts(i, sizes)):
         m = Meaning(program, ins, src)
         if m.matches():
             try:
@@ -350,7 +350,7 @@ def _check_divide_shell(build):
         raise Unproved("the division routine does not have the expected shape")
 
 
-def prove_bytes(build):
+def prove_bytes(build, sizes=SYSTEM_SIZES):
     cuts, lemmas = {}, {}
     if build.divider:
         d = build.divider
@@ -360,7 +360,7 @@ def prove_bytes(build):
 
     def check(path):
         machine = Machine(build.elf, Input(path))
-        want = meaning(build.program, machine.input)
+        want = meaning(build.program, machine.input, sizes)
         compare(path, machine, machine.run(cuts=cuts), want)
     return {**explore(check), **({"lemmas": lemmas} if lemmas else {})}
 
@@ -402,9 +402,9 @@ def _run_with_assumptions(m):
     return True
 
 
-def prove_rule(build, ins, check):
-    """None if proved for every layout, otherwise (reason, example or None)."""
-    return next(filter(None, (_prove_rule(build, layout, check) for layout in layouts(ins))), None)
+def prove_rule(build, ins, check, sizes=SYSTEM_SIZES):
+    """None if proved for every layout in ``sizes``, otherwise (reason, example or None)."""
+    return next(filter(None, (_prove_rule(build, layout, check) for layout in layouts(ins, sizes))), None)
 
 
 def _prove_rule(build, ins, check):
@@ -460,7 +460,7 @@ def _refuses_a_repeat(build, m):
     return False
 
 
-def prove_once(build, ins, rule):
+def prove_once(build, ins, rule, sizes=SYSTEM_SIZES):
     """No value of ``rule.arg`` is accepted twice for the same account. Returns the result's fields.
 
     One field of the account has to act as a counter. Z3 proves two facts about it:
@@ -477,7 +477,7 @@ def prove_once(build, ins, rule):
     if 0 in tags or len(set(tags)) != len(tags):
         return {"status": "not proved", "reason": "two account types cannot be told apart"}
 
-    failure = prove_rule(build, ins, lambda m: _refuses_a_repeat(build, m))
+    failure = prove_rule(build, ins, lambda m: _refuses_a_repeat(build, m), sizes)
     if failure and failure[1]:
         return {"status": "broken", "reason": "the same call works twice in a row", "example": failure[1]}
 
@@ -490,17 +490,17 @@ def prove_once(build, ins, rule):
 
     why = None
     for f in [n for n, t in typ.fields if t == "u64"]:
-        if prove_rule(build, ins, lambda m: bool(counts(m, f))):
+        if prove_rule(build, ins, lambda m: bool(counts(m, f)), sizes):
             continue
         facts = [f"{ins.name}: old({rule.account}.{f}) <= {rule.arg} < {rule.account}.{f}"]
         for other in program.instructions:
             for name, kind, t in other.accounts:
                 if kind != "mut" or t is not typ or (other is ins and name == rule.account):
                     continue
-                failure = prove_rule(build, other, lambda m: not closed(m, name))
+                failure = prove_rule(build, other, lambda m: not closed(m, name), sizes)
                 reason = f"{other.name} can close {name}, and a new {typ.name} at the same address would accept old values"
                 if not failure:
-                    failure = prove_rule(build, other, lambda m: bool(m.field(name, f) >= m.field(name, f, True)))
+                    failure = prove_rule(build, other, lambda m: bool(m.field(name, f) >= m.field(name, f, True)), sizes)
                     reason = f"{other.name} can lower {name}.{f}, and old values would work again"
                 if failure:
                     if not failure[1]:
@@ -650,21 +650,27 @@ def describe(m):
     return out
 
 
-def prove_program(source, build=None):
-    """Compile and prove. ``status`` is "proved" only if the bytes and every rule are."""
+def prove_program(source, build=None, network="both"):
+    """Compile and prove. ``status`` is "proved" only if the bytes and every rule are.
+
+    The proof covers the layouts of the compile-time ``network`` target, and the
+    receipt names it: a "devnet" proof says nothing about the mainnet layout.
+    A ``build`` passed in must have been compiled for the same target.
+    """
     start = time.time()
-    build = build or compile_program(source)
-    row = {"schema": "crust/program-proof/v1", "program": build.program.name,
+    sizes = network_sizes(network)
+    build = build or compile_program(source, network)
+    row = {"schema": "crust/program-proof/v1", "program": build.program.name, "network": network,
            "source_sha256": hashlib.sha256(source.encode()).hexdigest(),
            "elf_sha256": hashlib.sha256(build.elf).hexdigest(), "elf_bytes": len(build.elf),
            "bytes": {"status": "proved"}, "rules": [], "limits": LIMITS_PROGRAM}
     try:
-        row["bytes"].update(prove_bytes(build))
+        row["bytes"].update(prove_bytes(build, sizes))
     except Unproved as error:
         row["bytes"] = {"status": "not proved", "reason": str(error)}
     for ins, label, line, check in rules_of(build.program):
         result = {"instruction": ins.name, "rule": label, "line": line, "status": "proved"}
-        failure = prove_rule(build, ins, check)
+        failure = prove_rule(build, ins, check, sizes)
         if failure:
             reason, example = failure
             result.update(status="broken" if example else "not proved", reason=reason,
@@ -673,7 +679,7 @@ def prove_program(source, build=None):
     for ins in build.program.instructions:
         for rule in ins.once:
             row["rules"].append({"instruction": ins.name, "rule": f"once {rule.text}", "line": rule.line,
-                                 **prove_once(build, ins, rule)})
+                                 **prove_once(build, ins, rule, sizes)})
     ok = row["bytes"]["status"] == "proved" and all(r["status"] == "proved" for r in row["rules"])
     row.update(status="proved" if ok else "not proved", seconds=round(time.time() - start, 1))
     return row
