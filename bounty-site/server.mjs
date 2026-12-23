@@ -5,6 +5,7 @@ import { readFile, stat } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { createClaims } from "./claims.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(HERE, "public");
@@ -166,7 +167,7 @@ function securityHeaders(res) {
   res.setHeader("X-Frame-Options", "DENY");
   res.setHeader(
     "Content-Security-Policy",
-    "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; font-src 'self'; base-uri 'none'; frame-ancestors 'none'"
+    "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; font-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
   );
 }
 
@@ -179,6 +180,7 @@ function sendJson(req, res, code, body, extra = {}) {
 
 export function createServer(opts = {}) {
   const board = opts.board || createBoard(opts);
+  const claims = opts.claims || createClaims({ board });
   const refreshLimit = Number(opts.refreshLimit ?? process.env.REFRESH_RATE_LIMIT ?? 6);
   const refreshWindowMs = Number(opts.refreshWindowMs ?? 60000);
   const hits = new Map();
@@ -233,6 +235,9 @@ export function createServer(opts = {}) {
     const url = new URL(req.url || "/", "http://localhost");
     const p = url.pathname;
     try {
+      if (await claims.handle(req, res, url)) return;
+      if (p === "/api/claims/me") return sendJson(req, res, 200, { open: false });
+      if (p.startsWith("/auth/")) return sendJson(req, res, 503, { error: "claims are not open" });
       if (p === "/api/health" && (req.method === "GET" || req.method === "HEAD")) {
         try {
           await board.ensure();
@@ -260,6 +265,7 @@ export function createServer(opts = {}) {
         if (issue) slots = slots.filter((s) => String(s.issue) === issue);
         return sendJson(req, res, 200, {
           repo: ledger.repo,
+          claims_open: claims.open,
           site: ledger.site,
           payout_deadline: ledger.payout_deadline,
           payout_channel: ledger.payout_channel,
@@ -324,6 +330,7 @@ export function createServer(opts = {}) {
         return res.end();
       }
       let rel = decodeURIComponent(p);
+      if (rel === "/claim" || rel === "/review") rel += ".html";
       if (rel === "/" || !path.extname(rel)) rel = "/index.html";
       const file = path.normalize(path.join(PUBLIC_DIR, rel));
       if (!file.startsWith(PUBLIC_DIR + path.sep)) {
@@ -349,6 +356,7 @@ export function createServer(opts = {}) {
   });
 
   server.board = board;
+  server.claims = claims;
   return server;
 }
 
@@ -358,7 +366,7 @@ if (isMain) {
   const host = process.env.HOST || "0.0.0.0";
   const board = createBoard();
   const server = createServer({ board });
-  const poll = setInterval(() => board.refresh().catch(() => {}), Math.max(15000, board.ttlMs));
+  const poll = setInterval(() => board.refresh().then(() => server.claims.purge?.()).catch(() => {}), Math.max(15000, board.ttlMs));
   poll.unref();
   server.listen(port, host, () => {
     console.log("crust bounty board listening on http://" + host + ":" + port + " (repo " + board.repo + "@" + board.ref + ")");

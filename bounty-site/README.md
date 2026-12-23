@@ -35,6 +35,27 @@ npm test
 | `SYNC_INTERVAL_MS` | `60000` | Cache lifetime / refresh interval |
 | `REFRESH_RATE_LIMIT` | `6` | `POST /api/refresh` calls per client per minute |
 
+## Claims
+
+Winners of accepted bounties can claim at `/claim`, and the maintainer reviews claims at `/review`.
+**This never sends a payment.** Claims stay closed until every setting below is present.
+
+| Variable | Meaning |
+| --- | --- |
+| `SITE_URL` | `https://bounty.crust.trade` |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | A GitHub OAuth app with callback URL `https://bounty.crust.trade/auth/callback`. It asks for no scopes. |
+| `CLAIMS_KEY` | 64 hex characters, from `openssl rand -hex 32`. Keep a copy somewhere safe: without it, saved claims cannot be read. |
+| `CLAIMS_OWNER_ID` | Numeric GitHub ID of the only account that can open `/review`. |
+| `CLAIMS_DIR` | A folder on a persistent volume. Without a volume, a redeploy deletes the claims. |
+| `CLAIMS_EMAIL` | Optional contact address, shown only to signed-in winners. |
+
+- A slot can be claimed only when it is `accepted` in the ledger on GitHub and its `contributor_id` equals the
+  signed-in account's ID. Take the ID from the contributor's own comment on the issue (`user.id` in the GitHub API), so a
+  renamed or reused username cannot claim.
+- Claims are kept in one AES-256-GCM encrypted file and deleted 30 days after the slot is marked paid. Run one replica only.
+- If the file cannot be decrypted, the server stops instead of starting empty.
+- On Railway, a volume belongs to root and this image does not run as root, so set `RAILWAY_RUN_UID=0`.
+
 ## Deploy
 
 See [docs/bounty-payout-setup.md](../docs/bounty-payout-setup.md#4-deploy-bountycrusttrade-on-railway-and-point-dns).

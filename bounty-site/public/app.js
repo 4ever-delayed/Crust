@@ -106,6 +106,8 @@
     if (s.status === "paid" && s.receipt_url) {
       var amt = s.paid_amount !== null && s.paid_amount !== undefined ? s.paid_amount + " " + (s.paid_asset || "SOL") + " · " : "";
       c.appendChild(link(s.receipt_url, "✓ Paid " + amt + "view on Solscan ↗", "receipt"));
+    } else if (s.status === "accepted" && state.data.claims_open) {
+      c.appendChild(link("/claim", "Claim your payout →", "cta"));
     } else if (s.status === "open") {
       c.appendChild(link(s.issue_url, "Request activation on GitHub →", "cta"));
     }
