@@ -40,6 +40,64 @@ result.receipt   # per-run receipt dict (schema below)
   FUNCTION '[ARGS]' [--fuel N] [--memory N] [--max-depth N]` prints the
   run receipt; exit 0 on success, 1 on a typed sandbox error, 2 on usage
   errors.
+- Client CLI: the same evaluation is the `eval` subcommand of the Crust
+  client -- `crust eval SOURCE.crust FUNCTION '[ARGS]' [--fuel N]
+  [--memory N] [--max-depth N] [--value-only]`. The receipt is the
+  default (and only) stdout output, so every client-side run ships a
+  verifiable receipt instead of a bare value; `--value-only` prints just
+  the outcome value for scripting. Exit codes match the offline CLI:
+  0 ok, 1 typed sandbox error (receipt still printed), 2 bad ARGS,
+  3 unreadable source. The receipt printed by `crust eval` is
+  byte-identical to the one `run()` returns directly for the same
+  source, function, args and limits (pinned by
+  `tests/test_crust_eval.py`).
+Example, through the client (real output):
+
+```
+$ crust eval sdk/crust-native/arithmetic.crust fee_floor '[10000, 250]'
+{
+  "depth_peak": 1,
+  "evaluator": {
+    "name": "crust-sdk-sandbox",
+    "version": "0.1.0"
+  },
+  "fuel_consumed": 18,
+  "function": "fee_floor",
+  "inputs": [
+    {
+      "type": "u64",
+      "value": 10000
+    },
+    {
+      "type": "u64",
+      "value": 250
+    }
+  ],
+  "inputs_sha256": "d31ff9ce1c9eb70dfd8ec48f8e86f909bf6e07233dfd5b6382a2e5f235c4f793",
+  "ir_sha256": "a0ecde449bd38cd5ebce58a42d9ecbf190ba2329d16bfe5bd04b1c242f960733",
+  "limits": {
+    "fuel": 100000,
+    "max_depth": 100,
+    "memory": 10000
+  },
+  "memory_peak": 3,
+  "outcome": {
+    "status": "ok",
+    "value": {
+      "type": "u64",
+      "value": 250
+    }
+  },
+  "schema": "crust/sdk-sandbox-receipt/v1",
+  "source_sha256": "86ca3d29818a349e3e6ceefbc07ccb3aceac6ade6cf80c7afe7857b17dd698b3"
+}
+```
+
+(The digests are the baseline's own: `arithmetic.crust` is the #213
+corpus source, so `source_sha256`/`ir_sha256` here are the values the
+committed baseline receipt binds.) `crust eval ... --value-only` prints
+just `250` for the same run.
+
 - Semantics are the reference interpreter's: checked u64 arithmetic
   (overflow, underflow and division by zero are refusals, never
   wraparound), short-circuit `&&`/`||`, chained comparisons, block
@@ -162,3 +220,11 @@ breach, typed I/O accept/reject, overflow/underflow/div-by-zero and
 assertion refusals, compile errors as typed results, and arbitrary-source
 end-to-end cases with hand-computed expected values (fee splits,
 gcd(1071, 462) = 21, sum_to(100) = 5050).
+
+`python3 -m unittest tests.test_crust_eval` (6 tests): the `crust eval`
+client surface -- default output parses as a
+`crust/sdk-sandbox-receipt/v1` receipt, byte-identical to the direct
+`run()` receipt (default and caller-set limits), the div-by-zero case
+emits a receipt carrying the typed `DivByZero`/`CSB-E007` outcome with
+exit 1, and `--value-only` prints only the value (and no value, with a
+nonzero exit, on error).
