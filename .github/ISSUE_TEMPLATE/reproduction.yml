@@ -54,5 +54,5 @@ body:
     attributes:
       label: Publishing
       options:
-        - label: You may add my report to the repository unchanged. I submit it on the terms in LICENSE.
+        - label: You may add my report to the repository unchanged. I license it under Apache 2.0, as CONTRIBUTING.md explains.
           required: true

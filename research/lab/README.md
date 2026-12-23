@@ -3,8 +3,8 @@
 Replay the research proofs in this project, see exactly what each one covers, and tell us what you
 found. Nothing here needs a wallet, a key or an account, and nothing is signed or sent.
 
-You can browse the same material in [Crust Studio](https://studio.crust.trade/#lab) without
-installing anything.
+You can browse the same material in Crust Studio: run `python3 -m studio` and open
+<http://127.0.0.1:8040/#lab>.
 
 ## Replay it
 
@@ -85,8 +85,10 @@ says less than its description claims.
 
 - Reports that are complete and readable are added to [`reproductions/`](reproductions/) unchanged,
   whatever they say. "Independent" is your own statement. We don't verify who you are.
-- The [evaluation license](../../EVALUATION-LICENSE.md) lets anyone run Crust for this and publish the
-  results. What you post in an issue is submitted under [LICENSE](../../LICENSE).
+- The proofs, the checker and the `crust lab` command are open source under
+  [Apache 2.0](../../LICENSES/Apache-2.0.txt), so you may run them and publish what you find.
+  [LICENSING.md](../../LICENSING.md) covers the rest. You keep the copyright in your report and license
+  it under Apache 2.0, as [CONTRIBUTING.md](../../CONTRIBUTING.md) explains.
 - If you found something that could be used against a deployed program, use the private channel in
   [SECURITY.md](../../SECURITY.md) instead.
 
