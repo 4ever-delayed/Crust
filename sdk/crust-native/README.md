@@ -1,0 +1,31 @@
+# Crust-native SDK research preview
+
+The SDK direction is Crust source first, with no new Cargo workspace and no separate Lean package. This directory contains a standalone arithmetic module and synthetic expected values, not an agent runtime or a package-manager implementation.
+
+## Current toolchain (pinned)
+
+Source documentation and compiler: commit [7bda105a780a136bf654250561c901d65d7c360d](https://github.com/Solizardking/Crust/commit/7bda105a780a136bf654250561c901d65d7c360d). Functions use the checked-u64 subset described in [language.md](../../docs/language.md).
+
+From the repo root, the documented commands for this subset are:
+
+```sh
+python3 -m compiler check sdk/crust-native/arithmetic.crust
+python3 -m compiler compile sdk/crust-native/arithmetic.crust --target ir-json --out /tmp/crust-sdk-arithmetic.ir.json
+```
+
+These commands have not been executed for this preview. The 49 synthetic input pairs record mathematical expectations, including overflow and underflow (null means expected refusal). The expected values were generated with arbitrary precision, not obtained from the compiler. No proof or ABI parity claim is made.
+
+## Evidence format and trust boundary
+
+The proposed evidence format records schema version, source digest, checker version and digest, property identifiers, scope, expected and observed fixture counts, and proof status. A digest is an integrity checksum, not proof authenticity or authorization. Self-declared results and allowlists are never trusted. A reviewer must consult a pinned external policy and independently reproduce the claims. Missing, inconsistent, unsupported, or unproved results remain unverified. No bundle grants access or permits an operation.
+
+The Z3 program prover and the Lean-backed C subset checker are different paths. A Lean axiom allowlist applies only to actual Lean proof evidence; Z3 results have a different trust model. The existing C subset checker still uses Lean for its supported proof profiles. Do not report it as a standalone Crust-native prover.
+
+## Planned capabilities, not implemented here
+
+- Native schema types, byte arrays, canonical serialization and hashing.
+- A documented, versioned package manifest and evidence format.
+- Offline deterministic arithmetic comparisons and human-readable review reports.
+- Separate, pinned receipt adapters for Crust program and Crust-C evidence.
+
+The suggested `crust.toml`, `crust-c bundle`, `crust-c verify`, and `crust-c review` interfaces are proposals, not existing commands. There is no automatic action approval, agent dispatch, signing, custody, network communication, deployment, or trading functionality. Existing SDKs and proof artifacts are unchanged.
