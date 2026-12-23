@@ -18,6 +18,10 @@ Agents onboarding to this preview should fetch [CRUST.md](../CRUST.md)
 
 ## First program and adoption
 
+- [Your first checked program, in five minutes](FIVE-MINUTES.md): compile it, prove its rules, break one and keep the receipt.
+- [SDK](../sdk/README.md): Python and TypeScript, with examples for payments, token accounting and agent policy.
+- [Release checklist](../RELEASE-CHECKLIST.md): what must pass before v0.1, and how it is published.
+
 - [Your first Crust program](FIRST-PROGRAM.md): a small offline counter and scoped evidence.
 - [Developer adoption roadmap](DEVELOPER-ADOPTION.md): proposed first-run, interoperability and review gates.
 
@@ -70,7 +74,7 @@ Agents onboarding to this preview should fetch [CRUST.md](../CRUST.md)
 | [pq-conformance.md](pq-conformance.md) | ML-DSA / SLH-DSA / Falcon signature conformance against pinned NIST vectors |
 | [release-preview.md](release-preview.md) | Preview CLI packages and the VS Code extension |
 | [github-action.md](github-action.md) | Local GitHub Action for check / compile / gate / verify-artifact |
-| [../CONTRIBUTING.md](../CONTRIBUTING.md) | Public feedback and authorized contribution rules |
+| [../CONTRIBUTING.md](../CONTRIBUTING.md) | How to contribute, under Apache 2.0 with a sign-off |
 | [../notebook.md](../notebook.md) | Guided tour of the language, proofs, and Pinocchio comparison |
 
 CLI entry points from the repository root:

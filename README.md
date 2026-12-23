@@ -95,15 +95,21 @@ curl -fsSL https://install.crust.trade | sh
 
 Or work from a checkout. Run these from the repository root. You need Python 3.10 or newer. No wallet or RPC endpoint is needed.
 
-**Write your own Solana program and prove its rules.** This needs the Z3 solver, not Lean. The starter is a spending limit for an AI agent. There are also escrows for [SOL](examples/programs/escrow.crust) and [tokens](examples/programs/token_escrow.crust), and a [token launchpad](examples/programs/launch_curve.crust):
+**Write your own Solana program and prove its rules.** If this is your first one, follow [the five-minute guide](docs/FIVE-MINUTES.md), in the browser or on your machine. This needs the Z3 solver, not Lean. The starter is a spending limit for an AI agent. There are also escrows for [SOL](examples/programs/escrow.crust) and [tokens](examples/programs/token_escrow.crust), and a [token launchpad](examples/programs/launch_curve.crust):
 
 ```bash
-python3 -m pip install z3-solver
+python3 -m pip install z3-solver==5.5.0
 ./crust new solana-program --out my_program.crust
 ./crust program my_program.crust --out-dir build
 ```
 
 You get the program, its IDL and a proof receipt. If a rule can be broken, you get an input that breaks it instead. See [Write a program](docs/write-a-program.md).
+
+**Use it from an app.** The [SDK](sdk/README.md) has Python and TypeScript APIs, with local examples for payments, token accounting and agent policy:
+
+```bash
+./crust python sdk/python/examples/payments.py
+```
 
 **1. Check a spec.** This uses only the Python standard library.
 
@@ -122,7 +128,7 @@ You get the program, its IDL and a proof receipt. If a rule can be broken, you g
 
 ```bash
 python3 -m pip install --only-binary=:all: -r native/requirements-replay.txt
-python3 -m pip install z3-solver
+python3 -m pip install z3-solver==5.5.0
 ./crust compile native/examples/counter.crust --target sbpf-counter --out /tmp/counter.so
 ./crust verify-artifact /tmp/counter.so --abi counter --spec counter.crust --out /tmp/counter.json
 ```

@@ -37,7 +37,7 @@ MARKDOWN_TYPE = "text/markdown; charset=utf-8"
 MAX_BODY = 24576
 LARGE_BODY_ROUTES = {
     "/api/solana/deploy", "/api/github/push", "/api/github/scaffold",
-    "/api/github/webhook", "/api/compile-native", "/api/e2b/run",
+    "/api/github/webhook", "/api/compile-native", "/api/prove-program", "/api/e2b/run",
     "/api/e2b/computer/push", "/api/e2b/interpreter", "/api/pipeline",
     "/api/sbpf/disassemble", "/api/clawd/prove", "/api/solana/multisig-proposal",
     "/api/pq/attest", "/mcp",
@@ -61,6 +61,7 @@ POSTS = {
     "/api/edgenet",
     "/api/generate",
     "/api/compile-native",
+    "/api/prove-program",
     "/api/pipeline",
     "/api/sbpf/disassemble",
     "/api/e2b/run",
@@ -94,7 +95,7 @@ POSTS = {
 
 
 # Requests that start a compiler job, and requests that start a paid cloud machine.
-BUILD_ROUTES = {"/api/compile-native", "/api/check", "/api/pipeline", "/api/sbpf/disassemble", "/api/solana/deploy",
+BUILD_ROUTES = {"/api/compile-native", "/api/prove-program", "/api/check", "/api/pipeline", "/api/sbpf/disassemble", "/api/solana/deploy",
                 "/api/solana/multisig-proposal", "/api/pq/attest"}
 MACHINE_ROUTES = {"/api/e2b/run", "/api/e2b/test-template", "/api/e2b/interpreter", "/api/e2b/computer/start",
                   "/api/trigger/dispatch"}

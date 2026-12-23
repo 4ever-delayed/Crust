@@ -26,6 +26,7 @@ from compiler.program import (ERR_ACCOUNT, ERR_ARITHMETIC, ERR_FUNDS, ERR_NO_MAT
                               TOKENS, WRITES, Assign, Field, IfStmt, Instruction, Require, Send, authority_name,
                               data_size, layouts, network_sizes)
 from compiler.program_sbpf import compile_program
+from compiler.version import toolchain
 
 from .exact import MAX, TOKEN_PROGRAM, W, Input, Machine, Path, Unproved, explore
 from .programs import (LIMITS, Accept, Account, Divider, Reject, amm_lemmas, compare, same32)
@@ -663,7 +664,7 @@ def prove_program(source, build=None, network="both"):
     row = {"schema": "crust/program-proof/v1", "program": build.program.name, "network": network,
            "source_sha256": hashlib.sha256(source.encode()).hexdigest(),
            "elf_sha256": hashlib.sha256(build.elf).hexdigest(), "elf_bytes": len(build.elf),
-           "bytes": {"status": "proved"}, "rules": [], "limits": LIMITS_PROGRAM}
+           "toolchain": toolchain(), "bytes": {"status": "proved"}, "rules": [], "limits": LIMITS_PROGRAM}
     try:
         row["bytes"].update(prove_bytes(build, sizes))
     except Unproved as error:
@@ -683,6 +684,35 @@ def prove_program(source, build=None, network="both"):
     ok = row["bytes"]["status"] == "proved" and all(r["status"] == "proved" for r in row["rules"])
     row.update(status="proved" if ok else "not proved", seconds=round(time.time() - start, 1))
     return row
+
+
+def check_receipt(source, receipt):
+    """Prove the source again and list every way the result differs from the receipt. Empty means it holds.
+
+    Nothing in the receipt is trusted. The toolchain and timings may differ; the bytes and verdicts may not.
+    """
+    if not isinstance(receipt, dict) or receipt.get("schema") != "crust/program-proof/v1":
+        return ["this is not a crust/program-proof/v1 receipt"]
+    network = receipt.get("network", "both")
+    if network not in ("both", "devnet", "mainnet"):
+        return [f"the receipt names an unknown network: {network!r}"]
+    digest = hashlib.sha256(source.encode()).hexdigest()
+    if receipt.get("source_sha256") != digest:
+        return [f"source_sha256: the receipt is about {receipt.get('source_sha256')}, this file is {digest}"]
+    fresh = prove_program(source, network=network)
+    wrong = [f"{key}: the receipt says {receipt.get(key)!r}, this run says {fresh[key]!r}"
+             for key in ("program", "elf_sha256", "elf_bytes", "limits", "status") if receipt.get(key) != fresh[key]]
+    try:
+        verdicts = lambda row: [(r["instruction"], r["rule"], r["line"], r["status"]) for r in row["rules"]]
+        if receipt["bytes"]["status"] != fresh["bytes"]["status"]:
+            wrong.append("bytes: a different verdict")
+        if verdicts(receipt) != verdicts(fresh):
+            wrong.append("rules: different rules or verdicts")
+    except (KeyError, TypeError):
+        wrong.append("the receipt is missing its verdicts")
+    if fresh["status"] != "proved":
+        wrong.append("this program is not proved")
+    return wrong
 
 
 def report(row, filename="program"):

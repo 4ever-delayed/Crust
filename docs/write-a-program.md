@@ -5,7 +5,7 @@ compiles it and proves the rules on the compiled result, for every possible
 input. If a rule can be broken, you get an input that breaks it.
 
 ```sh
-python3 -m pip install z3-solver
+python3 -m pip install z3-solver==5.5.0
 ./crust new solana-program --out my_program.crust
 ./crust program my_program.crust --out-dir build
 ```
@@ -13,6 +13,12 @@ python3 -m pip install z3-solver
 `build/` gets the program (`.so`), an Anchor-format IDL and a proof receipt. The
 program is written only if everything is proved. `--no-proof` compiles without
 proving.
+
+To check a receipt, yours or someone else's, prove the source again and compare:
+
+```sh
+./crust program my_program.crust --receipt build/agent_budget.proof.json
+```
 
 ## Networks
 
@@ -197,6 +203,9 @@ If you close an account while its vault still holds tokens, those tokens are stu
 | 6000 and up | Your `require` lines, numbered in file order. The IDL lists them |
 
 ## Use it from an app
+
+The [SDK](../sdk/README.md) makes instructions and reads accounts in Python and TypeScript, and runs
+your program in a local Solana VM. For typed clients, or for Rust, generate them.
 
 Accounts, instructions and errors follow Anchor's layout, so the IDL works with
 Crust's client generator:
