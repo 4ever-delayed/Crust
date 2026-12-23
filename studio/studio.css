@@ -283,3 +283,18 @@ main:has(#section-lab:not([hidden])) .intro{display:none}
 .lab-row{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;padding:14px 0;flex-wrap:wrap}
 .lab-row p{flex-basis:100%;margin:0;font-size:12.5px}
 @media(max-width:640px){.lab-body{padding-left:0}.lab-search{flex-basis:100%}#section-lab .panel-top{flex-wrap:wrap}}
+.first{padding:18px 20px;margin-bottom:16px}
+.first-top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
+.first h2{margin:0;font-size:18px}
+.first p{margin:4px 0 0;color:var(--muted)}
+.first-steps{list-style:none;margin:14px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.first-steps li{display:grid;gap:10px;align-content:space-between;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--raised);font-weight:600}
+.first-steps li.done{border-color:var(--green)}
+@media(max-width:900px){.first-steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.first-steps{grid-template-columns:1fr}}
+#rules h3{margin:16px 0 8px;font-size:15px}
+.rules-list{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:6px}
+.rules-list li{border-left:3px solid var(--green);padding:4px 10px;overflow-wrap:anywhere}
+.rules-list li.reject{border-left-color:var(--coral)}
+.rules-list strong{font:600 12.5px var(--mono)}
+.rules-list p{margin:2px 0 0;font-size:12.5px;color:var(--muted)}

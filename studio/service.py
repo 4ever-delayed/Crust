@@ -40,6 +40,7 @@ def exact_fields(body, fields):
 
 def examples():
     return {
+        "program": (ROOT / "examples/programs/agent_budget.crust").read_text(encoding="utf-8"),
         "policy": (ROOT / "unlock.crust").read_text(encoding="utf-8"),
         "function": FUNCTION_EXAMPLE,
         "targets": [

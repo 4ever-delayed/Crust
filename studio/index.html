@@ -89,6 +89,20 @@
 
   <!-- SECTION 1: COMPILER STUDIO -->
   <div id="section-ide" class="studio-section">
+    <section class="panel first" aria-labelledby="first-title">
+      <div class="first-top">
+        <div><h2 id="first-title">Your first program, in five minutes</h2>
+        <p>A spending limit for an AI agent. Prove its rules, break one to see what happens, then take the receipt with you.</p></div>
+        <a class="outline btn-link" href="https://github.com/Solizardking/Crust/blob/main/docs/FIVE-MINUTES.md" target="_blank" rel="noopener noreferrer">Read the guide</a>
+      </div>
+      <ol class="first-steps">
+        <li id="first-1"><span>1. Open the starter</span><button id="first-load" class="outline" type="button">Load agent_budget.crust</button></li>
+        <li id="first-2"><span>2. Compile it and check every rule</span><button id="first-prove" class="primary" type="button">Build and prove</button></li>
+        <li id="first-3"><span>3. Remove the limit check</span><button id="first-break" class="outline" type="button">Break a rule</button></li>
+        <li id="first-4"><span>4. Keep the proved evidence</span><button id="first-receipt" class="outline" type="button" disabled>Download receipt</button></li>
+      </ol>
+    </section>
+
     <nav class="targets" aria-label="Fixture target">
       <button type="button" class="target sol active" data-target="solana.edgenet" aria-pressed="true"><span class="symbol" aria-hidden="true">≋</span><span><strong>Solana Native &amp; EdgeNet</strong><small>sBPF v3 ELFs + policy replay</small></span></button>
       <button type="button" class="target btc" data-target="bitcoin.fixture" aria-pressed="false"><span class="symbol" aria-hidden="true">₿</span><span><strong>Bitcoin</strong><small>UTXO spec + Lean obligations</small></span></button>
@@ -129,6 +143,9 @@
         <div class="controls compile-bar">
           <label for="compile-target">Compile target</label>
           <select id="compile-target">
+            <optgroup label="Your own Solana program">
+              <option value="sbpf-program">sbpf-program (accounts, instructions and rules you write)</option>
+            </optgroup>
             <optgroup label="Solana Native sBPF v3 (.so ELF)">
               <option value="sbpf-token">sbpf-token (CTC1 Transfer · 880B · 95 CU)</option>
               <option value="sbpf-token-supply">sbpf-token-supply (Mint/Burn · 97/95 CU)</option>
@@ -185,6 +202,12 @@
             </div>
             <section id="evidence" class="evidence" aria-labelledby="evidence-title" hidden>
               <div class="evidence-top"><h3 id="evidence-title">Evidence for this build</h3><button id="download-evidence" class="outline mini-btn" type="button">Download JSON</button></div>
+              <div id="rules" hidden>
+                <h3 id="rules-title">Rules</h3>
+                <ul id="rules-list" class="rules-list"></ul>
+                <div class="action-row"><button id="download-proof-receipt" class="outline mini-btn" type="button">Download receipt</button><button id="download-idl" class="outline mini-btn" type="button">Download IDL</button></div>
+                <p class="hint">Check the receipt on your own machine: <code id="receipt-command"></code></p>
+              </div>
               <div id="evidence-cards" class="evidence-cards"></div>
               <p id="evidence-stale" class="hint" hidden>The source has changed since this build. Compile again to refresh the evidence.</p>
               <p class="hint">Evidence is tied to these exact bytes. A replay is a test, not a proof, and neither is a security audit.</p>

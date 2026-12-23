@@ -328,7 +328,7 @@ $("compile-native").addEventListener("click", () => runAction(async () => {
   tab("artifact");
   message(`Compiling for ${compileTarget}…`, false, "busy");
   const built = source.value;
-  showEvidence(null, "");
+  showEvidence(null, ""); showRules(null);
   const data = await api("/api/compile-native", { source: built, target: compileTarget });
   showEvidence(data.evidence, built);
   artifacts.compiled = data;
@@ -353,6 +353,84 @@ $("compile-native").addEventListener("click", () => runAction(async () => {
     message(`Compiled ${data.filename} (${data.size_bytes} bytes).`, false, "good");
   }
 }));
+
+// --- Prove a program and show every rule ---
+const BUDGET_CHECK = "    require amount <= budget.limit - budget.spent;\n";
+let proven = null, keep = null;            // the last result, and the last one that was proved
+function showRules(data) {
+  proven = data;
+  $("rules").hidden = !data;
+  if (data && data.receipt.status === "proved") keep = data;
+  $("first-receipt").disabled = !keep;
+  if (!data) return;
+  const row = data.receipt, short = (v) => typeof v === "string" && v.length > 12 ? v.slice(0, 10) + "…" : String(v);
+  const item = (state, title, ...lines) => {
+    const li = document.createElement("li"), head = document.createElement("strong");
+    li.className = state === "proved" ? "good" : "reject";
+    head.textContent = `${state === "proved" ? "✓ Proved" : state === "broken" ? "✕ Broken" : "✕ Not proved"}: ${title}`;
+    li.append(head);
+    for (const line of lines) { const p = document.createElement("p"); p.textContent = line; li.append(p); }
+    return li;
+  };
+  $("rules-title").textContent = `Rules: ${row.rules.filter((r) => r.status === "proved").length} of ${row.rules.length} proved`;
+  $("rules-list").replaceChildren(
+    item(row.bytes.status, "the compiled bytes do what the source says", ...(row.bytes.reason ? [row.bytes.reason] : [])),
+    ...row.rules.map((r) => item(r.status, `${r.instruction}: ${r.rule}`, ...(r.status === "proved" ? [] : [`Line ${r.line}: ${r.reason || "no reason given"}`]),
+      ...Object.entries(r.example || {}).filter(([, v]) => v && Object.keys(v).length)
+        .map(([k, v]) => `${k}: ` + Object.entries(v).map(([name, x]) => `${name} = ${short(x)}`).join(", ")))));
+  $("receipt-command").textContent = `crust program ${getActiveFile().name} --receipt ${data.name}.proof.json`;
+}
+function step(n) {
+  for (const i of [1, 2, 3, 4]) $("first-" + i).classList.toggle("done", i <= n);
+}
+async function proveSource() {
+  tab("artifact");
+  document.querySelector('.vbtn[data-view="results"]').click();
+  verdict("Proving…", "caution");
+  message("Compiling, then checking every rule for every possible input…", false, "busy");
+  const text = source.value;
+  showEvidence(null, ""); showRules(null);
+  let data;
+  try { data = await api("/api/prove-program", { source: text }); }
+  catch (error) { verdict("Nothing proved", "reject"); throw error; }
+  showEvidence(data.evidence, text); showRules(data);
+  const ok = data.receipt.status === "proved";
+  artifacts.compiled = ok ? data : null;            // an unproved program is not offered for download
+  $("download-so").disabled = !ok;
+  $("send-to-playground").disabled = !ok;
+  updatePlaygroundArtifactSummary();
+  $("artifact-output").textContent = JSON.stringify(data.receipt, null, 2);
+  verdict(data.evidence.proof.status === "proved" ? `Proved · ${data.size_bytes} B` : ok ? "No rules written" : "Not proved", data.evidence.proof.status === "proved" ? "good" : "reject");
+  message(data.evidence.proof.summary, !ok, ok ? "good" : "");
+  return ok;
+}
+async function loadStarter() {
+  const data = await api("/api/generate", { template_id: "solana-program", params: {} });
+  upsertWorkspaceFile(data.filename, data.source, data.target);
+  document.querySelector('.vbtn[data-view="editor"]').click();
+  step(1);
+}
+$("first-load").addEventListener("click", () => runAction(async () => {
+  await loadStarter();
+  message("Loaded the starter. Read the rules that start with always and ensure, then build it.", false, "good");
+}));
+$("first-prove").addEventListener("click", () => runAction(async () => {
+  if (!/^\s*(\/\/.*\s*)*program\s/.test(source.value)) await loadStarter();
+  await proveSource(); step(2);
+}));
+$("first-break").addEventListener("click", () => runAction(async () => {
+  if (!source.value.includes(BUDGET_CHECK)) await loadStarter();
+  upsertWorkspaceFile("agent_budget_broken.crust", source.value.replace(BUDGET_CHECK, ""), "sbpf-program");
+  await proveSource(); step(3);
+}));
+function saveReceipt(data) {
+  if (data) download(JSON.stringify(data.receipt, null, 2) + "\n", `${data.name}.proof.json`, "application/json");
+}
+$("first-receipt").addEventListener("click", () => { saveReceipt(keep); step(4); });
+$("download-proof-receipt").addEventListener("click", () => saveReceipt(proven));
+$("download-idl").addEventListener("click", () => {
+  if (proven) download(JSON.stringify(proven.idl, null, 2) + "\n", `${proven.name}.idl.json`, "application/json");
+});
 
 // A balance counts only when the endpoint proved which network it serves.
 function showBalance(id, data, cluster) {
@@ -380,7 +458,8 @@ function showEvidence(e, text) {
       `Artifact ${e.artifact_sha256}`, `Source ${e.source_sha256}`]),
     evidenceCard("Toolchain", "", [t.commit ? `Crust ${t.commit.slice(0, 7)}` : "Local Crust checkout", `Compiler ${t.compiler_sha256.slice(0, 16)}…`,
       `Python ${t.python}. Sandbox: ${box.wall_seconds} s, ${box.network === "isolated" ? "no network" : "network not isolated"}`]),
-    evidenceCard("Proof scope", e.proof.status === "none" ? "" : "good", [e.proof.status === "none" ? "Not proved" : "Proved in part", e.proof.summary]),
+    evidenceCard("Proof scope", { none: "", bytes: "", failed: "reject" }[e.proof.status] ?? "good", [
+      { none: "Not proved", failed: "Not proved", bytes: "No rules", proved: "Proved" }[e.proof.status] || "Proved in part", e.proof.summary]),
     evidenceCard("Replay", e.replay.status === "passed" ? "good" : e.replay.status === "failed" ? "reject" : "", [
       e.replay.status === "passed" ? "Passed" : e.replay.status === "failed" ? "Failed" : "Not run", e.replay.summary,
       seen ? `These bytes also appear in ${seen} recorded receipt${seen === 1 ? "" : "s"}.` : "No recorded receipt names these bytes."]));
@@ -1201,6 +1280,7 @@ function renderReference(refData) {
       activeFileId = restored.activeFileId || workspaceFiles[0].id;
     } else {
       workspaceFiles = [
+        { id: "default-program", name: "agent_budget.crust", code: snippets.program, target: "sbpf-program" },
         { id: "default-policy", name: "unlock.crust", code: snippets.policy, target: "ir-json" },
         { id: "default-hello", name: "hello.crust", code: 'fn hello() -> str {\n  "Hello, Crust on Solana!"\n}\n', target: "sbpf-hello" },
       ];
