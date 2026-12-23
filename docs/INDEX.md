@@ -39,6 +39,8 @@ Agents onboarding to this preview should fetch [CRUST.md](../CRUST.md)
 | [../README.de.md](../README.de.md) | German translation of the README |
 | [../research/lab/README.md](../research/lab/README.md) | Research Lab: `crust lab` replays every Lean proof and compares reports; how to record an independent reproduction |
 | [language.md](language.md) | Crust grammar, checked `u64` arithmetic, IR/Python backends, and the 14 native sBPF v3 targets |
+| [write-a-program.md](write-a-program.md) | `crust program`: write your own Solana program and prove its rules. No Lean needed |
+| [program-proofs.md](program-proofs.md) | How the program prover works, and proofs of six programs on Solana devnet |
 | [crust-toolchain.md](crust-toolchain.md) | Chain specs, fidelity labels, `crust prove` / `verify` / `gate` |
 | [anchor-idl.md](anchor-idl.md) | `crust idl-import` / `idl-export`: Anchor IDL ↔ `abi.json`, Codama, and `rootbit-abi-1` |
 | [client-gen.md](client-gen.md) | `crust client-gen`: Rust, `no_std` CPI, and TypeScript clients from `abi.json` or `rootbit-abi-1` |

@@ -18,8 +18,11 @@ def _cmd_check(args) -> int:
     except (OSError, UnicodeError) as exc:
         print(f"crust: cannot read {args.source}: {exc}", file=sys.stderr)
         return 3
+    from compiler.program import is_program, parse_program
     try:
-        if is_spec_source(source):
+        if is_program(source):
+            parse_program(source)
+        elif is_spec_source(source):
             _load_spec(args.source)
         else:
             _load(args.source)
@@ -122,6 +125,7 @@ def _cmd_compact(args) -> int:
 
 def _sbpf_emitters():
     from compiler.sbpf_canary import compile_sbpf
+    from compiler.program_sbpf import compile_program_elf
     from compiler.sbpf_hello import compile_hello
     from compiler.sbpf_counter import compile_counter
     from compiler.sbpf_anton import compile_anton
@@ -147,6 +151,7 @@ def _sbpf_emitters():
     return {
         "sbpf-canary": compile_sbpf,
         "sbpf-hello": compile_hello,
+        "sbpf-program": compile_program_elf,
         "sbpf-counter": compile_counter,
         "sbpf-anton": compile_anton,
         "sbpf-token": compile_token,
@@ -186,10 +191,57 @@ def _emit_sbpf(target, source, out) -> int:
     return 0
 
 
+def _cmd_program(args) -> int:
+    """Compile your own program, prove it, and write the results only if the proof holds."""
+    from compiler.program import idl
+    from compiler.program_sbpf import compile_program
+    try:
+        source = args.source.read_text(encoding="utf-8")
+        build = compile_program(source)
+    except CompileError as exc:
+        print(exc.format(str(args.source)), file=sys.stderr)
+        return 2
+    except (OSError, UnicodeError) as exc:
+        print(f"crust: cannot read {args.source}: {exc}", file=sys.stderr)
+        return 3
+    name, row = build.program.name, None
+    if not args.no_proof:
+        try:
+            from verify.program import prove_program, report
+        except ImportError:
+            print("crust: proofs need z3-solver (python3 -m pip install z3-solver), or pass --no-proof",
+                  file=sys.stderr)
+            return 3
+        row = prove_program(source, build)
+        print(json.dumps(row, indent=2) if args.json else report(row, str(args.source)))
+    proved = row is None or row["status"] == "proved"
+    if args.out_dir:
+        files = {}
+        if row:
+            files[f"{name}.proof.json"] = (json.dumps(row, indent=2) + "\n").encode()
+        if proved:
+            files[f"{name}.so"] = build.elf
+            files[f"{name}.idl.json"] = (json.dumps(idl(build.program), indent=2) + "\n").encode()
+        try:
+            args.out_dir.mkdir(parents=True, exist_ok=True)
+            for stale in (f"{name}.so", f"{name}.idl.json", f"{name}.proof.json"):
+                (args.out_dir / stale).unlink(missing_ok=True)
+            for file, data in files.items():
+                (args.out_dir / file).write_bytes(data)
+        except OSError as exc:
+            print(f"crust: {exc}", file=sys.stderr)
+            return 3
+        if not args.json:
+            print(f"Wrote {', '.join(sorted(files))} to {args.out_dir}")
+    if row is None:
+        print(f"{name}: {len(build.elf)} bytes, NOT PROVED (--no-proof)", file=sys.stderr)
+    return 0 if proved else 1
+
+
 def _cmd_compile(args) -> int:
     from .sbpf_targets import SBPF_TARGET_NAMES
     if args.target in SBPF_TARGET_NAMES or args.target in ("sbpf-schedule-b", "sbpf-x402-release",
-                                                             "sbpf-pq-gate", "sbpf-pq-registry-gate"):
+                                                             "sbpf-pq-gate", "sbpf-pq-registry-gate", "sbpf-program"):
         return _emit_sbpf(args.target, args.source, args.out)
     import compiler.__main__ as compiler_cli
     argv = ["compile", str(args.source)]
@@ -851,7 +903,7 @@ def main(argv=None) -> int:
     p.add_argument("source", type=Path)
     p.add_argument("--target", choices=[
         "python", "ir-json", *SBPF_TARGET_NAMES, "sbpf-schedule-b", "sbpf-x402-release",
-        "sbpf-pq-gate", "sbpf-pq-registry-gate",
+        "sbpf-pq-gate", "sbpf-pq-registry-gate", "sbpf-program",
     ])
     p.add_argument("--out", type=Path)
     p.add_argument("--chain",
@@ -859,6 +911,12 @@ def main(argv=None) -> int:
     p.add_argument("--out-dir", type=Path)
     p.add_argument("--with-compact", action="store_true", help="also emit compact source for chain specs")
     p.set_defaults(func=_cmd_compile)
+    p = sub.add_parser("program", help="compile your own Solana program and prove its rules")
+    p.add_argument("source", type=Path)
+    p.add_argument("--out-dir", type=Path, help="write the .so, IDL and proof receipt here")
+    p.add_argument("--no-proof", action="store_true", help="compile only")
+    p.add_argument("--json", action="store_true", help="print the full proof receipt")
+    p.set_defaults(func=_cmd_program)
     p = sub.add_parser(
         "build",
         help="build a native sBPF v3 ELF; list targets with --list-targets",
