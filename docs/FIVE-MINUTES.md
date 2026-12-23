@@ -6,10 +6,14 @@ The program is a spending limit for an AI agent: the owner sets it, and no seque
 
 ## In the browser
 
-1. Open [Crust Studio](https://studio.crust.trade). The starter, `agent_budget.crust`, is in the editor. To run Studio yourself, use `crust python -m studio`.
-2. Select **Build and prove**. Studio compiles the program and checks every rule for every possible input. Expect *9 of 9 proved*.
-3. Select **Break a rule**. This removes the line that checks the limit. Studio shows the rule that no longer holds and an input that breaks it.
-4. Select **Download receipt**. You get `agent_budget.proof.json`. Use **Download .crust** to keep the source with it.
+1. [Open the starter in Studio](https://studio.crust.trade/#program=agent_budget). `agent_budget.crust` is in the editor.
+2. Select **Build and prove**, or press Ctrl+Enter (⌘+Enter on a Mac). Studio compiles the program and checks every rule for every possible input. Expect *9 of 9 proved*.
+3. Select **Break a rule**. This opens a copy without the line that checks the limit. Studio shows the rule that no longer holds and an input that breaks it. **Go to line** takes you to the rule.
+4. Go back to the `agent_budget.crust` tab, build it again and select **Download receipt**. You get `agent_budget.proof.json`. Use **Download .crust** to keep the source with it.
+
+To start your own, select **New**. **Copy link** gives you a link that opens your file in Studio for anyone you send it to. The code is inside the link, so don't share a link to code you want to keep private.
+
+To run Studio on your own machine, use `crust studio`, or `crust studio my_program.crust` to open a file in it.
 
 Studio stops a proof after 20 seconds of CPU time. Larger programs, such as the launchpad example, need the command line.
 

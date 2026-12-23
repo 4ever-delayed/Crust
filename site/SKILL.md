@@ -22,7 +22,7 @@ Crust is a language and toolchain for Solana programs whose rules you can check.
 | --- | --- |
 | No shell, or you only need to check or compile a file | The MCP server |
 | A shell, and you need proofs, receipts, clients or benchmarks | The CLI |
-| A person who wants to try it | https://studio.crust.trade |
+| A person who wants to try it | https://studio.crust.trade, or a link to one program such as https://studio.crust.trade/#program=escrow |
 
 ## MCP server
 

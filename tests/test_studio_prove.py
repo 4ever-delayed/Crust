@@ -1,12 +1,18 @@
 """Studio's five-minute path: build, prove, see a broken rule, and take a receipt the command line accepts."""
-import json
+import base64
+import http.client
 import re
+import socket
+import subprocess
+import sys
 import unittest
+import zlib
 from importlib.util import find_spec
 from pathlib import Path
 from unittest.mock import patch
 
 from studio import sandbox
+from studio.programs import programs
 from tests.test_studio_safety import Server
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -59,15 +65,86 @@ class ProveTest(Server):
 
 
 class PageTest(unittest.TestCase):
-    def test_every_part_the_script_uses_is_on_the_page(self):
-        ids = set(re.findall(r'\bid="([^"]+)"', PAGE))
-        used = set(re.findall(r'\$\("([^"]+)"\)', SCRIPT)) | {f"first-{n}" for n in (1, 2, 3, 4)}
-        self.assertEqual(used - ids - set(re.findall(r'\.id = "([^"]+)"', SCRIPT)) - {"hero-wallet-btn"}, set())   # the script allows for that one being absent
+    def test_every_part_the_script_uses_is_on_the_page_once(self):
+        ids = re.findall(r'\bid="([^"]+)"', PAGE)
+        used = set(re.findall(r'\$\("([^"]+)"\)', SCRIPT))
+        self.assertEqual(used - set(ids) - {"hero-wallet-btn"}, set())   # the script allows for that one being absent
+        self.assertEqual(len(ids), len(set(ids)))
         self.assertIn('<option value="sbpf-program">', PAGE)
 
-    def test_the_line_the_page_removes_is_in_the_starter(self):
-        self.assertIn(CHECK, BUDGET)
-        self.assertIn(json.dumps(CHECK), SCRIPT)
+    def test_every_studio_link_opens_a_program_it_has(self):
+        known, seen = {p["id"] for p in programs()}, set()
+        for path in ("README.md", "SKILL.md", "docs/FIVE-MINUTES.md", "docs/write-a-program.md", "examples/programs/README.md",
+                     "site/index.html"):
+            found = set(re.findall(r"studio\.crust\.trade/#program=(\w+)", (ROOT / path).read_text(encoding="utf-8")))
+            self.assertTrue(found and found <= known, (path, found - known))
+            seen |= found
+        self.assertEqual(seen, known)
+
+
+class ProgramsTest(unittest.TestCase):
+    def test_each_program_is_the_file_in_the_repository(self):
+        for p in programs():
+            self.assertEqual(p["source"], (ROOT / f"examples/programs/{p['id']}.crust").read_text(encoding="utf-8"))
+            self.assertIn(f"program {p['id']};", p["source"])
+            self.assertIn(p["breaks"], p["source"])
+
+    @unittest.skipUnless(find_spec("z3"), "needs z3-solver")
+    def test_break_a_rule_breaks_one_and_shows_an_input(self):
+        from compiler.program_sbpf import compile_program
+        from verify.program import prove_program
+        for p in programs():
+            if p["breaks"]:
+                with self.subTest(p["id"]):
+                    source = p["source"].replace(p["breaks"], "", 1)
+                    rules = prove_program(source, compile_program(source))["rules"]
+                    self.assertTrue([r for r in rules if r["status"] == "broken" and r["example"]])
+
+    @unittest.skipUnless(find_spec("z3"), "needs z3-solver")
+    def test_the_program_behind_new_is_proved(self):
+        from compiler.program_sbpf import compile_program
+        from verify.program import prove_program
+        source = re.search(r"const BLANK = `(.*?)`;", SCRIPT, re.S).group(1)
+        self.assertEqual(prove_program(source, compile_program(source))["status"], "proved")
+
+
+class FindTest(Server):
+    def test_search_engines_get_the_page_and_not_the_api(self):
+        for path, words in (("/robots.txt", "Disallow: /api/"), ("/sitemap.xml", "<loc>https://studio.crust.trade/</loc>")):
+            c = http.client.HTTPConnection("127.0.0.1", self.httpd.server_port, timeout=10)
+            c.request("GET", path)
+            r = c.getresponse()
+            self.assertEqual((r.status, words in r.read().decode()), (200, True))
+
+
+class CommandTest(unittest.TestCase):
+    def run_studio(self, *args):
+        return subprocess.Popen([sys.executable, str(ROOT / "crust"), "studio", "--no-open", *map(str, args)],
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+
+    def test_crust_studio_serves_the_page_and_links_to_the_file(self):
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            port = s.getsockname()[1]
+        path = ROOT / "examples/programs/escrow.crust"
+        process = self.run_studio(path, "--port", port)
+        self.addCleanup(process.communicate)
+        self.addCleanup(process.kill)
+        link = process.stdout.readline().split()[-1]
+        code = re.search(r"#name=escrow\.crust&code=([\w-]+)$", link).group(1)
+        self.assertEqual(zlib.decompress(base64.urlsafe_b64decode(code + "=" * (-len(code) % 4))).decode(), path.read_text(encoding="utf-8"))
+        c = http.client.HTTPConnection("127.0.0.1", port, timeout=20)
+        c.request("GET", "/")
+        self.assertIn(b'id="go"', c.getresponse().read())
+        second = self.run_studio("--port", port)              # the port is taken
+        self.assertIn("Try --port", second.communicate(timeout=60)[1])
+        self.assertEqual(second.returncode, 3)
+
+    def test_mistakes(self):
+        for args, code in ((("nope.crust",), 3), (("--port", 0), 2)):
+            process = self.run_studio(*args)
+            process.communicate(timeout=60)
+            self.assertEqual(process.returncode, code)
 
 
 if __name__ == "__main__":

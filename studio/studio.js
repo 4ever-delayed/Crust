@@ -105,7 +105,38 @@ function resetResults() {
   ["download-ir", "download-receipt", "download-proof"].forEach((id) => ($(id).disabled = true));
 }
 
-function count() { $("source-count").textContent = source.value.length + " / 16384"; }
+function count() {
+  $("source-count").textContent = source.value.length + " / 16384";
+  const lines = source.value.split("\n").length;
+  if ($("gutter").childElementCount !== lines) {
+    $("gutter").replaceChildren(...Array.from({ length: lines }, (_, i) => {
+      const n = document.createElement("span"); n.textContent = i + 1; return n;
+    }));
+  }
+  markLines([]);
+}
+
+// --- Line numbers, and jumping to a line that an error or a rule names ---
+function markLines(lines) {
+  Array.from($("gutter").children).forEach((n, i) => n.classList.toggle("bad", lines.includes(i + 1)));
+}
+source.addEventListener("scroll", () => { $("gutter").scrollTop = source.scrollTop; });
+function goToLine(line, column = 1) {
+  showView("editor");
+  const rows = source.value.split("\n"), at = Math.min(Math.max(line, 1), rows.length);
+  const start = rows.slice(0, at - 1).reduce((n, row) => n + row.length + 1, 0);
+  source.focus();
+  source.setSelectionRange(start + Math.min(column - 1, rows[at - 1].length), start + rows[at - 1].length);
+  source.scrollTop = Math.max(0, (at - 4) * (source.scrollHeight - 32) / rows.length);
+  source.scrollLeft = 0;
+}
+function lineButton(line, column) {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "line-link"; b.textContent = `Go to line ${line}`;
+  b.addEventListener("click", () => goToLine(line, column));
+  return b;
+}
+function showView(name) { document.querySelector(`.vbtn[data-view="${name}"]`).click(); }
 
 function download(text, filename, type) {
   const url = URL.createObjectURL(new Blob([text], { type }));
@@ -131,7 +162,13 @@ async function runAction(fn) {
   busy = true;
   try { await fn(); }
   catch (error) {
-    message(error.handled || failure(error), true);
+    const at = /^playground\.crust:(\d+):(\d+): (?:error: )?([^]*)$/.exec(error.message || "");
+    if (at) {
+      message(`Line ${at[1]}: ${at[3]}`, true);
+      status.append(" ", lineButton(+at[1], +at[2]));
+      markLines([+at[1]]);
+      showView("editor");
+    } else message(error.handled || failure(error), true);
     if (error.login) {
       const a = document.createElement("a");
       a.href = "/oauth/login?for=machines"; a.textContent = "Sign in with GitHub";
@@ -160,6 +197,7 @@ function renderFileTabs() {
     b.textContent = f.name;
     b.addEventListener("click", () => selectFile(f.id));
     container.appendChild(b);
+    if (f.id === activeFileId) container.scrollLeft = Math.max(0, b.offsetLeft - container.offsetLeft - 20);
   }
   const active = getActiveFile();
   if (active) {
@@ -169,6 +207,7 @@ function renderFileTabs() {
     }
   }
   $("delete-file-btn").disabled = workspaceFiles.length <= 1;
+  syncMain();
 }
 
 function selectFile(id) {
@@ -195,13 +234,39 @@ function upsertWorkspaceFile(name, code, compileTarget) {
   selectFile(id);
 }
 
+// Open code without touching a file you already have: a changed copy keeps its name and the new one gets a number.
+function openFile(name, code, compileTarget) {
+  const same = workspaceFiles.find((f) => f.code === code && f.name.startsWith(name.replace(/\.crust$/, "")));
+  if (same) return selectFile(same.id);
+  let free = name;
+  for (let n = 2; workspaceFiles.some((f) => f.name === free); n++) free = name.replace(/\.crust$/, `_${n}.crust`);
+  upsertWorkspaceFile(free, code, compileTarget);
+}
+
+const BLANK = `program my_program;
+
+account Counter {
+    owner: key,
+    count: u64,
+
+    always count >= old(count);
+}
+
+instruction open(counter: new Counter, owner: signer) {
+    counter.owner = owner;
+    counter.count = 0;
+}
+
+instruction add(counter: mut Counter, owner: signer) {
+    require owner == counter.owner;
+    counter.count = counter.count + 1;
+    ensure counter.count == old(counter.count) + 1;
+}
+`;
 $("new-file-btn").addEventListener("click", () => {
-  const raw = window.prompt("New Crust filename (e.g. token_custom.crust):", "program.crust");
-  if (!raw) return;
-  const clean = raw.trim().replace(/[^a-zA-Z0-9._-]/g, "_");
-  const fname = clean.endsWith(".crust") ? clean : clean + ".crust";
-  upsertWorkspaceFile(fname, 'fn hello() -> str {\n  "Hello from ' + fname + '"\n}\n', "sbpf-hello");
-  message("Created " + fname, false, "good");
+  openFile("my_program.crust", BLANK, "sbpf-program");
+  showView("editor");
+  message("A small program with one rule. Change it, then build.", false, "good");
 });
 
 $("delete-file-btn").addEventListener("click", () => {
@@ -216,7 +281,7 @@ $("delete-file-btn").addEventListener("click", () => {
 source.addEventListener("input", () => {
   const active = getActiveFile();
   if (active) { active.code = source.value; saveWorkspace(); }
-  count();
+  count(); syncMain();
 });
 
 // --- Code Generator ---
@@ -256,7 +321,7 @@ $("reset").addEventListener("click", () => {
   const code = snippets[key] || "";
   const active = getActiveFile();
   if (active) { active.code = code; saveWorkspace(); }
-  source.value = code; count(); resetResults();
+  source.value = code; count(); resetResults(); syncMain();
   message("Ready. Example loaded.");
 });
 
@@ -323,13 +388,24 @@ function updatePlaygroundArtifactSummary() {
   }
 }
 
+const READY = 'Select "Build and prove" to compile the program and check its rules.';
+function clearBuild(text) {            // an old result must not stand next to new source
+  artifacts.compiled = null;
+  showEvidence(null, ""); showRules(null);
+  $("download-so").disabled = $("send-to-playground").disabled = true;
+  $("artifact-output").textContent = text;
+  updatePlaygroundArtifactSummary();
+}
+
 $("compile-native").addEventListener("click", () => runAction(async () => {
   const compileTarget = $("compile-target").value;
   tab("artifact");
   message(`Compiling for ${compileTarget}…`, false, "busy");
   const built = source.value;
-  showEvidence(null, ""); showRules(null);
-  const data = await api("/api/compile-native", { source: built, target: compileTarget });
+  clearBuild("Building…");
+  let data;
+  try { data = await api("/api/compile-native", { source: built, target: compileTarget }); }
+  catch (error) { verdict("Not compiled", "reject"); $("artifact-output").textContent = "Nothing was built. Fix the source and build again."; throw error; }
   showEvidence(data.evidence, built);
   artifacts.compiled = data;
   $("download-so").disabled = false;
@@ -355,13 +431,10 @@ $("compile-native").addEventListener("click", () => runAction(async () => {
 }));
 
 // --- Prove a program and show every rule ---
-const BUDGET_CHECK = "    require amount <= budget.limit - budget.spent;\n";
-let proven = null, keep = null;            // the last result, and the last one that was proved
+let proven = null;
 function showRules(data) {
   proven = data;
   $("rules").hidden = !data;
-  if (data && data.receipt.status === "proved") keep = data;
-  $("first-receipt").disabled = !keep;
   if (!data) return;
   const row = data.receipt, short = (v) => typeof v === "string" && v.length > 12 ? v.slice(0, 10) + "…" : String(v);
   const item = (state, title, ...lines) => {
@@ -369,30 +442,27 @@ function showRules(data) {
     li.className = state === "proved" ? "good" : "reject";
     head.textContent = `${state === "proved" ? "✓ Proved" : state === "broken" ? "✕ Broken" : "✕ Not proved"}: ${title}`;
     li.append(head);
-    for (const line of lines) { const p = document.createElement("p"); p.textContent = line; li.append(p); }
+    for (const line of lines) { const p = document.createElement("p"); p.append(line); li.append(p); }
     return li;
   };
   $("rules-title").textContent = `Rules: ${row.rules.filter((r) => r.status === "proved").length} of ${row.rules.length} proved`;
   $("rules-list").replaceChildren(
     item(row.bytes.status, "the compiled bytes do what the source says", ...(row.bytes.reason ? [row.bytes.reason] : [])),
-    ...row.rules.map((r) => item(r.status, `${r.instruction}: ${r.rule}`, ...(r.status === "proved" ? [] : [`Line ${r.line}: ${r.reason || "no reason given"}`]),
+    ...row.rules.map((r) => item(r.status, `${r.instruction}: ${r.rule}`, ...(r.status === "proved" ? [] : [r.reason || "no reason given", lineButton(r.line)]),
       ...Object.entries(r.example || {}).filter(([, v]) => v && Object.keys(v).length)
         .map(([k, v]) => `${k}: ` + Object.entries(v).map(([name, x]) => `${name} = ${short(x)}`).join(", ")))));
   $("receipt-command").textContent = `crust program ${getActiveFile().name} --receipt ${data.name}.proof.json`;
 }
-function step(n) {
-  for (const i of [1, 2, 3, 4]) $("first-" + i).classList.toggle("done", i <= n);
-}
 async function proveSource() {
   tab("artifact");
-  document.querySelector('.vbtn[data-view="results"]').click();
+  showView("results");
   verdict("Proving…", "caution");
-  message("Compiling, then checking every rule for every possible input…", false, "busy");
+  message("Checking every rule for every possible input. This can take 15 seconds…", false, "busy");
   const text = source.value;
-  showEvidence(null, ""); showRules(null);
+  clearBuild("Building…");
   let data;
   try { data = await api("/api/prove-program", { source: text }); }
-  catch (error) { verdict("Nothing proved", "reject"); throw error; }
+  catch (error) { verdict("Nothing proved", "reject"); $("artifact-output").textContent = "Nothing was built. Fix the source and build again."; throw error; }
   showEvidence(data.evidence, text); showRules(data);
   const ok = data.receipt.status === "proved";
   artifacts.compiled = ok ? data : null;            // an unproved program is not offered for download
@@ -402,31 +472,111 @@ async function proveSource() {
   $("artifact-output").textContent = JSON.stringify(data.receipt, null, 2);
   verdict(data.evidence.proof.status === "proved" ? `Proved · ${data.size_bytes} B` : ok ? "No rules written" : "Not proved", data.evidence.proof.status === "proved" ? "good" : "reject");
   message(data.evidence.proof.summary, !ok, ok ? "good" : "");
-  return ok;
+  if (source.value === text) markLines(data.receipt.rules.filter((r) => r.status !== "proved").map((r) => r.line));
 }
-async function loadStarter() {
-  const data = await api("/api/generate", { template_id: "solana-program", params: {} });
-  upsertWorkspaceFile(data.filename, data.source, data.target);
-  document.querySelector('.vbtn[data-view="editor"]').click();
-  step(1);
+
+// --- One main button: it proves a program, and compiles any other file for its target ---
+let programs = [];
+const isProgram = (text) => /^\s*(\/\/[^\n]*\n\s*)*program\s/.test(text);
+const breakable = (text) => programs.find((p) => p.breaks && text.includes(p.breaks) && text.includes(`program ${p.id};`));
+function syncMain() {
+  const text = source.value;
+  $("go").textContent = isProgram(text) ? "Build and prove" : "Compile";
+  $("break-rule").hidden = !breakable(text);
 }
-$("first-load").addEventListener("click", () => runAction(async () => {
-  await loadStarter();
-  message("Loaded the starter. Read the rules that start with always and ensure, then build it.", false, "good");
+$("go").addEventListener("click", () => {
+  if (isProgram(source.value)) runAction(proveSource);
+  else { showView("results"); $("compile-native").click(); }
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && !$("section-ide").hidden && $("wallet-modal").hidden) {
+    event.preventDefault(); $("go").click();
+  }
+});
+if (/Mac|iPhone|iPad/.test(navigator.platform)) $("shortcut").textContent = "⌘+Enter builds.";
+$("break-rule").addEventListener("click", () => runAction(async () => {
+  const p = breakable(source.value);
+  openFile(getActiveFile().name.replace(/\.crust$/, "_broken.crust"), source.value.replace(p.breaks, ""), "sbpf-program");
+  await proveSource();
+  if (proven) message(`Without "${p.breaks.trim()}", a rule no longer holds. The result shows an input that breaks it.`, true);
 }));
-$("first-prove").addEventListener("click", () => runAction(async () => {
-  if (!/^\s*(\/\/.*\s*)*program\s/.test(source.value)) await loadStarter();
-  await proveSource(); step(2);
+
+function openProgram(p) {
+  openFile(p.id + ".crust", p.source, "sbpf-program");
+  resetResults(); clearBuild(READY);
+  verdict("No build yet");
+  showView("editor");
+  message(p.breaks ? `Opened ${p.title}. Its rules start with always, ensure and once.`
+    : `Opened ${p.title}. Prove this one on your machine: crust program ${p.id}.crust --out-dir build`, false, "good");
+}
+function renderStarters() {
+  $("starters").replaceChildren(...programs.map((p) => {
+    const b = document.createElement("button"), title = document.createElement("strong"), about = document.createElement("small");
+    b.type = "button"; b.className = "starter"; b.dataset.program = p.id;
+    title.textContent = p.title; about.textContent = p.summary;
+    b.append(title, about);
+    b.addEventListener("click", () => { if (!busy) openProgram(p); });
+    return b;
+  }));
+}
+
+// --- Links: #program=escrow opens an example, #code=… carries a whole file. Browsers never send this part to a server ---
+const LIMIT = 16384;
+const pack = (bytes) => btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join("")).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const unpack = (text) => Uint8Array.from(atob(text.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+async function squeeze(text) {
+  const stream = new Blob([text]).stream().pipeThrough(new CompressionStream("deflate"));
+  return pack(new Uint8Array(await new Response(stream).arrayBuffer()));
+}
+async function unsqueeze(packed) {
+  const reader = new Blob([unpack(packed)]).stream().pipeThrough(new DecompressionStream("deflate")).getReader();
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  let text = "";
+  for (;;) {                                       // stop early, so a small link cannot unpack into a huge file
+    const { done, value } = await reader.read();
+    text += done ? decoder.decode() : decoder.decode(value, { stream: true });
+    if (text.length > LIMIT) { reader.cancel().catch(() => {}); throw Error("too long"); }
+    if (done) return text;
+  }
+}
+async function shareLink() {
+  const same = programs.find((p) => p.source === source.value);
+  const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+  const base = local ? "https://studio.crust.trade/" : location.origin + "/";     // a localhost link is no use to anyone else
+  return base + (same ? `#program=${same.id}` : `#name=${encodeURIComponent(getActiveFile().name)}&code=${await squeeze(source.value)}`);
+}
+$("share").addEventListener("click", () => runAction(async () => {
+  if (!source.value.trim()) throw Error("There is nothing to share yet.");
+  const link = await shareLink();
+  try {
+    await navigator.clipboard.writeText(link);
+    message("Link copied. Anyone who has it can read this file.", false, "good");
+  } catch { window.prompt("Copy this link. Anyone who has it can read this file.", link); }
 }));
-$("first-break").addEventListener("click", () => runAction(async () => {
-  if (!source.value.includes(BUDGET_CHECK)) await loadStarter();
-  upsertWorkspaceFile("agent_budget_broken.crust", source.value.replace(BUDGET_CHECK, ""), "sbpf-program");
-  await proveSource(); step(3);
-}));
+async function openLink() {
+  const params = new URLSearchParams(location.hash.slice(1));
+  if (!params.has("program") && !params.has("code")) return;
+  history.replaceState(null, "", location.pathname + location.search);   // so a reload keeps your edits
+  switchSection("ide");
+  if (params.has("program")) {
+    const p = programs.find((x) => x.id === params.get("program"));
+    if (!p) throw Error("That link names a program Studio does not have.");
+    return openProgram(p);
+  }
+  let code;
+  try { code = await unsqueeze(params.get("code")); }
+  catch { throw Error("That link is damaged or too long, so nothing was opened."); }
+  const name = (params.get("name") || "").replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 60).replace(/(\.crust)?$/, ".crust");
+  openFile(name === ".crust" ? "shared.crust" : name, code, isProgram(code) ? "sbpf-program" : "ir-json");
+  resetResults(); clearBuild(READY);
+  verdict("No build yet");
+  message("Opened from a link. Someone else wrote this, and nothing is proved until you build it.");
+}
+addEventListener("hashchange", () => openLink().catch((error) => message(error.message, true)));
+
 function saveReceipt(data) {
   if (data) download(JSON.stringify(data.receipt, null, 2) + "\n", `${data.name}.proof.json`, "application/json");
 }
-$("first-receipt").addEventListener("click", () => { saveReceipt(keep); step(4); });
 $("download-proof-receipt").addEventListener("click", () => saveReceipt(proven));
 $("download-idl").addEventListener("click", () => {
   if (proven) download(JSON.stringify(proven.idl, null, 2) + "\n", `${proven.name}.idl.json`, "application/json");
@@ -1265,6 +1415,8 @@ function renderReference(refData) {
       api("/api/reference"),
     ]);
     snippets = ex;
+    programs = ex.programs || [];
+    renderStarters();
     templatesList = tpls.templates || [];
     const sel = $("template-select");
     sel.replaceChildren();
@@ -1280,7 +1432,7 @@ function renderReference(refData) {
       activeFileId = restored.activeFileId || workspaceFiles[0].id;
     } else {
       workspaceFiles = [
-        { id: "default-program", name: "agent_budget.crust", code: snippets.program, target: "sbpf-program" },
+        { id: "default-program", name: "agent_budget.crust", code: programs[0].source, target: "sbpf-program" },
         { id: "default-policy", name: "unlock.crust", code: snippets.policy, target: "ir-json" },
         { id: "default-hello", name: "hello.crust", code: 'fn hello() -> str {\n  "Hello, Crust on Solana!"\n}\n', target: "sbpf-hello" },
       ];
@@ -1293,6 +1445,7 @@ function renderReference(refData) {
     $("runtime-mode").innerHTML = `<span class="dot" aria-hidden="true"></span>${e2bOk ? "E2B Live · " + health.e2b.default_template : "Local Compiler Mode"}`;
     loadGitHubAppStatus();
     message("Ready.");
+    await openLink().catch((error) => message(error.message, true));
   } catch (error) {
     message(failure(error, "Backend unavailable"), true);
   }

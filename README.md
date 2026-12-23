@@ -9,7 +9,8 @@
 </p>
 
 <p align="center">
-  <a href="#quickstart"><strong>Quickstart</strong></a>
+  <a href="https://studio.crust.trade/#program=agent_budget"><strong>Try it in your browser</strong></a>
+  · <a href="#quickstart"><strong>Quickstart</strong></a>
   · <a href="#crust-model-check">GitHub Action</a>
   · <a href="#what-is-proved">What is proved</a>
   · <a href="#benchmarks">Benchmarks</a>
@@ -29,7 +30,7 @@ Every result comes with a receipt that says what was checked and what was not.
 
 ## See it work
 
-This is part of the [starter program](examples/programs/agent_budget.crust), a spending limit for an AI agent:
+This is part of the [starter program](examples/programs/agent_budget.crust), a spending limit for an AI agent. [Open it in Studio](https://studio.crust.trade/#program=agent_budget) to prove it, then break it:
 
 ```crust
 account Budget {
@@ -91,7 +92,7 @@ Install the `crust` command on Linux or macOS. Add `-s -- --lean` if you also wa
 curl -fsSL https://install.crust.trade | sh
 ```
 
-[`install.sh`](install.sh) works for the current user only, never uses sudo, and checks that the compiler reproduces a known program before it installs anything. Remove it with `-s -- --uninstall`. You can also try Crust in [Studio](https://studio.crust.trade), or connect an agent to `https://crust.trade/mcp` ([skill file](SKILL.md)).
+[`install.sh`](install.sh) works for the current user only, never uses sudo, and checks that the compiler reproduces a known program before it installs anything. Remove it with `-s -- --uninstall`. You can also use [Studio](https://studio.crust.trade) without installing, run it on your machine with `crust studio`, or connect an agent to `https://crust.trade/mcp` ([skill file](SKILL.md)).
 
 Or work from a checkout. Run these from the repository root. You need Python 3.10 or newer. No wallet or RPC endpoint is needed.
 
