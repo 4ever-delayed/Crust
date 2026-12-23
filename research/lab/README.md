@@ -22,7 +22,8 @@ cd Crust
 pinned in [crypto-notes](https://github.com/Solizardking/crypto-notes), and checks each one again. It writes
 `lab-report.json`. `compare` puts your report next to the [published one](REPORT.md).
 
-- **It takes a while.** A few proofs about whole programs need several minutes and about 2 GB of memory each.
+- **It takes a while:** about 15 minutes on a machine with two cores and 8 GB of memory. Two proofs about a
+  whole program take most of that.
 - **One proof only:** `./crust lab verify native/SwapRoute.lean`. `./crust lab list` prints every name.
 - **Offline:** the first run downloads the pinned files, and `--offline` works after that.
 - **Deployed programs:** `--online` also compares two deployed programs with their pinned hashes. It
