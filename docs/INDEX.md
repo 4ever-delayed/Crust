@@ -20,6 +20,7 @@ Agents onboarding to this preview should fetch [CRUST.md](../CRUST.md)
 
 - [Your first checked program, in five minutes](FIVE-MINUTES.md): compile it, prove its rules, break one and keep the receipt.
 - [SDK](../sdk/README.md): Python and TypeScript, with examples for payments, token accounting and agent policy.
+- [Evidence sets](evidence-set.md): a draft format that keeps a model proof and a program proof in one file, and apart.
 - [Release checklist](../RELEASE-CHECKLIST.md): what must pass before v0.1, and how it is published.
 
 - [Your first Crust program](FIRST-PROGRAM.md): a small offline counter and scoped evidence.
