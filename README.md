@@ -17,6 +17,8 @@
   · <a href="docs/INDEX.md">Docs</a>
   · <a href="https://benchmarks.crust.trade">Live benchmarks</a>
   · <a href="https://crust.trade">Website</a>
+  · <a href="https://discord.gg/GHHR4vXNk">Discord</a>
+  · <a href="https://x.com/crustlanguage">X</a>
 </p>
 
 # Crust
@@ -89,7 +91,7 @@ VERIFIED: 3/3 obligations proved (model-level)
 Install the `crust` command on Linux or macOS. Add `-s -- --lean` if you also want Lean specs:
 
 ```bash
-curl -fsSL https://install.crust.trade | sh
+curl -fsSL https://crust.trade/install.sh | sh
 ```
 
 [`install.sh`](install.sh) works for the current user only, never uses sudo, and checks that the compiler reproduces a known program before it installs anything. Remove it with `-s -- --uninstall`. You can also use [Studio](https://studio.crust.trade) without installing, run it on your machine with `crust studio`, or connect an agent to `https://crust.trade/mcp` ([skill file](SKILL.md)).

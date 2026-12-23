@@ -22,7 +22,7 @@ Studio stops a proof after 20 seconds of CPU time. Larger programs, such as the 
 Linux or macOS, with Python 3.10 or newer:
 
 ```bash
-curl -fsSL https://install.crust.trade | sh
+curl -fsSL https://crust.trade/install.sh | sh
 ```
 
 Open a new terminal, then:

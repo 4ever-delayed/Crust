@@ -1,8 +1,8 @@
 #!/bin/sh
-# Crust installer: https://install.crust.trade
+# Crust installer: https://crust.trade/install.sh
 #
-#   curl -fsSL https://install.crust.trade | sh
-#   curl -fsSL https://install.crust.trade | sh -s -- --lean
+#   curl -fsSL https://crust.trade/install.sh | sh
+#   curl -fsSL https://crust.trade/install.sh | sh -s -- --lean
 #
 # Installs for the current user only, under ~/.crust. It never uses sudo, never
 # asks for a wallet or key, and never deploys anything.
@@ -338,12 +338,12 @@ main() {
   if [ "$WITH_LEAN" = 1 ]; then
     say "  crust prove $PREFIX/src/chains/demos/usdc_checkout.crust --out usdc.json"
   else
-    say "  To prove specs too:  curl -fsSL https://install.crust.trade | sh -s -- --lean"
+    say "  To prove specs too:  curl -fsSL https://crust.trade/install.sh | sh -s -- --lean"
   fi
   say "  Five-minute guide: $REPO/blob/main/docs/FIVE-MINUTES.md"
   case "$COMMIT" in
     *[!0-9a-f]*) ;;
-    *) say "  To repeat this exact install:  curl -fsSL https://install.crust.trade | sh -s -- --ref $COMMIT" ;;
+    *) say "  To repeat this exact install:  curl -fsSL https://crust.trade/install.sh | sh -s -- --ref $COMMIT" ;;
   esac
   say ""
 }
