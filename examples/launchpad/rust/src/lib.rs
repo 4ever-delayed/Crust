@@ -233,6 +233,8 @@ fn claim_fees(id: &Pubkey, accounts: &[AccountInfo], data: &[u8]) -> ProgramResu
     let curve: &mut Curve = load(curve_info, id, &CURVE)?;
     ensure(*fee_wallet.key() == curve.fee_wallet, 6009)?;
     ensure(*protocol.key() == curve.protocol, 6010)?;
+    // Self-pay guard: the two payout accounts must be distinct keys.
+    ensure(fee_wallet.key() != protocol.key(), 6012)?;
     let (creator_due, protocol_due) = (curve.creator_fees, curve.protocol_fees);
     ensure(add(creator_due, protocol_due)? > 0, 6011)?;
     curve.creator_fees = 0;
